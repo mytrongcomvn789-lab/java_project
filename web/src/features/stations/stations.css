@@ -54,7 +54,7 @@
 }
 .station-field input {
   width: 100%;
-  border: 1px solid #a9b39f;
+  border: 1px solid #a9c3c9;
   border-radius: 8px;
   padding: 12px;
   color: var(--text);
@@ -71,8 +71,8 @@
 }
 .station-status.active,
 .station-success {
-  color: #2e5b28;
-  background: #e6efdf;
+  color: #14602d;
+  background: #d4f1db;
 }
 .station-status.inactive,
 .station-notice {
@@ -94,7 +94,7 @@
 }
 .stations-page :focus-visible,
 .station-panel :focus-visible {
-  outline: 3px solid #698543;
+  outline: 3px solid #087e8b;
   outline-offset: 3px;
 }
 @media (max-width: 700px) {
@@ -120,7 +120,7 @@
 }
 .station-filter select {
   min-width: 200px;
-  border: 1px solid #a9b39f;
+  border: 1px solid #a9c3c9;
   border-radius: 8px;
   padding: 10px 12px;
   color: var(--text);
@@ -178,7 +178,7 @@
 }
 .stations-page select:focus-visible,
 .station-reload:focus-visible {
-  outline: 3px solid #698543;
+  outline: 3px solid #087e8b;
   outline-offset: 3px;
 }
 @media (max-width: 700px) {
@@ -209,8 +209,8 @@
   color: var(--muted);
 }
 .slot.open {
-  border-color: #8fb07a;
-  background: #eef4e8;
+  border-color: #7fcfc6;
+  background: #e6f4f2;
 }
 .slot.full {
   border-color: #d9a39f;

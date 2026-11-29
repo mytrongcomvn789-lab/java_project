@@ -329,6 +329,77 @@ const allowed = (item: NavItem, role: RoleName) =>
 export const getMenuForRole = (role: RoleName): NavItem[] =>
   NAV_ITEMS.filter((i) => allowed(i, role));
 
+// Cách gom menu trên header: chuỗi = một liên kết đứng riêng (theo đường dẫn), đối tượng = nhóm xổ xuống.
+// Mục nào của vai trò mà chưa được khai báo ở đây vẫn hiện (thành liên kết riêng) nên không bao giờ bị mất.
+type NavLayoutEntry = string | { label: string; paths: string[] };
+
+const NAV_LAYOUT: Record<RoleName, NavLayoutEntry[]> = {
+  CUSTOMER: [
+    "/",
+    { label: "Giao hàng", paths: ["/deliveries/new", "/deliveries"] },
+    { label: "Địa chỉ & trạm", paths: ["/addresses", "/stations"] },
+    "/assistant",
+  ],
+  DISPATCHER: [
+    "/",
+    {
+      label: "Xử lý đơn",
+      paths: ["/dispatch/requests", "/dispatch/schedule", "/dispatch/failures", "/deliveries"],
+    },
+    { label: "Trạm & drone", paths: ["/stations", "/stations/monitoring", "/dispatch/drones"] },
+    "/customers",
+  ],
+  STATION_OPERATOR: [
+    "/",
+    { label: "Trạm", paths: ["/stations", "/stations/monitoring", "/station/availability"] },
+    { label: "Vận hành", paths: ["/station/parcels", "/dispatch/drones", "/deliveries"] },
+  ],
+  LOGISTICS_MANAGER: [
+    "/",
+    { label: "Báo cáo", paths: ["/dashboard", "/reports", "/performance", "/ai-analytics"] },
+    { label: "Trạm & drone", paths: ["/stations", "/stations/monitoring", "/dispatch/drones"] },
+    "/deliveries",
+    "/admin/audit-log",
+  ],
+  SYSTEM_ADMIN: [
+    "/",
+    {
+      label: "Hệ thống",
+      paths: ["/admin/users", "/admin/roles", "/admin/settings", "/admin/audit-log"],
+    },
+    "/stations",
+  ],
+};
+
+export type NavEntry =
+  | { kind: "link"; item: NavItem }
+  | { kind: "group"; label: string; items: NavItem[] };
+
+/** Menu của header đã gom nhóm. "Hồ sơ" không nằm ở đây vì đã có ở khối tài khoản (avatar). */
+export const getNavEntries = (role: RoleName): NavEntry[] => {
+  const menu = getMenuForRole(role).filter((i) => i.to !== "/profile");
+  const used = new Set<string>();
+  const entries: NavEntry[] = [];
+  for (const entry of NAV_LAYOUT[role]) {
+    if (typeof entry === "string") {
+      const item = menu.find((i) => i.to === entry);
+      if (item) {
+        used.add(item.to);
+        entries.push({ kind: "link", item });
+      }
+    } else {
+      const items = entry.paths
+        .map((p) => menu.find((i) => i.to === p))
+        .filter((i): i is NavItem => !!i);
+      items.forEach((i) => used.add(i.to));
+      if (items.length === 1) entries.push({ kind: "link", item: items[0] });
+      else if (items.length > 1) entries.push({ kind: "group", label: entry.label, items });
+    }
+  }
+  menu.filter((i) => !used.has(i.to)).forEach((item) => entries.push({ kind: "link", item }));
+  return entries;
+};
+
 // Các đường dẫn tạm (chưa có trang thật) - AppRouter dùng để tạo route.
 export const PLACEHOLDER_PATHS: string[] = Array.from(
   new Set(
