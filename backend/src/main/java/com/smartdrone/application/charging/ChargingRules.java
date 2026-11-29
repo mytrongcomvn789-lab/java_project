@@ -44,9 +44,12 @@ public final class ChargingRules {
         return (long) Math.max(0, Math.ceil((d.getTargetPercent() - p) / PERCENT_PER_MINUTE - 1e-9));
     }
 
+    /** Số phút đã sạc; dừng đếm khi đạt mục tiêu (drone đầy nằm chờ không tính là đang sạc). */
     public static Long chargedMinutes(ChargingDevice d, Instant now) {
-        if (d.getDroneId() == null || d.getChargeStartedAt() == null) return null;
-        return Math.max(0, Duration.between(d.getChargeStartedAt(), now).toMinutes());
+        if (d.getDroneId() == null || d.getChargeStartedAt() == null || d.getStartPercent() == null) return null;
+        long elapsed = Math.max(0, Duration.between(d.getChargeStartedAt(), now).toMinutes());
+        long needed = (long) Math.ceil(Math.max(0, d.getTargetPercent() - d.getStartPercent()) / PERCENT_PER_MINUTE);
+        return Math.min(elapsed, needed);
     }
 
     /** Thời điểm dự kiến đạt mục tiêu; null nếu không có drone. */

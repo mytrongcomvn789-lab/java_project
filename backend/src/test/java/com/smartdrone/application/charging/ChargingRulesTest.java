@@ -44,6 +44,9 @@ class ChargingRulesTest {
         assertEquals(100, ChargingRules.currentPercent(done, NOW));
         assertEquals(ChargerState.FULL, ChargingRules.state(done, NOW));
         assertEquals(0L, ChargingRules.remainingMinutes(done, NOW));
+        // Đầy từ lâu: thời gian sạc dừng ở lúc đạt mục tiêu, không đếm cả lúc nằm chờ.
+        assertEquals(20L, ChargingRules.chargedMinutes(done, NOW));
+        assertEquals(20L, ChargingRules.chargedMinutes(done, NOW.plus(Duration.ofDays(2))));
     }
 
     @Test

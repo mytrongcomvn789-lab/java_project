@@ -162,6 +162,19 @@ class StationChargingIntegrationTest {
     }
 
     @Test
+    void releasingTheLastDroneLeavesAnAllEmptyStationThatStillLoads() throws Exception {
+        // Bỏ drone đang sạc, chỉ để lại drone đầy rồi cho nó rời: trạm không còn drone nào cắm.
+        charging.unplug();
+        devices.saveAndFlush(charging);
+        var ok = call("POST", base() + "/" + full.getId() + "/release", operatorToken, null);
+        assertEquals(200, ok.statusCode(), ok.body());
+        assertEquals(3, json(ok).get("summary").get("empty").asInt());
+        var again = call("GET", base(), operatorToken, null);
+        assertEquals(200, again.statusCode(), again.body());
+        assertTrue(json(again).get("chargers").get(0).get("drone").isNull());
+    }
+
+    @Test
     void maintenanceRequiresEmptyDeviceAndTurnsItRed() throws Exception {
         var busy = call("PATCH", base() + "/" + charging.getId() + "/maintenance", operatorToken,
                 java.util.Map.of("maintenance", true));

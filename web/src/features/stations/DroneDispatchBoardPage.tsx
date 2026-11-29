@@ -26,22 +26,29 @@ export default function DroneDispatchBoardPage() {
   const [actionError, setActionError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
 
   const load = useCallback(() => {
     controllerRef.current?.abort();
     const controller = new AbortController();
     controllerRef.current = controller;
+    setLoading(true);
     dispatchService
       .board(controller.signal)
       .then((value) => {
         if (controllerRef.current !== controller) return;
         setBoard(value);
         setError("");
+        setUpdatedAt(new Date());
       })
       .catch((e: unknown) => {
         if (controller.signal.aborted || controllerRef.current !== controller) return;
         setError(errorText(e, "Không thể tải bảng điều phối drone."));
+      })
+      .finally(() => {
+        if (controllerRef.current === controller) setLoading(false);
       });
   }, []);
 
@@ -82,9 +89,14 @@ export default function DroneDispatchBoardPage() {
         tốc độ sạc giả lập), chưa lấy từ drone thật. Tự làm mới mỗi 30 giây.
       </p>
       <div className="station-toolbar">
-        <button type="button" className="station-reload" onClick={load}>
-          Tải lại
+        <button type="button" className="station-reload" disabled={loading} onClick={load}>
+          {loading ? "Đang tải…" : "Tải lại"}
         </button>
+        {updatedAt && (
+          <span className="station-hint" role="status">
+            Cập nhật lúc {updatedAt.toLocaleTimeString("vi-VN")}
+          </span>
+        )}
         <Link to="/stations/monitoring" className="station-reload">
           Giám sát trạm
         </Link>

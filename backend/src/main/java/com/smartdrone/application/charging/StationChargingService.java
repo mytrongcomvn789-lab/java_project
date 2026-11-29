@@ -135,7 +135,9 @@ public class StationChargingService {
         Instant now = Instant.now(clock);
         var list = devices.findByStationIdOrderByCode(station.getId());
         Map<UUID, Drone> byId = loadDrones(list);
-        var views = list.stream().map(d -> view(d, byId.get(d.getDroneId()), now)).toList();
+        // Thiết bị trống có droneId null: không tra cứu (Map.of() bất biến sẽ ném NullPointerException với khóa null).
+        var views = list.stream()
+                .map(d -> view(d, d.getDroneId() == null ? null : byId.get(d.getDroneId()), now)).toList();
         var idle = drones.findByStationIdAndStatusOrderByCode(station.getId(), DroneStatus.IDLE).stream()
                 .map(d -> new IdleDroneView(d.getId(), d.getCode(), d.getBatteryPercent())).toList();
         return new StationChargersView(station.getId(), station.getName(), station.getStatus(), summary(list, now),

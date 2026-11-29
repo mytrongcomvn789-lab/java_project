@@ -24,22 +24,29 @@ export default function StationChargersPage() {
   const [actionError, setActionError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
 
   const load = useCallback(() => {
     controllerRef.current?.abort();
     const controller = new AbortController();
     controllerRef.current = controller;
+    setLoading(true);
     stationService
       .chargers(id, controller.signal)
       .then((value) => {
         if (controllerRef.current !== controller) return;
         setData(value);
         setError("");
+        setUpdatedAt(new Date());
       })
       .catch((e: unknown) => {
         if (controller.signal.aborted || controllerRef.current !== controller) return;
         setError(errorText(e, "Không thể tải dữ liệu thiết bị sạc."));
+      })
+      .finally(() => {
+        if (controllerRef.current === controller) setLoading(false);
       });
   }, [id]);
 
@@ -61,6 +68,7 @@ export default function StationChargersPage() {
     setMessage("");
     try {
       setData(await action());
+      setUpdatedAt(new Date());
       setMessage(success);
     } catch (e) {
       setActionError(errorText(e, "Không thực hiện được thao tác."));
@@ -98,9 +106,14 @@ export default function StationChargersPage() {
         <Link to="/stations/monitoring" className="station-reload">
           ← Về giám sát trạm
         </Link>
-        <button type="button" className="station-reload" onClick={load}>
-          Tải lại
+        <button type="button" className="station-reload" disabled={loading} onClick={load}>
+          {loading ? "Đang tải…" : "Tải lại"}
         </button>
+        {updatedAt && (
+          <span className="station-hint" role="status">
+            Cập nhật lúc {updatedAt.toLocaleTimeString("vi-VN")}
+          </span>
+        )}
       </div>
 
       <p className="sim-note">
