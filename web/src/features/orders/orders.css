@@ -29,7 +29,7 @@
   border-bottom: 0;
 }
 .orders-table tbody tr:hover {
-  background: #f8f9f4;
+  background: #f5fafb;
 }
 .orders-table .col-date {
   white-space: nowrap;
