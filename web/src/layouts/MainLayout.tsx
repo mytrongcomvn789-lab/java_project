@@ -4,7 +4,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-do
 import NotificationBell from "../features/notifications/NotificationBell";
 import Brand from "../components/ui/Brand";
 import { useAuth } from "../features/auth/AuthContext";
-import { getMenuForRole } from "../lib/navigation";
+import { getMenuForRole, getNavEntries } from "../lib/navigation";
 import { ROLES, ROLE_LABELS, ROLE_SHORT_LABELS } from "../lib/roles";
 
 const initials = (name: string) =>
@@ -32,33 +32,36 @@ const avatarColor = (seed: string) => {
   return { background: bg, color: fg };
 };
 
-// Số mục hiện thẳng trên thanh menu; phần còn lại nằm trong "Thêm".
-const INLINE_MAX = 5;
-
 // Khung trang gồm: thanh trên cùng, header (logo + menu theo vai trò + tài khoản), thân trang, footer.
 export default function MainLayout() {
   const { user, isDemo, demoLogin, logout } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
-  const moreRef = useRef<HTMLDivElement>(null);
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const navRef = useRef<HTMLElement>(null);
 
-  // Đổi trang thì đóng mọi menu đang mở.
+  // Đổi trang thì đóng mọi menu đang mở và cuộn về đầu trang (kể cả khi bấm từ footer).
   useEffect(() => {
     setMobileOpen(false);
-    setMoreOpen(false);
+    setOpenGroup(null);
+    window.scrollTo({ top: 0, left: 0 });
   }, [pathname]);
 
-  // Bấm ra ngoài thì đóng menu "Thêm".
+  // Bấm ra ngoài thanh menu thì đóng nhóm đang mở.
   useEffect(() => {
-    if (!moreOpen) return;
+    if (!openGroup) return;
     const onClick = (e: MouseEvent) => {
-      if (!moreRef.current?.contains(e.target as Node)) setMoreOpen(false);
+      if (!navRef.current?.contains(e.target as Node)) setOpenGroup(null);
     };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpenGroup(null);
     document.addEventListener("mousedown", onClick);
-    return () => document.removeEventListener("mousedown", onClick);
-  }, [moreOpen]);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [openGroup]);
 
   if (!user) return null; // RequireAuth đã chặn, chỉ để thỏa kiểu TypeScript
 
@@ -72,9 +75,9 @@ export default function MainLayout() {
     .filter((i) => matches(i.to))
     .sort((a, b) => b.to.length - a.to.length)[0]?.to;
 
-  const inline = menu.length > INLINE_MAX + 1 ? menu.slice(0, INLINE_MAX) : menu;
-  const more = menu.slice(inline.length);
-  const moreActive = more.some((i) => i.to === activeTo);
+  const entries = getNavEntries(user.role);
+
+  const scrollTop = () => window.scrollTo({ top: 0, left: 0 });
 
   const handleLogout = () => {
     logout();
@@ -133,24 +136,33 @@ export default function MainLayout() {
           </Link>
 
           <nav
+            ref={navRef}
             className={`main-nav ${mobileOpen ? "open" : ""}`}
             aria-label="Menu chính"
           >
-            {inline.map(renderLink)}
-            {more.length > 0 && (
-              <div className="nav-more" ref={moreRef}>
-                <button
-                  type="button"
-                  className={`nav-more-btn ${moreActive ? "active" : ""}`}
-                  aria-expanded={moreOpen}
-                  onClick={() => setMoreOpen((v) => !v)}
-                >
-                  Thêm <ChevronDown size={16} />
-                </button>
-                {(moreOpen || mobileOpen) && (
-                  <div className="nav-more-menu">{more.map(renderLink)}</div>
-                )}
-              </div>
+            {entries.map((entry) =>
+              entry.kind === "link" ? (
+                renderLink(entry.item)
+              ) : (
+                <div className="nav-group" key={entry.label}>
+                  <button
+                    type="button"
+                    className={`nav-group-btn ${
+                      entry.items.some((i) => i.to === activeTo) ? "active" : ""
+                    }`}
+                    aria-expanded={openGroup === entry.label}
+                    aria-haspopup="true"
+                    onClick={() =>
+                      setOpenGroup((g) => (g === entry.label ? null : entry.label))
+                    }
+                  >
+                    {entry.label} <ChevronDown size={16} />
+                  </button>
+                  {(openGroup === entry.label || mobileOpen) && (
+                    <div className="nav-group-menu">{entry.items.map(renderLink)}</div>
+                  )}
+                </div>
+              ),
             )}
           </nav>
 
@@ -158,12 +170,12 @@ export default function MainLayout() {
             {user.role === "CUSTOMER" && !isDemo && (
               <NotificationBell userId={user.id} />
             )}
-            <div className="user">
+            <Link className="user" to="/profile" title="Hồ sơ của tôi">
               <span className="avatar" style={avatarColor(user.id)}>
                 {initials(user.fullName)}
               </span>
               <span className="user-name">{user.fullName}</span>
-            </div>
+            </Link>
             <button
               type="button"
               className="icon-btn"
@@ -206,7 +218,9 @@ export default function MainLayout() {
             <ul>
               {menu.slice(0, 6).map((i) => (
                 <li key={`${i.to}-${i.label}`}>
-                  <Link to={i.to}>{i.label}</Link>
+                  <Link to={i.to} onClick={scrollTop}>
+                    {i.label}
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -220,7 +234,9 @@ export default function MainLayout() {
                 <small>{user.email}</small>
               </li>
               <li>
-                <Link to="/profile">Hồ sơ</Link>
+                <Link to="/profile" onClick={scrollTop}>
+                  Hồ sơ
+                </Link>
               </li>
               <li>
                 <button type="button" onClick={handleLogout}>

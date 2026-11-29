@@ -196,7 +196,7 @@ h3 {
   min-width: 0;
 }
 .main-nav a,
-.nav-more-btn {
+.nav-group-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -212,23 +212,23 @@ h3 {
   cursor: pointer;
 }
 .main-nav a:hover,
-.nav-more-btn:hover {
+.nav-group-btn:hover {
   background: var(--active);
   color: var(--primary);
 }
 .main-nav a.active,
-.nav-more-btn.active {
+.nav-group-btn.active {
   background: var(--primary);
   color: #fff;
   font-weight: 600;
 }
-.nav-more {
+.nav-group {
   position: relative;
 }
-.nav-more-menu {
+.nav-group-menu {
   position: absolute;
   top: calc(100% + 8px);
-  right: 0;
+  left: 0;
   min-width: 240px;
   display: flex;
   flex-direction: column;
@@ -239,7 +239,7 @@ h3 {
   box-shadow: 0 12px 32px rgba(7, 59, 69, 0.16);
   z-index: 120;
 }
-.nav-more-menu a {
+.nav-group-menu a {
   border-radius: 12px;
   color: var(--text);
 }
@@ -291,8 +291,7 @@ h3 {
 .icon-btn.menu-toggle {
   display: none;
 }
-.main-nav > a svg,
-.main-nav > .nav-more > .nav-more-btn svg:first-child {
+.main-nav > a svg {
   display: none;
 }
 
@@ -400,11 +399,23 @@ h3 {
   .main-nav > a svg {
     display: block;
   }
-  .nav-more-menu {
+  .nav-group-menu {
     position: static;
     box-shadow: none;
     border: 0;
-    padding: 0;
+    padding: 0 0 8px;
+  }
+  .nav-group-btn {
+    pointer-events: none;
+    background: transparent !important;
+    color: var(--muted) !important;
+    font-size: 12px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 12px 12px 4px;
+  }
+  .nav-group-btn svg {
+    display: none !important;
   }
 }
 @media (max-width: 700px) {
