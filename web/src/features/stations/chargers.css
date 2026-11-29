@@ -7,11 +7,11 @@
 }
 .charger-icon .charger-body {
   fill: transparent;
-  stroke: #9aa593;
+  stroke: #8aa4ab;
   stroke-width: 2.5;
 }
 .charger-icon .charger-bolt {
-  fill: #9aa593;
+  fill: #8aa4ab;
 }
 .charger-icon.charging .charger-body {
   fill: #f5c518;
@@ -66,7 +66,7 @@
   width: 14px;
   height: 14px;
   border-radius: 4px;
-  border: 2px solid #9aa593;
+  border: 2px solid #8aa4ab;
 }
 .charger-dot.charging {
   background: #f5c518;
@@ -95,7 +95,7 @@
   border-radius: 999px;
   padding: 4px 10px;
   font-size: 13px;
-  background: #eceee8;
+  background: #e4eff0;
   color: #4b5545;
 }
 .conn-badge::before {
@@ -103,11 +103,11 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #9aa593;
+  background: #8aa4ab;
 }
 .conn-badge.online {
-  background: #e6efdf;
-  color: #2e5b28;
+  background: #d4f1db;
+  color: #14602d;
 }
 .conn-badge.online::before {
   background: #3f9142;
@@ -216,7 +216,7 @@
 .battery-bar {
   height: 10px;
   border-radius: 999px;
-  background: #e5e8e0;
+  background: #dbe6e8;
   overflow: hidden;
 }
 .battery-bar > span {
@@ -277,7 +277,7 @@
   color: var(--muted);
 }
 .slot.now {
-  outline: 3px solid #698543;
+  outline: 3px solid #087e8b;
 }
 .slot.past {
   opacity: 0.55;
@@ -287,7 +287,7 @@
   height: 12px;
   border-radius: 999px;
   overflow: hidden;
-  background: #e5e8e0;
+  background: #dbe6e8;
 }
 .slot-bar .open {
   background: #3f9142;

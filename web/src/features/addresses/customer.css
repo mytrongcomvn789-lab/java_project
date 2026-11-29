@@ -19,7 +19,7 @@
 .customer-actions a,
 .customer-panel a {
   text-decoration: underline;
-  color: #42582f;
+  color: #075b57;
 }
 .customer-area button,
 .customer-panel button {
@@ -57,7 +57,7 @@
 }
 .customer-field input {
   width: 100%;
-  border: 1px solid #a9b39f;
+  border: 1px solid #a9c3c9;
   border-radius: 8px;
   padding: 12px;
   color: var(--text);
@@ -74,14 +74,14 @@
   color: #a12520;
 }
 .customer-success {
-  color: #2e5b28;
+  color: #14602d;
   padding: 12px;
-  background: #e6efdf;
+  background: #d4f1db;
   border-radius: 8px;
 }
 .customer-area :focus-visible,
 .customer-panel :focus-visible {
-  outline: 3px solid #698543;
+  outline: 3px solid #087e8b;
   outline-offset: 3px;
 }
 .address-options {
@@ -111,59 +111,6 @@
   }
 }
 
-/* Keep the address/profile forms readable on phones; the desktop sidebar otherwise
-   consumes half the viewport even when there is no horizontal overflow. */
-@media (max-width: 700px) {
-  .app {
-    padding-top: 60px;
-  }
-  .app .header {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    z-index: 100;
-    padding: 16px;
-    gap: 16px;
-    flex-wrap: wrap;
-    height: auto;
-  }
-  .app .header-right {
-    gap: 12px;
-    min-width: 0;
-    flex-wrap: wrap;
-  }
-  .app .body {
-    flex-direction: column;
-    min-width: 0;
-    padding-top: 0;
-  }
-  .app .sidebar {
-    position: static;
-    width: 100%;
-    height: auto;
-    padding: 8px 12px;
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
-  }
-  .app .sidebar-title,
-  .app .sidebar-foot {
-    display: none;
-  }
-  .app .sidebar-nav {
-    flex-direction: row;
-    overflow-x: auto;
-  }
-  .app .sidebar-nav a {
-    flex: 0 0 auto;
-    white-space: nowrap;
-  }
-  .app .content {
-    padding: 24px 16px;
-    min-width: 0;
-    margin-left: 0;
-  }
-}
 .package-thumb {
   width: 120px;
   height: 120px;
