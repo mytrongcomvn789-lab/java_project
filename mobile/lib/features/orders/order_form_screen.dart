@@ -9,7 +9,6 @@ import '../../core/ui/demo_badge.dart';
 import '../addresses/address_controller.dart';
 import 'customer_order_models.dart';
 import 'customer_orders_api.dart';
-import 'order_detail_controller.dart';
 import 'order_form_controller.dart';
 import 'photo_picker.dart';
 

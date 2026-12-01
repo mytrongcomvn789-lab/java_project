@@ -529,23 +529,6 @@ class _ActionBar extends ConsumerWidget {
     'AWAITING_PICKUP'
   };
 
-  Future<bool> _confirm(
-          BuildContext context, String title, String body, String yes) async =>
-      await showDialog<bool>(
-          context: context,
-          builder: (ctx) =>
-              AlertDialog(title: Text(title), content: Text(body), actions: [
-                TextButton(
-                    key: const Key('confirm-no'),
-                    onPressed: () => Navigator.of(ctx).pop(false),
-                    child: const Text('Quay lại')),
-                FilledButton(
-                    key: const Key('confirm-yes'),
-                    onPressed: () => Navigator.of(ctx).pop(true),
-                    child: Text(yes)),
-              ])) ??
-      false;
-
   Future<void> _approve(BuildContext context, WidgetRef ref) async {
     StationSuggestions suggestions;
     try {
