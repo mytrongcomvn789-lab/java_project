@@ -79,6 +79,7 @@ public final class RbacPolicy {
             rule(GET, "/v1/orders/{id}", CUSTOMER, DISPATCHER, STATION_OPERATOR, LOGISTICS_MANAGER),
             rule(PUT, "/v1/orders/{id}", CUSTOMER),
             rule(POST, "/v1/orders/{id}/cancel", CUSTOMER),
+            rule(GET, "/v1/orders/{id}/station-suggestions", DISPATCHER),
             rule(POST, "/v1/orders/{id}/approve", DISPATCHER),
             rule(POST, "/v1/orders/{id}/reject", DISPATCHER),
             rule(POST, "/v1/orders/{id}/fail", DISPATCHER),
