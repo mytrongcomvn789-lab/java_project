@@ -18,6 +18,7 @@ import jakarta.persistence.LockModeType;
 public interface StationRepository extends JpaRepository<Station, UUID> {
     List<Station> findAll(Sort sort);
     boolean existsByIdAndStatus(UUID id, StationStatus status);
+    List<Station> findByStatus(StationStatus status);
 
     // Khoa cac dong tram den het transaction, luon theo thu tu id de hai dieu phoi vien
     // dat cung luc khong khoa cheo nhau (deadlock). Dung khi len lich de dem cho khong bi vuot.
