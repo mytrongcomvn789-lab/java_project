@@ -6,8 +6,8 @@ export interface OrderSummary {
   id: string;
   status: string;
   statusLabel: string;
-  pickupStationId: string;
-  dropoffStationId: string;
+  pickupStationId: string | null;
+  dropoffStationId: string | null;
   recipientName: string;
   recipientAddressLine: string;
   packageDescription: string | null;
@@ -54,6 +54,8 @@ export interface StationCandidate {
 export interface StationSuggestions {
   currentPickupStationId: string | null;
   currentDropoffStationId: string | null;
+  suggestedPickupStationId: string | null;
+  suggestedDropoffStationId: string | null;
   forPickup: StationCandidate[];
   forDropoff: StationCandidate[];
 }

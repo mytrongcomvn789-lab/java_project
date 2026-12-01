@@ -40,8 +40,8 @@ const ROLE_NAMES: Record<string, string> = {
 };
 
 /** Tên trạm từ danh sách trạm; chưa tải được thì rút gọn UUID thay vì hiện cả chuỗi dài. */
-const stationLabel = (stations: Map<string, Station>, id: string) =>
-  stations.get(id)?.name ?? `${id.slice(0, 8)}…`;
+const stationLabel = (stations: Map<string, Station>, id: string | null) =>
+  id ? (stations.get(id)?.name ?? `${id.slice(0, 8)}…`) : "Chờ điều phối xác nhận";
 
 export default function OrderDetailPage() {
   const { id = "" } = useParams();
@@ -196,6 +196,7 @@ export default function OrderDetailPage() {
                   orderId={order.id}
                   status={order.status}
                   version={order.version}
+                  pickupAddress={order.pickup?.addressLine ?? null}
                 />
               </>
             )}
@@ -218,7 +219,7 @@ export default function OrderDetailPage() {
                     <span className="muted">Trạm gửi</span>
                     <br />
                     <strong>{stationLabel(stations, order.pickupStationId)}</strong>
-                    {stations.get(order.pickupStationId)?.address && (
+                    {order.pickupStationId && stations.get(order.pickupStationId)?.address && (
                       <small className="muted">
                         <br />
                         {stations.get(order.pickupStationId)?.address}
@@ -229,7 +230,7 @@ export default function OrderDetailPage() {
                     <span className="muted">Trạm nhận</span>
                     <br />
                     <strong>{stationLabel(stations, order.dropoffStationId)}</strong>
-                    {stations.get(order.dropoffStationId)?.address && (
+                    {order.dropoffStationId && stations.get(order.dropoffStationId)?.address && (
                       <small className="muted">
                         <br />
                         {stations.get(order.dropoffStationId)?.address}
