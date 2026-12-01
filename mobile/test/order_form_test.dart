@@ -61,9 +61,24 @@ class FakeFormApi extends CustomerOrdersApi {
 
   @override
   Future<List<Station>> listStations() async => const [
-        Station(id: 's1', name: 'Trạm Bắc', latitude: 0, longitude: 0, status: 'ACTIVE'),
-        Station(id: 's2', name: 'Trạm Nam', latitude: 0, longitude: 0, status: 'ACTIVE'),
-        Station(id: 's3', name: 'Trạm Bảo trì', latitude: 0, longitude: 0, status: 'MAINTENANCE'),
+        Station(
+            id: 's1',
+            name: 'Trạm Bắc',
+            latitude: 0,
+            longitude: 0,
+            status: 'ACTIVE'),
+        Station(
+            id: 's2',
+            name: 'Trạm Nam',
+            latitude: 0,
+            longitude: 0,
+            status: 'ACTIVE'),
+        Station(
+            id: 's3',
+            name: 'Trạm Bảo trì',
+            latitude: 0,
+            longitude: 0,
+            status: 'MAINTENANCE'),
       ];
 
   @override
@@ -116,8 +131,8 @@ const values = OrderFormValues(
     widthCm: 20,
     heightCm: 10);
 
-PickedPhoto photo([String name = 'a.jpg']) =>
-    PickedPhoto(name: name, bytes: Uint8List.fromList([1, 2, 3]), contentType: null);
+PickedPhoto photo([String name = 'a.jpg']) => PickedPhoto(
+    name: name, bytes: Uint8List.fromList([1, 2, 3]), contentType: null);
 
 void main() {
   feeTests();
@@ -144,32 +159,30 @@ void main() {
   OrderFormController ctl() => container.read(orderFormProvider.notifier);
   void fillSelections() {
     ctl()
-      ..setPickup('s1')
-      ..setDropoff('s2')
+      ..setPickupAddress(addr1)
       ..setAddress(addr1);
   }
 
   group('controller', () {
-    test('thiếu trạm/địa chỉ: báo lỗi cục bộ, không gọi API', () async {
+    test('thiếu hai địa chỉ: báo lỗi cục bộ, không gọi API', () async {
       expect(await ctl().submit(values), isFalse);
-      expect(read().error?.message, contains('trạm gửi'));
-      ctl().setPickup('s1');
+      expect(read().error?.message, contains('địa chỉ lấy hàng'));
+      ctl().setPickupAddress(addr1);
       await ctl().submit(values);
-      expect(read().error?.message, contains('trạm nhận'));
-      ctl().setDropoff('s2');
-      await ctl().submit(values);
-      expect(read().error?.message, contains('địa chỉ'));
+      expect(read().error?.message, contains('địa chỉ người nhận'));
       expect(api.submitted, isEmpty);
     });
 
-    test('gửi thành công: đúng nội dung, có Idempotency-Key, chỉ thành công khi server xác nhận', () async {
+    test(
+        'gửi thành công: đúng nội dung, có Idempotency-Key, chỉ thành công khi server xác nhận',
+        () async {
       fillSelections();
       expect(read().created, isNull);
       expect(await ctl().submit(values), isTrue);
       final sent = api.submitted.single;
       expect(sent.key, hasLength(36));
       expect(sent.input.recipientAddressId, 'a1');
-      expect(sent.input.pickupStationId, 's1');
+      expect(sent.input.pickupAddressId, 'a1');
       expect(sent.input.weightGrams, 1200);
       expect(read().created?.order.id, 'order-1');
       expect(read().submitting, isFalse);
@@ -186,7 +199,9 @@ void main() {
       expect(api.submitted.length, 1);
     });
 
-    test('offline: không có đơn, giữ dữ liệu, gửi lại dùng CÙNG Idempotency-Key', () async {
+    test(
+        'offline: không có đơn, giữ dữ liệu, gửi lại dùng CÙNG Idempotency-Key',
+        () async {
       fillSelections();
       api.createError = const ApiFailure(FailureKind.offline, 'offline');
       expect(await ctl().submit(values), isFalse);
@@ -198,7 +213,8 @@ void main() {
       expect(api.submitted[1].key, api.submitted[0].key);
     });
 
-    test('timeout: chưa rõ kết quả, không báo thành công, gửi lại cùng khóa', () async {
+    test('timeout: chưa rõ kết quả, không báo thành công, gửi lại cùng khóa',
+        () async {
       fillSelections();
       api.createError = const ApiFailure(FailureKind.timeout, 'timeout');
       expect(await ctl().submit(values), isFalse);
@@ -210,9 +226,12 @@ void main() {
       expect(api.submitted[1].key, api.submitted[0].key);
     });
 
-    test('sửa nội dung sau lỗi thì dùng khóa mới (tránh IDEMPOTENCY_KEY_CONFLICT)', () async {
+    test(
+        'sửa nội dung sau lỗi thì dùng khóa mới (tránh IDEMPOTENCY_KEY_CONFLICT)',
+        () async {
       fillSelections();
-      api.createError = http(400, 'VALIDATION_ERROR', 'Trọng lượng tối đa 5000 g');
+      api.createError =
+          http(400, 'VALIDATION_ERROR', 'Trọng lượng tối đa 5000 g');
       expect(await ctl().submit(values), isFalse);
       expect(read().error?.message, 'Trọng lượng tối đa 5000 g');
       await ctl().submit(const OrderFormValues(
@@ -224,9 +243,11 @@ void main() {
       expect(api.submitted[1].key, isNot(api.submitted[0].key));
     });
 
-    test('địa chỉ không thuộc user: lỗi 400/404 của server được hiển thị', () async {
+    test('địa chỉ không thuộc user: lỗi 400/404 của server được hiển thị',
+        () async {
       fillSelections();
-      api.createError = http(404, 'RESOURCE_NOT_FOUND', 'Không tìm thấy địa chỉ');
+      api.createError =
+          http(404, 'RESOURCE_NOT_FOUND', 'Không tìm thấy địa chỉ');
       expect(await ctl().submit(values), isFalse);
       expect(read().error?.kind, FailureKind.notFound);
       expect(read().created, isNull);
@@ -296,7 +317,7 @@ void main() {
       container.read(user.notifier).state = 'user-2';
       await settle();
       expect(read().address, isNull);
-      expect(read().pickupId, isNull);
+      expect(read().pickupAddress, isNull);
     });
   });
 
@@ -308,8 +329,8 @@ void main() {
             builder: (_, __) => const OrderFormScreen()),
         GoRoute(
             path: '/customer/addresses',
-            builder: (_, state) =>
-                AddressListScreen(pick: state.uri.queryParameters['pick'] == '1')),
+            builder: (_, state) => AddressListScreen(
+                pick: state.uri.queryParameters['pick'] == '1')),
         GoRoute(
             path: '/customer/orders/:id/detail',
             builder: (_, state) =>
@@ -322,46 +343,42 @@ void main() {
       ], child: MaterialApp.router(routerConfig: router));
     }
 
-    Future<void> pickStation(WidgetTester tester, String key, String name) async {
-      await tester.tap(find.byKey(Key(key)));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(name).last);
-      await tester.pumpAndSettle();
-    }
-
     Future<void> fillAll(WidgetTester tester) async {
-      await pickStation(tester, 'pickup-station', 'Trạm Bắc');
-      await pickStation(tester, 'dropoff-station', 'Trạm Nam');
+      await tester.tap(find.byKey(const Key('pick-pickup-address')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('address-a1')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('pick-address')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('address-a1')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('package-description')), 'Hộp quà');
+      await tester.enterText(
+          find.byKey(const Key('package-description')), 'Hộp quà');
       await tester.enterText(find.byKey(const Key('package-weight')), '1200');
       await tester.enterText(find.byKey(const Key('package-length')), '30');
       await tester.enterText(find.byKey(const Key('package-width')), '20');
       await tester.enterText(find.byKey(const Key('package-height')), '10');
     }
 
-    testWidgets('chỉ liệt kê trạm đang hoạt động; thiếu dữ liệu thì không gửi', (tester) async {
+    testWidgets('khách chọn hai địa chỉ; thiếu dữ liệu thì không gửi',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(app());
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('pickup-station')));
-      await tester.pumpAndSettle();
-      expect(find.text('Trạm Bắc'), findsWidgets);
-      expect(find.text('Trạm Bảo trì'), findsNothing);
-      await tester.tap(find.text('Trạm Bắc').last);
-      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('pick-pickup-address')), findsOneWidget);
+      expect(find.byKey(const Key('pick-address')), findsOneWidget);
+      expect(find.byKey(const Key('pickup-station')), findsNothing);
       await tester.tap(find.byKey(const Key('submit-order')));
       await tester.pumpAndSettle();
       expect(find.text('Cần nhập.'), findsWidgets);
       expect(api.submitted, isEmpty);
     });
 
-    testWidgets('phí ước tính là Demo, đổi theo trọng lượng và không gửi lên server', (tester) async {
+    testWidgets(
+        'phí ước tính là Demo, đổi theo trọng lượng và không gửi lên server',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -374,7 +391,9 @@ void main() {
       expect(find.byType(DemoBadge), findsOneWidget);
     });
 
-    testWidgets('luồng đầy đủ: nhập, chọn địa chỉ, gửi một lần, chuyển sang chi tiết', (tester) async {
+    testWidgets(
+        'luồng đầy đủ: nhập, chọn địa chỉ, gửi một lần, chuyển sang chi tiết',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -385,7 +404,10 @@ void main() {
       await tester.tap(find.byKey(const Key('submit-order')));
       await tester.pump();
       // Đang gửi: nút bị vô hiệu hóa nên bấm đúp không gửi thêm.
-      expect(tester.widget<FilledButton>(find.byKey(const Key('submit-order'))).onPressed,
+      expect(
+          tester
+              .widget<FilledButton>(find.byKey(const Key('submit-order')))
+              .onPressed,
           isNull);
       api.createGate!.complete();
       await tester.pumpAndSettle();
@@ -394,7 +416,8 @@ void main() {
       expect(find.text('DETAIL order-1'), findsOneWidget);
     });
 
-    testWidgets('offline: hiện lỗi "chưa được tạo", nút đổi thành Gửi lại, dữ liệu còn nguyên',
+    testWidgets(
+        'offline: hiện lỗi "chưa được tạo", nút đổi thành Gửi lại, dữ liệu còn nguyên',
         (tester) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1;
@@ -402,7 +425,8 @@ void main() {
       await tester.pumpWidget(app());
       await tester.pumpAndSettle();
       await fillAll(tester);
-      api.createError = const ApiFailure(FailureKind.offline, 'Không kết nối được máy chủ.');
+      api.createError =
+          const ApiFailure(FailureKind.offline, 'Không kết nối được máy chủ.');
       await tester.tap(find.byKey(const Key('submit-order')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('form-error')), findsOneWidget);
@@ -442,11 +466,75 @@ void main() {
 
 // PNG 1x1 hợp lệ để Image.memory giải mã được trong test.
 const _png = <int>[
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
-  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
-  0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8, 0xFF, 0xFF, 0x3F,
-  0x00, 0x05, 0xFE, 0x02, 0xFE, 0xA7, 0x35, 0x81, 0x84, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E,
-  0x44, 0xAE, 0x42, 0x60, 0x82
+  0x89,
+  0x50,
+  0x4E,
+  0x47,
+  0x0D,
+  0x0A,
+  0x1A,
+  0x0A,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x48,
+  0x44,
+  0x52,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x08,
+  0x06,
+  0x00,
+  0x00,
+  0x00,
+  0x1F,
+  0x15,
+  0xC4,
+  0x89,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x44,
+  0x41,
+  0x54,
+  0x78,
+  0x9C,
+  0x63,
+  0xF8,
+  0xFF,
+  0xFF,
+  0x3F,
+  0x00,
+  0x05,
+  0xFE,
+  0x02,
+  0xFE,
+  0xA7,
+  0x35,
+  0x81,
+  0x84,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x49,
+  0x45,
+  0x4E,
+  0x44,
+  0xAE,
+  0x42,
+  0x60,
+  0x82
 ];
 
 void feeTests() {

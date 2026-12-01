@@ -13,7 +13,7 @@ import 'order_detail_controller.dart';
 import 'order_form_controller.dart';
 import 'photo_picker.dart';
 
-/// Tạo đơn mới. Route `/customer/new-order`. Chọn trạm và địa chỉ từ dữ liệu
+/// Tạo đơn mới. Route `/customer/new-order`. Chọn hai địa chỉ từ dữ liệu
 /// thật của server; mọi kiểm tra nghiệp vụ do server quyết định.
 class OrderFormScreen extends ConsumerStatefulWidget {
   /// [orderId] khác null: SỬA đơn đang chờ duyệt (điền sẵn dữ liệu, gửi `PUT`), không phải tạo mới.
@@ -46,13 +46,14 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
   /// Tải đơn cần sửa rồi điền sẵn. Chỉ đơn còn "Chờ duyệt" mới sửa được (server vẫn kiểm tra lại khi gửi).
   Future<void> _loadForEdit() async {
     try {
-      final order = await ref.read(customerOrdersApiProvider).getOrder(widget.orderId!);
+      final order =
+          await ref.read(customerOrdersApiProvider).getOrder(widget.orderId!);
       if (!mounted) return;
       if (!order.canCancel) {
         setState(() {
           _loading = false;
-          _loadError = const ApiFailure(
-              FailureKind.stateConflict, 'Đơn này không còn ở trạng thái chờ duyệt nên không sửa được.');
+          _loadError = const ApiFailure(FailureKind.stateConflict,
+              'Đơn này không còn ở trạng thái chờ duyệt nên không sửa được.');
         });
         return;
       }
@@ -73,7 +74,8 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
     }
   }
 
-  static String _fmtNum(double v) => v == v.roundToDouble() ? '${v.toInt()}' : '$v';
+  static String _fmtNum(double v) =>
+      v == v.roundToDouble() ? '${v.toInt()}' : '$v';
 
   @override
   void dispose() {
@@ -108,11 +110,19 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
     context.go('/customer/orders/${created.order.id}/detail');
   }
 
-  Future<void> _pickAddress() async {
-    final selected = ref.read(orderFormProvider).address?.id;
+  Future<void> _pickAddress({required bool pickup}) async {
+    final state = ref.read(orderFormProvider);
+    final selected = (pickup ? state.pickupAddress : state.address)?.id;
     final picked = await context.push<Address>(
         '/customer/addresses?pick=1${selected == null ? '' : '&selected=$selected'}');
-    if (picked != null) ref.read(orderFormProvider.notifier).setAddress(picked);
+    if (picked != null) {
+      final form = ref.read(orderFormProvider.notifier);
+      if (pickup) {
+        form.setPickupAddress(picked);
+      } else {
+        form.setAddress(picked);
+      }
+    }
   }
 
   void _photoSheet() => showModalBottomSheet<void>(
@@ -125,7 +135,9 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
                 title: const Text('Chọn từ thư viện'),
                 onTap: () {
                   Navigator.of(ctx).pop();
-                  ref.read(orderFormProvider.notifier).addPhoto(PhotoSource.gallery);
+                  ref
+                      .read(orderFormProvider.notifier)
+                      .addPhoto(PhotoSource.gallery);
                 }),
             ListTile(
                 key: const Key('photo-camera'),
@@ -133,7 +145,9 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
                 title: const Text('Chụp ảnh'),
                 onTap: () {
                   Navigator.of(ctx).pop();
-                  ref.read(orderFormProvider.notifier).addPhoto(PhotoSource.camera);
+                  ref
+                      .read(orderFormProvider.notifier)
+                      .addPhoto(PhotoSource.camera);
                 }),
           ])));
 
@@ -141,7 +155,6 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(orderFormProvider);
     final controller = ref.read(orderFormProvider.notifier);
-    final stations = ref.watch(stationsProvider);
     final theme = Theme.of(context);
     final busy = state.submitting;
     return Scaffold(
@@ -152,146 +165,158 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
                 : IconButton(
                     tooltip: 'Quay lại',
                     icon: const Icon(Icons.arrow_back),
-                    onPressed: () => context.go('/customer/orders/${widget.orderId}/detail'))),
+                    onPressed: () => context
+                        .go('/customer/orders/${widget.orderId}/detail'))),
         body: _loading
-            ? const Center(key: Key('edit-loading'), child: CircularProgressIndicator())
+            ? const Center(
+                key: Key('edit-loading'), child: CircularProgressIndicator())
             : _loadError != null
                 ? Center(
                     child: Padding(
                         padding: const EdgeInsets.all(24),
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          Text(_loadError!.message, key: const Key('edit-load-error'), textAlign: TextAlign.center),
+                        child:
+                            Column(mainAxisSize: MainAxisSize.min, children: [
+                          Text(_loadError!.message,
+                              key: const Key('edit-load-error'),
+                              textAlign: TextAlign.center),
                           const SizedBox(height: 12),
                           FilledButton(
                               key: const Key('edit-back'),
-                              onPressed: () => context.go('/customer/orders/${widget.orderId}/detail'),
+                              onPressed: () => context.go(
+                                  '/customer/orders/${widget.orderId}/detail'),
                               child: const Text('Về chi tiết đơn')),
                         ])))
                 : AbsorbPointer(
-            absorbing: busy,
-            child: Form(
-                key: _form,
-                child: ListView(padding: const EdgeInsets.all(16), children: [
-                  if (state.error != null) _ErrorBox(state.error!),
-                  InfoCard('Lộ trình', [
-                    stations.when(
-                        loading: () => const Padding(
-                            padding: EdgeInsets.all(12),
-                            child: Center(child: CircularProgressIndicator())),
-                        error: (e, _) => Column(children: [
-                              Text(toApiFailure(e).message,
-                                  key: const Key('stations-error')),
-                              TextButton(
-                                  onPressed: () => ref.invalidate(stationsProvider),
-                                  child: const Text('Tải lại danh sách trạm')),
-                            ]),
-                        data: (all) {
-                          final active = all.where((s) => s.isActive).toList();
-                          return Column(children: [
-                            _stationField('Trạm gửi', 'pickup-station', active,
-                                state.pickupId, controller.setPickup),
-                            const SizedBox(height: 12),
-                            _stationField('Trạm nhận', 'dropoff-station', active,
-                                state.dropoffId, controller.setDropoff,
-                                exclude: state.pickupId),
-                          ]);
-                        }),
-                  ]),
-                  InfoCard('Người nhận', [
-                    ListTile(
-                        key: const Key('pick-address'),
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.location_on_outlined,
-                            color: AppColors.primary),
-                        title: Text(state.address == null
-                            ? 'Chọn địa chỉ người nhận'
-                            : '${state.address!.label} · ${state.address!.recipientName}'),
-                        subtitle: state.address == null
-                            ? null
-                            : Text(
-                                '${state.address!.phone}\n${state.address!.addressLine}'),
-                        isThreeLine: state.address != null,
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: _pickAddress),
-                  ]),
-                  InfoCard('Gói hàng', [
-                    TextFormField(
-                        key: const Key('package-description'),
-                        controller: _desc,
-                        maxLength: 500,
-                        decoration: const InputDecoration(labelText: 'Mô tả gói hàng'),
-                        validator: (v) =>
-                            AddressValidation.required(v, name: 'Mô tả gói hàng')),
-                    const SizedBox(height: 4),
-                    _numberField(_weight, 'Trọng lượng (gam)', 'package-weight',
-                        integer: true),
-                    Row(children: [
-                      Expanded(child: _numberField(_length, 'Dài (cm)', 'package-length')),
-                      const SizedBox(width: 8),
-                      Expanded(child: _numberField(_width, 'Rộng (cm)', 'package-width')),
-                      const SizedBox(width: 8),
-                      Expanded(child: _numberField(_height, 'Cao (cm)', 'package-height')),
-                    ]),
-                  ]),
-                  InfoCard('Ảnh gói hàng', [
-                    Text('Tùy chọn, tối đa $maxPackagePhotos ảnh.',
-                        style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
-                    const SizedBox(height: 10),
-                    if (state.keptPhotoIds.isNotEmpty)
-                      Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Wrap(spacing: 8, runSpacing: 4, children: [
-                            for (var i = 0; i < state.keptPhotoIds.length; i++)
-                              InputChip(
-                                  key: Key('kept-photo-${state.keptPhotoIds[i]}'),
-                                  avatar: const Icon(Icons.image_outlined, size: 18),
-                                  label: Text('Ảnh hiện có ${i + 1}'),
-                                  onDeleted: () => controller.removeKeptPhoto(state.keptPhotoIds[i])),
-                          ])),
-                    _photos(state, controller),
-                    if (state.photoError != null)
-                      Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Text(state.photoError!,
-                              key: const Key('photo-error'),
-                              style: TextStyle(color: theme.colorScheme.error))),
-                  ]),
-                  _FeeEstimate(weight: _weight),
-                ]))),
-        bottomNavigationBar: (_loading || _loadError != null) ? null : BottomActionBar(
-            child: FilledButton(
-                key: const Key('submit-order'),
-                // Vô hiệu hóa khi đang gửi hoặc ảnh đang tải: chặn bấm đúp.
-                onPressed: busy || state.uploading ? null : _submit,
-                child: busy
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : Text(state.error?.outcomeUnknown == true ||
-                            state.error?.kind == FailureKind.offline
-                        ? 'Gửi lại'
-                        : widget.orderId != null
-                            ? 'Lưu thay đổi'
-                            : 'Tạo đơn'))));
+                    absorbing: busy,
+                    child: Form(
+                        key: _form,
+                        child: ListView(
+                            padding: const EdgeInsets.all(16),
+                            children: [
+                              if (state.error != null) _ErrorBox(state.error!),
+                              InfoCard('Địa chỉ lấy hàng', [
+                                ListTile(
+                                    key: const Key('pick-pickup-address'),
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: const Icon(
+                                        Icons.location_on_outlined,
+                                        color: AppColors.primary),
+                                    title: Text(state.pickupAddress == null
+                                        ? 'Chọn địa chỉ lấy hàng'
+                                        : '${state.pickupAddress!.label} · ${state.pickupAddress!.recipientName}'),
+                                    subtitle: state.pickupAddress == null
+                                        ? null
+                                        : Text(
+                                            '${state.pickupAddress!.phone}\n${state.pickupAddress!.addressLine}'),
+                                    isThreeLine: state.pickupAddress != null,
+                                    trailing: const Icon(Icons.chevron_right),
+                                    onTap: () => _pickAddress(pickup: true)),
+                              ]),
+                              InfoCard('Thông tin người nhận', [
+                                ListTile(
+                                    key: const Key('pick-address'),
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: const Icon(
+                                        Icons.location_on_outlined,
+                                        color: AppColors.primary),
+                                    title: Text(state.address == null
+                                        ? 'Chọn địa chỉ người nhận'
+                                        : '${state.address!.label} · ${state.address!.recipientName}'),
+                                    subtitle: state.address == null
+                                        ? null
+                                        : Text(
+                                            '${state.address!.phone}\n${state.address!.addressLine}'),
+                                    isThreeLine: state.address != null,
+                                    trailing: const Icon(Icons.chevron_right),
+                                    onTap: () => _pickAddress(pickup: false)),
+                              ]),
+                              InfoCard('Gói hàng', [
+                                TextFormField(
+                                    key: const Key('package-description'),
+                                    controller: _desc,
+                                    maxLength: 500,
+                                    decoration: const InputDecoration(
+                                        labelText: 'Mô tả gói hàng'),
+                                    validator: (v) =>
+                                        AddressValidation.required(v,
+                                            name: 'Mô tả gói hàng')),
+                                const SizedBox(height: 4),
+                                _numberField(_weight, 'Trọng lượng (gam)',
+                                    'package-weight',
+                                    integer: true),
+                                Row(children: [
+                                  Expanded(
+                                      child: _numberField(_length, 'Dài (cm)',
+                                          'package-length')),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                      child: _numberField(_width, 'Rộng (cm)',
+                                          'package-width')),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                      child: _numberField(_height, 'Cao (cm)',
+                                          'package-height')),
+                                ]),
+                              ]),
+                              InfoCard('Ảnh gói hàng', [
+                                Text('Tùy chọn, tối đa $maxPackagePhotos ảnh.',
+                                    style: const TextStyle(
+                                        color: AppColors.textMuted,
+                                        fontSize: 13)),
+                                const SizedBox(height: 10),
+                                if (state.keptPhotoIds.isNotEmpty)
+                                  Padding(
+                                      padding:
+                                          const EdgeInsets.only(bottom: 10),
+                                      child: Wrap(
+                                          spacing: 8,
+                                          runSpacing: 4,
+                                          children: [
+                                            for (var i = 0;
+                                                i < state.keptPhotoIds.length;
+                                                i++)
+                                              InputChip(
+                                                  key: Key(
+                                                      'kept-photo-${state.keptPhotoIds[i]}'),
+                                                  avatar: const Icon(
+                                                      Icons.image_outlined,
+                                                      size: 18),
+                                                  label: Text(
+                                                      'Ảnh hiện có ${i + 1}'),
+                                                  onDeleted: () => controller
+                                                      .removeKeptPhoto(state
+                                                          .keptPhotoIds[i])),
+                                          ])),
+                                _photos(state, controller),
+                                if (state.photoError != null)
+                                  Padding(
+                                      padding: const EdgeInsets.only(top: 8),
+                                      child: Text(state.photoError!,
+                                          key: const Key('photo-error'),
+                                          style: TextStyle(
+                                              color: theme.colorScheme.error))),
+                              ]),
+                              _FeeEstimate(weight: _weight),
+                            ]))),
+        bottomNavigationBar: (_loading || _loadError != null)
+            ? null
+            : BottomActionBar(
+                child: FilledButton(
+                    key: const Key('submit-order'),
+                    // Vô hiệu hóa khi đang gửi hoặc ảnh đang tải: chặn bấm đúp.
+                    onPressed: busy || state.uploading ? null : _submit,
+                    child: busy
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : Text(state.error?.outcomeUnknown == true ||
+                                state.error?.kind == FailureKind.offline
+                            ? 'Gửi lại'
+                            : widget.orderId != null
+                                ? 'Lưu thay đổi'
+                                : 'Tạo đơn'))));
   }
-
-  Widget _stationField(String label, String key, List<Station> stations,
-          String? value, ValueChanged<String?> onChanged, {String? exclude}) =>
-      DropdownButtonFormField<String>(
-          key: Key(key),
-          initialValue: stations.any((s) => s.id == value) ? value : null,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: label),
-          items: [
-            for (final s in stations)
-              DropdownMenuItem(
-                  value: s.id,
-                  enabled: s.id != exclude,
-                  child: Text(s.name, overflow: TextOverflow.ellipsis)),
-          ],
-          validator: (v) => v == null ? 'Cần chọn ${label.toLowerCase()}.' : null,
-          onChanged: onChanged);
 
   Widget _numberField(TextEditingController c, String label, String key,
           {bool integer = false}) =>
@@ -332,10 +357,13 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
                   width: 88,
                   height: 88,
                   decoration: BoxDecoration(
-                      color: StatusPalette.active.background.withValues(alpha: 0.5),
-                      border: Border.all(color: AppColors.primary.withValues(alpha: 0.5)),
+                      color: StatusPalette.active.background
+                          .withValues(alpha: 0.5),
+                      border: Border.all(
+                          color: AppColors.primary.withValues(alpha: 0.5)),
                       borderRadius: BorderRadius.circular(16)),
-                  child: const Icon(Icons.add_a_photo_outlined, color: AppColors.primary))),
+                  child: const Icon(Icons.add_a_photo_outlined,
+                      color: AppColors.primary))),
       ]);
 }
 
@@ -393,7 +421,8 @@ class _ErrorBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hint = switch (failure.kind) {
-      FailureKind.offline => 'Đơn CHƯA được tạo. Kiểm tra mạng rồi bấm "Gửi lại".',
+      FailureKind.offline =>
+        'Đơn CHƯA được tạo. Kiểm tra mạng rồi bấm "Gửi lại".',
       FailureKind.timeout =>
         'Có thể đơn đã được tạo. Bấm "Gửi lại" là an toàn (không tạo trùng) hoặc kiểm tra danh sách đơn.',
       _ => null,
@@ -434,19 +463,26 @@ class _FeeEstimate extends StatelessWidget {
   final TextEditingController weight;
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<TextEditingValue>(
-      valueListenable: weight,
-      builder: (context, value, _) {
-        final grams = int.tryParse(value.text.trim());
-        return InfoCard('Phí ước tính', trailing: const DemoBadge(), [
-          Text(grams == null || grams <= 0 ? '—' : formatVnd(demoShippingFee(grams)),
-              key: const Key('fee-estimate'),
-              style: const TextStyle(
-                  fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.dark)),
-          const SizedBox(height: 4),
-          const Text(
-              'Số minh hoạ theo trọng lượng. Phí thật do hệ thống tính khi đơn được duyệt.',
-              style: TextStyle(color: AppColors.textMuted, fontSize: 13, height: 1.3)),
-        ]);
-      });
+  Widget build(BuildContext context) =>
+      ValueListenableBuilder<TextEditingValue>(
+          valueListenable: weight,
+          builder: (context, value, _) {
+            final grams = int.tryParse(value.text.trim());
+            return InfoCard('Phí ước tính', trailing: const DemoBadge(), [
+              Text(
+                  grams == null || grams <= 0
+                      ? '—'
+                      : formatVnd(demoShippingFee(grams)),
+                  key: const Key('fee-estimate'),
+                  style: const TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.dark)),
+              const SizedBox(height: 4),
+              const Text(
+                  'Số minh hoạ theo trọng lượng. Phí thật do hệ thống tính khi đơn được duyệt.',
+                  style: TextStyle(
+                      color: AppColors.textMuted, fontSize: 13, height: 1.3)),
+            ]);
+          });
 }

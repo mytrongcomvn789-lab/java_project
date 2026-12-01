@@ -5,7 +5,8 @@ library;
 
 import 'order_models.dart' show labelOfStatus;
 
-DateTime? _time(Object? v) => v is String ? DateTime.tryParse(v)?.toLocal() : null;
+DateTime? _time(Object? v) =>
+    v is String ? DateTime.tryParse(v)?.toLocal() : null;
 
 /// Chỉ đơn PENDING mới được khách hủy (nguồn quyết định vẫn là server;
 /// giá trị này chỉ để quyết định có HIỆN nút hay không).
@@ -31,13 +32,14 @@ class OrderSummary {
   final int? packageWeightGrams;
   final DateTime? createdAt, updatedAt;
 
-  String get shortCode => id.length >= 8 ? id.substring(0, 8).toUpperCase() : id;
+  String get shortCode =>
+      id.length >= 8 ? id.substring(0, 8).toUpperCase() : id;
 
   factory OrderSummary.fromJson(Map<String, dynamic> json) => OrderSummary(
       id: json['id'] as String,
       status: json['status'] as String,
-      statusLabel:
-          json['statusLabel'] as String? ?? labelOfStatus(json['status'] as String),
+      statusLabel: json['statusLabel'] as String? ??
+          labelOfStatus(json['status'] as String),
       pickupStationId: json['pickupStationId'] as String? ?? '',
       dropoffStationId: json['dropoffStationId'] as String? ?? '',
       recipientName: json['recipientName'] as String? ?? '',
@@ -61,13 +63,13 @@ class OrderPage {
   bool get hasMore => page * pageSize < total;
 
   factory OrderPage.fromJson(Map<String, dynamic> json) => OrderPage(
-      items: [
-        for (final e in (json['items'] as List<dynamic>? ?? const []))
-          OrderSummary.fromJson(e as Map<String, dynamic>)
-      ],
-      page: (json['page'] as num?)?.toInt() ?? 1,
-      pageSize: (json['pageSize'] as num?)?.toInt() ?? 0,
-      total: (json['total'] as num?)?.toInt() ?? 0);
+          items: [
+            for (final e in (json['items'] as List<dynamic>? ?? const []))
+              OrderSummary.fromJson(e as Map<String, dynamic>)
+          ],
+          page: (json['page'] as num?)?.toInt() ?? 1,
+          pageSize: (json['pageSize'] as num?)?.toInt() ?? 0,
+          total: (json['total'] as num?)?.toInt() ?? 0);
 }
 
 class OrderRecipient {
@@ -102,15 +104,16 @@ class PackageInfo {
   final List<String> photoFileIds;
 
   factory PackageInfo.fromJson(Map<String, dynamic> json) => PackageInfo(
-      description: json['description'] as String? ?? '',
-      weightGrams: (json['weightGrams'] as num?)?.toInt() ?? 0,
-      lengthCm: (json['lengthCm'] as num?)?.toDouble() ?? 0,
-      widthCm: (json['widthCm'] as num?)?.toDouble() ?? 0,
-      heightCm: (json['heightCm'] as num?)?.toDouble() ?? 0,
-      photoFileIds: [
-        for (final e in (json['photoFileIds'] as List<dynamic>? ?? const []))
-          e as String
-      ]);
+          description: json['description'] as String? ?? '',
+          weightGrams: (json['weightGrams'] as num?)?.toInt() ?? 0,
+          lengthCm: (json['lengthCm'] as num?)?.toDouble() ?? 0,
+          widthCm: (json['widthCm'] as num?)?.toDouble() ?? 0,
+          heightCm: (json['heightCm'] as num?)?.toDouble() ?? 0,
+          photoFileIds: [
+            for (final e
+                in (json['photoFileIds'] as List<dynamic>? ?? const []))
+              e as String
+          ]);
 }
 
 class OrderHistoryEntry {
@@ -150,17 +153,20 @@ class OrderDetail {
       required this.recipient,
       required this.package,
       required this.history,
+      this.pickup,
       this.createdAt,
       this.updatedAt});
   final String id, status, statusLabel;
   final String pickupStationId, dropoffStationId;
   final int version;
   final OrderRecipient recipient;
+  final OrderRecipient? pickup;
   final PackageInfo package;
   final List<OrderHistoryEntry> history;
   final DateTime? createdAt, updatedAt;
 
-  String get shortCode => id.length >= 8 ? id.substring(0, 8).toUpperCase() : id;
+  String get shortCode =>
+      id.length >= 8 ? id.substring(0, 8).toUpperCase() : id;
   bool get canCancel => canCancelStatus(status);
 
   /// Dùng khi hủy xong: server trả OrderView (không có history) nên giữ
@@ -173,6 +179,7 @@ class OrderDetail {
       pickupStationId: view.pickupStationId,
       dropoffStationId: view.dropoffStationId,
       recipient: view.recipient,
+      pickup: view.pickup,
       package: view.package,
       history: history,
       createdAt: view.createdAt,
@@ -182,12 +189,15 @@ class OrderDetail {
       id: json['id'] as String,
       version: (json['version'] as num).toInt(),
       status: json['status'] as String,
-      statusLabel:
-          json['statusLabel'] as String? ?? labelOfStatus(json['status'] as String),
+      statusLabel: json['statusLabel'] as String? ??
+          labelOfStatus(json['status'] as String),
       pickupStationId: json['pickupStationId'] as String? ?? '',
       dropoffStationId: json['dropoffStationId'] as String? ?? '',
       recipient:
           OrderRecipient.fromJson(json['recipient'] as Map<String, dynamic>),
+      pickup: json['pickup'] is Map<String, dynamic>
+          ? OrderRecipient.fromJson(json['pickup'] as Map<String, dynamic>)
+          : null,
       package: PackageInfo.fromJson(json['package'] as Map<String, dynamic>),
       history: [
         for (final e in (json['history'] as List<dynamic>? ?? const []))
@@ -230,13 +240,13 @@ class AddressPage {
   bool get hasMore => page * pageSize < total;
 
   factory AddressPage.fromJson(Map<String, dynamic> json) => AddressPage(
-      items: [
-        for (final e in (json['items'] as List<dynamic>? ?? const []))
-          Address.fromJson(e as Map<String, dynamic>)
-      ],
-      page: (json['page'] as num?)?.toInt() ?? 1,
-      pageSize: (json['pageSize'] as num?)?.toInt() ?? 0,
-      total: (json['total'] as num?)?.toInt() ?? 0);
+          items: [
+            for (final e in (json['items'] as List<dynamic>? ?? const []))
+              Address.fromJson(e as Map<String, dynamic>)
+          ],
+          page: (json['page'] as num?)?.toInt() ?? 1,
+          pageSize: (json['pageSize'] as num?)?.toInt() ?? 0,
+          total: (json['total'] as num?)?.toInt() ?? 0);
 }
 
 /// Dữ liệu gửi lên khi thêm địa chỉ (AddressInput). Server kiểm tra lại mọi ràng buộc.
@@ -286,8 +296,7 @@ class Station {
 /// Nội dung tạo đơn (OrderRequest). Không chứa trạng thái/chủ đơn: server từ chối trường thừa.
 class CreateOrderInput {
   const CreateOrderInput(
-      {required this.pickupStationId,
-      required this.dropoffStationId,
+      {required this.pickupAddressId,
       required this.recipientAddressId,
       required this.description,
       required this.weightGrams,
@@ -295,15 +304,14 @@ class CreateOrderInput {
       required this.widthCm,
       required this.heightCm,
       this.photoFileIds = const []});
-  final String pickupStationId, dropoffStationId, recipientAddressId;
+  final String pickupAddressId, recipientAddressId;
   final String description;
   final int weightGrams;
   final double lengthCm, widthCm, heightCm;
   final List<String> photoFileIds;
 
   Map<String, dynamic> toJson() => {
-        'pickupStationId': pickupStationId,
-        'dropoffStationId': dropoffStationId,
+        'pickupAddressId': pickupAddressId,
         'recipientAddressId': recipientAddressId,
         'package': {
           'description': description,
@@ -345,7 +353,9 @@ class UploadTicket {
         method: upload['method'] as String? ?? 'POST',
         fileFieldName: upload['fileFieldName'] as String? ?? 'file',
         fields: {
-          for (final e in (upload['fields'] as Map<String, dynamic>? ?? const {}).entries)
+          for (final e
+              in (upload['fields'] as Map<String, dynamic>? ?? const {})
+                  .entries)
             e.key: '${e.value}'
         },
         maxSizeBytes: (json['maxSizeBytes'] as num?)?.toInt() ?? 0);

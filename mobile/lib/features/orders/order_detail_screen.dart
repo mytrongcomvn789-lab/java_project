@@ -30,9 +30,8 @@ class OrderDetailScreen extends ConsumerWidget {
     final order = state.order;
     return Scaffold(
         appBar: AppBar(
-            title: Text(order == null
-                ? 'Chi tiết đơn'
-                : 'Đơn ${order.shortCode}'),
+            title:
+                Text(order == null ? 'Chi tiết đơn' : 'Đơn ${order.shortCode}'),
             leading: IconButton(
                 tooltip: 'Quay lại',
                 icon: const Icon(Icons.arrow_back),
@@ -42,7 +41,8 @@ class OrderDetailScreen extends ConsumerWidget {
                 IconButton(
                     key: const Key('edit-order'),
                     tooltip: 'Sửa đơn',
-                    onPressed: () => context.go('/customer/orders/${order.id}/edit'),
+                    onPressed: () =>
+                        context.go('/customer/orders/${order.id}/edit'),
                     icon: const Icon(Icons.edit_outlined)),
               IconButton(
                   tooltip: 'Tải lại',
@@ -63,40 +63,42 @@ class OrderDetailScreen extends ConsumerWidget {
                 text: state.actionError!.message,
                 color: StatusPalette.failed.background,
                 onClose: controller.dismissNotice),
-          Expanded(child: _body(context, ref, state, order, controller, stationName)),
+          Expanded(
+              child:
+                  _body(context, ref, state, order, controller, stationName)),
         ]),
         bottomNavigationBar: order == null
             ? null
             : BottomActionBar(
                 child: Row(children: [
-                      Expanded(
-                          child: OutlinedButton.icon(
-                              key: const Key('open-tracking'),
-                              onPressed: () =>
-                                  context.go('/customer/orders/${order.id}'),
-                              icon: const Icon(Icons.timeline),
-                              label: const Text('Theo dõi đơn'))),
-                      if (order.canCancel) ...[
-                        const SizedBox(width: 12),
-                        Expanded(
-                            child: FilledButton.icon(
-                                key: const Key('cancel-order'),
-                                style: FilledButton.styleFrom(
-                                    backgroundColor: AppColors.danger),
-                                // Vô hiệu hóa khi đang gửi: chặn bấm đúp.
-                                onPressed: state.cancelling
-                                    ? null
-                                    : () => _confirmCancel(context, controller),
-                                icon: state.cancelling
-                                    ? const SizedBox(
-                                        width: 16,
-                                        height: 16,
-                                        child: CircularProgressIndicator(
-                                            strokeWidth: 2))
-                                    : const Icon(Icons.cancel_outlined),
-                                label: const Text('Hủy đơn'))),
-                      ],
-                    ])));
+                Expanded(
+                    child: OutlinedButton.icon(
+                        key: const Key('open-tracking'),
+                        onPressed: () =>
+                            context.go('/customer/orders/${order.id}'),
+                        icon: const Icon(Icons.timeline),
+                        label: const Text('Theo dõi đơn'))),
+                if (order.canCancel) ...[
+                  const SizedBox(width: 12),
+                  Expanded(
+                      child: FilledButton.icon(
+                          key: const Key('cancel-order'),
+                          style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.danger),
+                          // Vô hiệu hóa khi đang gửi: chặn bấm đúp.
+                          onPressed: state.cancelling
+                              ? null
+                              : () => _confirmCancel(context, controller),
+                          icon: state.cancelling
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2))
+                              : const Icon(Icons.cancel_outlined),
+                          label: const Text('Hủy đơn'))),
+                ],
+              ])));
   }
 
   Future<void> _confirmCancel(
@@ -158,16 +160,31 @@ class OrderDetailScreen extends ConsumerWidget {
             const SizedBox(width: 10),
             Expanded(
                 child: Text('Tạo lúc ${formatTime(order.createdAt)}',
-                    style: const TextStyle(color: AppColors.textMuted, fontSize: 12))),
+                    style: const TextStyle(
+                        color: AppColors.textMuted, fontSize: 12))),
           ]),
           const SizedBox(height: 14),
           // 7.6: ETA (công thức) và tóm tắt đơn. Khóa đổi khi đơn đổi trạng thái/phiên bản.
           AiEtaPanel(AiOrderKey(order.id, order.status, order.version)),
           AiSummaryPanel(AiOrderKey(order.id, order.status, order.version)),
           InfoCard('Lộ trình', [
-            InfoRow('Trạm gửi', stationName(order.pickupStationId)),
-            InfoRow('Trạm nhận', stationName(order.dropoffStationId)),
+            InfoRow(
+                'Trạm gửi',
+                order.pickupStationId.isEmpty
+                    ? 'Chờ điều phối xác nhận'
+                    : stationName(order.pickupStationId)),
+            InfoRow(
+                'Trạm nhận',
+                order.dropoffStationId.isEmpty
+                    ? 'Chờ điều phối xác nhận'
+                    : stationName(order.dropoffStationId)),
           ]),
+          if (order.pickup != null)
+            InfoCard('Nơi lấy hàng', [
+              InfoRow('Họ tên', order.pickup!.name),
+              InfoRow('Điện thoại', order.pickup!.phone),
+              InfoRow('Địa chỉ', order.pickup!.addressLine),
+            ]),
           InfoCard('Người nhận', [
             InfoRow('Họ tên', order.recipient.name),
             InfoRow('Điện thoại', order.recipient.phone),
@@ -178,7 +195,11 @@ class OrderDetailScreen extends ConsumerWidget {
             InfoRow('Trọng lượng', '${p.weightGrams} g'),
             InfoRow('Kích thước',
                 '${_num(p.lengthCm)} × ${_num(p.widthCm)} × ${_num(p.heightCm)} cm'),
-            InfoRow('Ảnh', p.photoFileIds.isEmpty ? 'Không có' : '${p.photoFileIds.length} ảnh'),
+            InfoRow(
+                'Ảnh',
+                p.photoFileIds.isEmpty
+                    ? 'Không có'
+                    : '${p.photoFileIds.length} ảnh'),
           ]),
           if (order.history.isNotEmpty)
             InfoCard('Lịch sử', [
@@ -186,7 +207,8 @@ class OrderDetailScreen extends ConsumerWidget {
                 ListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.circle, size: 10, color: AppColors.primary),
+                    leading: const Icon(Icons.circle,
+                        size: 10, color: AppColors.primary),
                     title: Text(h.toLabel),
                     subtitle: Text([
                       formatTime(h.occurredAt),
@@ -197,11 +219,15 @@ class OrderDetailScreen extends ConsumerWidget {
   }
 }
 
-String _num(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toString();
+String _num(double v) =>
+    v == v.roundToDouble() ? v.toInt().toString() : v.toString();
 
 class _Banner extends StatelessWidget {
   const _Banner(
-      {super.key, required this.text, required this.color, required this.onClose});
+      {super.key,
+      required this.text,
+      required this.color,
+      required this.onClose});
   final String text;
   final Color color;
   final VoidCallback onClose;

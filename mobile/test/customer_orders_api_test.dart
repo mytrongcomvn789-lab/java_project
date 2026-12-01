@@ -11,7 +11,8 @@ import 'support/fakes.dart';
 
 const _orderId = '11111111-1111-1111-1111-111111111111';
 
-Map<String, dynamic> _orderJson({String status = 'PENDING', int version = 0}) => {
+Map<String, dynamic> _orderJson({String status = 'PENDING', int version = 0}) =>
+    {
       'id': _orderId,
       'version': version,
       'status': status,
@@ -94,8 +95,7 @@ void main() {
 
     test('CreateOrderInput chỉ chứa trường server cho phép', () {
       const input = CreateOrderInput(
-          pickupStationId: 'a',
-          dropoffStationId: 'b',
+          pickupAddressId: 'a',
           recipientAddressId: 'c',
           description: 'x',
           weightGrams: 10,
@@ -103,8 +103,7 @@ void main() {
           widthCm: 2,
           heightCm: 3);
       final json = input.toJson();
-      expect(json.keys,
-          {'pickupStationId', 'dropoffStationId', 'recipientAddressId', 'package'});
+      expect(json.keys, {'pickupAddressId', 'recipientAddressId', 'package'});
       expect((json['package'] as Map).keys, {
         'description',
         'weightGrams',
@@ -117,9 +116,10 @@ void main() {
   });
 
   group('api', () {
-    test('listOrders gửi phân trang, lọc trạng thái và khoảng ngày UTC', () async {
-      final t = _make((o) => jsonResponse(
-          {'items': [], 'page': 2, 'pageSize': 20, 'total': 21}));
+    test('listOrders gửi phân trang, lọc trạng thái và khoảng ngày UTC',
+        () async {
+      final t = _make((o) =>
+          jsonResponse({'items': [], 'page': 2, 'pageSize': 20, 'total': 21}));
       final page = await t.api.listOrders(
           page: 2, status: 'PENDING', from: DateTime.utc(2026, 11, 1));
       expect(page.hasMore, isFalse);
@@ -130,15 +130,15 @@ void main() {
       expect(q.containsKey('to'), isFalse);
     });
 
-    test('createOrder gửi Idempotency-Key và nhận biết đơn được phát lại', () async {
-      final t = _make((o) => ResponseBody.fromString(
-              jsonEncode(_orderJson()), 200, headers: {
+    test('createOrder gửi Idempotency-Key và nhận biết đơn được phát lại',
+        () async {
+      final t = _make((o) =>
+          ResponseBody.fromString(jsonEncode(_orderJson()), 200, headers: {
             Headers.contentTypeHeader: ['application/json'],
             'idempotent-replayed': ['true']
           }));
       const input = CreateOrderInput(
-          pickupStationId: 'a',
-          dropoffStationId: 'b',
+          pickupAddressId: 'a',
           recipientAddressId: 'c',
           description: 'x',
           weightGrams: 10,
@@ -153,8 +153,8 @@ void main() {
     });
 
     test('cancelOrder gửi If-Match đúng phiên bản', () async {
-      final t = _make((o) =>
-          jsonResponse(_orderJson(status: 'CANCELLED', version: 4)));
+      final t = _make(
+          (o) => jsonResponse(_orderJson(status: 'CANCELLED', version: 4)));
       final res = await t.api.cancelOrder(_orderId, 3);
       expect(t.adapter.requests.single.headers['If-Match'], '"3"');
       expect(res.status, 'CANCELLED');
@@ -170,8 +170,8 @@ void main() {
     });
 
     test('cancel với dữ liệu cũ -> 412 versionConflict', () async {
-      final t = _make((o) =>
-          jsonResponse(_error('VERSION_CONFLICT', 'Đơn vừa đổi'), 412));
+      final t = _make(
+          (o) => jsonResponse(_error('VERSION_CONFLICT', 'Đơn vừa đổi'), 412));
       final f = await _failure(() => t.api.cancelOrder(_orderId, 0));
       expect(f.kind, FailureKind.versionConflict);
       expect(f.isStale, isTrue);
@@ -211,7 +211,8 @@ void main() {
       expect(addresses.items.single.label, 'Nhà');
     });
 
-    test('uploadPackagePhoto: ticket -> MinIO (file cuối cùng) -> complete', () async {
+    test('uploadPackagePhoto: ticket -> MinIO (file cuối cùng) -> complete',
+        () async {
       final calls = <String>[];
       final t = _make((o) {
         calls.add('${o.method} ${o.path}');
@@ -253,11 +254,12 @@ void main() {
 
     test('ảnh vượt maxSizeBytes bị chặn trước khi tải lên', () async {
       var uploaded = false;
-      final t = _make((o) => jsonResponse({
-            'fileId': 'f',
-            'upload': {'url': 'http://minio.test', 'fields': {}},
-            'maxSizeBytes': 2
-          }, 201), uploadReply: (o) {
+      final t = _make(
+          (o) => jsonResponse({
+                'fileId': 'f',
+                'upload': {'url': 'http://minio.test', 'fields': {}},
+                'maxSizeBytes': 2
+              }, 201), uploadReply: (o) {
         uploaded = true;
         return ResponseBody.fromString('', 204);
       });
@@ -306,7 +308,8 @@ void main() {
       expect(toApiFailure(http(400, _error('VALIDATION_ERROR', 'Sai'))).message,
           'Sai');
       expect(toApiFailure(http(404)).kind, FailureKind.notFound);
-      expect(toApiFailure(http(409, _error('IDEMPOTENCY_KEY_CONFLICT', 'x'))).kind,
+      expect(
+          toApiFailure(http(409, _error('IDEMPOTENCY_KEY_CONFLICT', 'x'))).kind,
           FailureKind.idempotencyConflict);
       expect(toApiFailure(http(409, _error('DATA_CONFLICT', 'x'))).kind,
           FailureKind.dataConflict);
@@ -319,7 +322,8 @@ void main() {
     });
 
     test('5xx không lộ message nội bộ', () {
-      final f = toApiFailure(http(500, _error('INTERNAL_ERROR', 'NPE at Foo.java:12')));
+      final f = toApiFailure(
+          http(500, _error('INTERNAL_ERROR', 'NPE at Foo.java:12')));
       expect(f.kind, FailureKind.server);
       expect(f.message, isNot(contains('NPE')));
     });

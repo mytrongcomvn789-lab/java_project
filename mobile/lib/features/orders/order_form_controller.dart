@@ -56,8 +56,7 @@ class OrderFormValues {
 
 class OrderFormState {
   const OrderFormState(
-      {this.pickupId,
-      this.dropoffId,
+      {this.pickupAddress,
       this.address,
       this.photos = const [],
       this.submitting = false,
@@ -66,7 +65,7 @@ class OrderFormState {
       this.created,
       this.editing,
       this.keptPhotoIds = const []});
-  final String? pickupId, dropoffId;
+  final Address? pickupAddress;
 
   /// Khác null khi đang SỬA một đơn chờ duyệt (không phải tạo mới).
   final OrderDetail? editing;
@@ -88,8 +87,7 @@ class OrderFormState {
   bool get hasFailedPhoto => photos.any((p) => p.status == PhotoStatus.failed);
 
   OrderFormState copyWith(
-          {String? pickupId,
-          String? dropoffId,
+          {Address? pickupAddress,
           Address? address,
           List<PhotoAttachment>? photos,
           bool? submitting,
@@ -101,8 +99,7 @@ class OrderFormState {
           bool clearError = false,
           bool clearPhotoError = false}) =>
       OrderFormState(
-          pickupId: pickupId ?? this.pickupId,
-          dropoffId: dropoffId ?? this.dropoffId,
+          pickupAddress: pickupAddress ?? this.pickupAddress,
           address: address ?? this.address,
           photos: photos ?? this.photos,
           submitting: submitting ?? this.submitting,
@@ -135,21 +132,17 @@ class OrderFormController extends AutoDisposeNotifier<OrderFormState> {
 
   CustomerOrdersApi get _api => ref.read(customerOrdersApiProvider);
 
-  /// Bắt đầu sửa [order]: điền sẵn trạm và giữ ảnh hiện có. Địa chỉ người nhận phải chọn lại vì đơn chỉ lưu
-  /// bản chụp địa chỉ, không lưu mã địa chỉ.
+  /// Đơn chỉ lưu bản chụp địa chỉ nên khi sửa phải chọn lại hai địa chỉ.
   void startEdit(OrderDetail order) => state = OrderFormState(
-      pickupId: order.pickupStationId,
-      dropoffId: order.dropoffStationId,
-      editing: order,
-      keptPhotoIds: List.of(order.package.photoFileIds));
+      editing: order, keptPhotoIds: List.of(order.package.photoFileIds));
 
-  void removeKeptPhoto(String fileId) => state = state.copyWith(
-      keptPhotoIds: [for (final id in state.keptPhotoIds) if (id != fileId) id]);
+  void removeKeptPhoto(String fileId) => state = state.copyWith(keptPhotoIds: [
+        for (final id in state.keptPhotoIds)
+          if (id != fileId) id
+      ]);
 
-  void setPickup(String? id) =>
-      state = state.copyWith(pickupId: id, clearError: true);
-  void setDropoff(String? id) =>
-      state = state.copyWith(dropoffId: id, clearError: true);
+  void setPickupAddress(Address a) =>
+      state = state.copyWith(pickupAddress: a, clearError: true);
   void setAddress(Address a) =>
       state = state.copyWith(address: a, clearError: true);
 
@@ -167,7 +160,8 @@ class OrderFormController extends AutoDisposeNotifier<OrderFormState> {
     } catch (_) {
       if (epoch == _epoch) {
         state = state.copyWith(
-            photoError: 'Không mở được bộ chọn ảnh. Kiểm tra quyền truy cập ảnh/camera.');
+            photoError:
+                'Không mở được bộ chọn ảnh. Kiểm tra quyền truy cập ảnh/camera.');
       }
       return;
     }
@@ -178,9 +172,14 @@ class OrderFormController extends AutoDisposeNotifier<OrderFormState> {
       return;
     }
     final photo = PhotoAttachment(
-        id: _nextPhotoId++, name: picked.name, bytes: picked.bytes, contentType: type);
+        id: _nextPhotoId++,
+        name: picked.name,
+        bytes: picked.bytes,
+        contentType: type);
     state = state.copyWith(
-        photos: [...state.photos, photo], clearPhotoError: true, clearError: true);
+        photos: [...state.photos, photo],
+        clearPhotoError: true,
+        clearError: true);
     await _upload(photo);
   }
 
@@ -191,42 +190,48 @@ class OrderFormController extends AutoDisposeNotifier<OrderFormState> {
     await _upload(photo);
   }
 
-  void removePhoto(int id) => state = state.copyWith(
-      photos: [for (final p in state.photos) if (p.id != id) p],
-      clearPhotoError: true);
+  void removePhoto(int id) => state = state.copyWith(photos: [
+        for (final p in state.photos)
+          if (p.id != id) p
+      ], clearPhotoError: true);
 
   Future<void> _upload(PhotoAttachment photo) async {
     final epoch = _epoch;
     try {
       final fileId = await _api.uploadPackagePhoto(
-          bytes: photo.bytes, contentType: photo.contentType, filename: photo.name);
+          bytes: photo.bytes,
+          contentType: photo.contentType,
+          filename: photo.name);
       if (epoch != _epoch) return;
       _replace(photo.copyWith(status: PhotoStatus.done, fileId: fileId));
     } catch (e) {
       if (epoch != _epoch) return;
-      _replace(photo.copyWith(status: PhotoStatus.failed, failure: toApiFailure(e)));
+      _replace(
+          photo.copyWith(status: PhotoStatus.failed, failure: toApiFailure(e)));
     }
   }
 
   void _replace(PhotoAttachment updated) {
     // Ảnh có thể đã bị xóa trong lúc đang tải: khi đó bỏ qua kết quả.
     if (!state.photos.any((p) => p.id == updated.id)) return;
-    state = state.copyWith(
-        photos: [for (final p in state.photos) p.id == updated.id ? updated : p]);
+    state = state.copyWith(photos: [
+      for (final p in state.photos) p.id == updated.id ? updated : p
+    ]);
   }
 
   /// Gửi đơn. Trả true chỉ khi server xác nhận. Gọi lại khi đang gửi bị bỏ qua.
   Future<bool> submit(OrderFormValues v) async {
     if (state.submitting) return false;
     ApiFailure? local;
-    if (state.pickupId == null) {
-      local = const ApiFailure(FailureKind.validation, 'Cần chọn trạm gửi.');
-    } else if (state.dropoffId == null) {
-      local = const ApiFailure(FailureKind.validation, 'Cần chọn trạm nhận.');
+    if (state.pickupAddress == null) {
+      local = const ApiFailure(
+          FailureKind.validation, 'Cần chọn địa chỉ lấy hàng.');
     } else if (state.address == null) {
-      local = const ApiFailure(FailureKind.validation, 'Cần chọn địa chỉ người nhận.');
+      local = const ApiFailure(
+          FailureKind.validation, 'Cần chọn địa chỉ người nhận.');
     } else if (state.uploading) {
-      local = const ApiFailure(FailureKind.validation, 'Ảnh đang được tải lên, vui lòng chờ.');
+      local = const ApiFailure(
+          FailureKind.validation, 'Ảnh đang được tải lên, vui lòng chờ.');
     } else if (state.hasFailedPhoto) {
       local = const ApiFailure(FailureKind.validation,
           'Có ảnh tải lên chưa được. Hãy thử lại hoặc xóa ảnh đó.');
@@ -236,15 +241,17 @@ class OrderFormController extends AutoDisposeNotifier<OrderFormState> {
       return false;
     }
     final input = CreateOrderInput(
-        pickupStationId: state.pickupId!,
-        dropoffStationId: state.dropoffId!,
+        pickupAddressId: state.pickupAddress!.id,
         recipientAddressId: state.address!.id,
         description: v.description.trim(),
         weightGrams: v.weightGrams,
         lengthCm: v.lengthCm,
         widthCm: v.widthCm,
         heightCm: v.heightCm,
-        photoFileIds: [...state.keptPhotoIds, for (final p in state.photos) p.fileId!]);
+        photoFileIds: [
+          ...state.keptPhotoIds,
+          for (final p in state.photos) p.fileId!
+        ]);
     final editing = state.editing;
     if (editing != null) return _update(editing, input);
     final fingerprint = jsonEncode(input.toJson());
@@ -286,7 +293,8 @@ class OrderFormController extends AutoDisposeNotifier<OrderFormState> {
           submitting: false, created: CreatedOrder(order, replayed: false));
       return true;
     } catch (e) {
-      if (epoch == _epoch) state = state.copyWith(submitting: false, error: toApiFailure(e));
+      if (epoch == _epoch)
+        state = state.copyWith(submitting: false, error: toApiFailure(e));
       return false;
     }
   }
