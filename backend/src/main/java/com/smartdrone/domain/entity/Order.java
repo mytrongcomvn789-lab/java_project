@@ -43,11 +43,17 @@ public class Order implements StatefulOrder {
     private OrderStatus status;
 
     // Giữ stationId dưới dạng UUID để đơn cũ tiếp tục tham chiếu trạm sau khi trạm ngừng hoạt động.
-    @Column(name = "pickup_station_id", nullable = false)
+    @Column(name = "pickup_station_id")
     private UUID pickupStationId;
 
-    @Column(name = "dropoff_station_id", nullable = false)
+    @Column(name = "dropoff_station_id")
     private UUID dropoffStationId;
+
+    @Column(name = "suggested_pickup_station_id")
+    private UUID suggestedPickupStationId;
+
+    @Column(name = "suggested_dropoff_station_id")
+    private UUID suggestedDropoffStationId;
 
     @Embedded
     private RecipientSnapshot recipient;
@@ -69,24 +75,37 @@ public class Order implements StatefulOrder {
         this(customerId, pickupStationId, dropoffStationId, null, recipient, now);
     }
 
-    /** pickupStationId/dropoffStationId là trạm GỢI Ý lúc tạo; điều phối viên có thể đổi khi duyệt. */
+    /** Constructor tương thích dữ liệu/test cũ đã có trạm chính thức. */
     public Order(UUID customerId, UUID pickupStationId, UUID dropoffStationId,
                  PickupSnapshot pickup, RecipientSnapshot recipient, Instant now) {
         this.customerId = customerId;
         this.pickup = pickup;
         this.pickupStationId = pickupStationId;
         this.dropoffStationId = dropoffStationId;
+        this.suggestedPickupStationId = pickupStationId;
+        this.suggestedDropoffStationId = dropoffStationId;
         this.recipient = recipient;
         this.status = OrderStatus.PENDING; // đơn mới luôn bắt đầu ở PENDING
         this.createdAt = now;
         this.updatedAt = now;
     }
 
+    /** Đơn mới: chỉ lưu gợi ý; trạm chính thức được gán lúc duyệt. */
+    public static Order pending(UUID customerId, UUID suggestedPickupStationId,
+                                UUID suggestedDropoffStationId, PickupSnapshot pickup,
+                                RecipientSnapshot recipient, Instant now) {
+        Order order = new Order(customerId, suggestedPickupStationId,
+                suggestedDropoffStationId, pickup, recipient, now);
+        order.pickupStationId = null;
+        order.dropoffStationId = null;
+        return order;
+    }
+
     /** Sửa nội dung đơn (chỉ làm khi PENDING, service kiểm tra). Luôn cập nhật updatedAt để version tăng. */
     public void updateDetails(UUID pickupStationId, UUID dropoffStationId,
                               PickupSnapshot pickup, RecipientSnapshot recipient, Instant now) {
-        this.pickupStationId = pickupStationId;
-        this.dropoffStationId = dropoffStationId;
+        this.suggestedPickupStationId = pickupStationId;
+        this.suggestedDropoffStationId = dropoffStationId;
         this.pickup = pickup;
         this.recipient = recipient;
         this.updatedAt = now;
@@ -112,6 +131,8 @@ public class Order implements StatefulOrder {
     public UUID getCustomerId() { return customerId; }
     public UUID getPickupStationId() { return pickupStationId; }
     public UUID getDropoffStationId() { return dropoffStationId; }
+    public UUID getSuggestedPickupStationId() { return suggestedPickupStationId; }
+    public UUID getSuggestedDropoffStationId() { return suggestedDropoffStationId; }
     public RecipientSnapshot getRecipient() { return recipient; }
     public PickupSnapshot getPickup() { return pickup; }
     public Instant getCreatedAt() { return createdAt; }

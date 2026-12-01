@@ -71,12 +71,14 @@ public class OrderReviewService {
         var to = order.getRecipient();
         boolean hasPickup = pickup != null && pickup.getLatitude() != null && pickup.getLongitude() != null;
         return new StationSuggestions(order.getPickupStationId(), order.getDropoffStationId(),
+                order.getSuggestedPickupStationId(), order.getSuggestedDropoffStationId(),
                 suggestionService.nearest(hasPickup ? pickup.getLatitude() : null,
                         hasPickup ? pickup.getLongitude() : null),
                 suggestionService.nearest(to.getLatitude(), to.getLongitude()));
     }
 
     public record StationSuggestions(UUID currentPickupStationId, UUID currentDropoffStationId,
+                                     UUID suggestedPickupStationId, UUID suggestedDropoffStationId,
                                      List<StationSuggestionService.Candidate> forPickup,
                                      List<StationSuggestionService.Candidate> forDropoff) { }
 
@@ -112,8 +114,10 @@ public class OrderReviewService {
         if ((pickup == null) != (dropoff == null)) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "Cần chọn cả trạm gửi và trạm nhận");
         }
-        UUID p = pickup != null ? pickup : order.getPickupStationId();
-        UUID d = dropoff != null ? dropoff : order.getDropoffStationId();
+        UUID p = pickup != null ? pickup :
+                (order.getSuggestedPickupStationId() != null ? order.getSuggestedPickupStationId() : order.getPickupStationId());
+        UUID d = dropoff != null ? dropoff :
+                (order.getSuggestedDropoffStationId() != null ? order.getSuggestedDropoffStationId() : order.getDropoffStationId());
         if (p == null || d == null) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "Đơn chưa có trạm gửi/trạm nhận, hãy chọn trạm");
         }
@@ -126,8 +130,6 @@ public class OrderReviewService {
         if (!stationDirectory.isActive(d)) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "Trạm nhận không tồn tại hoặc không hoạt động");
         }
-        if (!p.equals(order.getPickupStationId()) || !d.equals(order.getDropoffStationId())) {
-            order.assignStations(p, d, clock.instant());
-        }
+        order.assignStations(p, d, clock.instant());
     }
 }
