@@ -10,11 +10,11 @@ import com.smartdrone.domain.enums.OrderStatus;
 
 public record OrderDetail(UUID id, long version, OrderStatus status, String statusLabel,
                           UUID pickupStationId, UUID dropoffStationId,
-                          RecipientView recipient, @JsonProperty("package") PackageView packageInfo,
+                          PickupView pickup, RecipientView recipient, @JsonProperty("package") PackageView packageInfo,
                           List<StatusHistoryView> history, Instant createdAt, Instant updatedAt) {
     public static OrderDetail from(Order o, PackageView pkg, List<StatusHistoryView> history) {
         return new OrderDetail(o.getId(), o.getVersion(), o.getStatus(), o.getStatus().label(),
-                o.getPickupStationId(), o.getDropoffStationId(), RecipientView.from(o.getRecipient()),
+                o.getPickupStationId(), o.getDropoffStationId(), PickupView.from(o.getPickup()), RecipientView.from(o.getRecipient()),
                 pkg, history, o.getCreatedAt(), o.getUpdatedAt());
     }
 }

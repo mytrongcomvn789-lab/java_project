@@ -11,9 +11,8 @@ import jakarta.validation.constraints.NotNull;
 
 /** Tên trường là tạm, phải khớp OpenAPI APDDMP-9 (chốt với Trọng, Nhã, Hòa, Luật). */
 public record OrderRequest(
-        @NotNull(message = "Cần chọn trạm gửi") UUID pickupStationId,
-        @NotNull(message = "Cần chọn trạm nhận") UUID dropoffStationId,
-        @NotNull(message = "Cần chọn địa chỉ người nhận") UUID recipientAddressId,
+        @NotNull(message = "Cần chọn địa chỉ lấy hàng") UUID pickupAddressId,
+        @NotNull(message = "Cần chọn địa chỉ giao hàng (người nhận)") UUID recipientAddressId,
         @JsonProperty("package")
         @NotNull(message = "Cần nhập thông tin gói hàng") @Valid PackageInput packageInfo) {
 

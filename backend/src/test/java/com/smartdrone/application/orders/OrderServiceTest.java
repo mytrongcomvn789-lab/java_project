@@ -2,6 +2,7 @@ package com.smartdrone.application.orders;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.Mockito.*;
 
 import java.time.Clock;
@@ -28,7 +29,7 @@ import com.smartdrone.application.orders.dto.OrderView;
 import com.smartdrone.application.packages.PackageService;
 import com.smartdrone.application.packages.dto.PackageInput;
 import com.smartdrone.application.packages.dto.PackageView;
-import com.smartdrone.application.stations.StationDirectory;
+import com.smartdrone.application.stations.StationSuggestionService;
 import com.smartdrone.application.workflow.OrderTransitionService;
 import com.smartdrone.application.workflow.TransitionCommand;
 import com.smartdrone.domain.entity.IdempotencyRecord;
@@ -49,15 +50,18 @@ class OrderServiceTest {
     private final UUID pickup = UUID.randomUUID();
     private final UUID dropoff = UUID.randomUUID();
     private final PackageInput pkgInput = new PackageInput("Hộp", 750, 20.0, 15.0, 8.0, List.of(UUID.randomUUID()));
-    private final OrderRequest request = new OrderRequest(pickup, dropoff, addressId, pkgInput);
+    private final UUID pickupAddressId = UUID.randomUUID();
+    private final OrderRequest request = new OrderRequest(pickupAddressId, addressId, pkgInput);
     private final PackageView pkgView = new PackageView("Hộp", 750, 20.0, 15.0, 8.0, pkgInput.photoFileIds());
     private final AddressView address = new AddressView(addressId, "Nhà", "Nguyễn An", "0901234567",
             "10 Nguyễn Huệ", 10.77, 106.70);
+    private final AddressView pickupAddress = new AddressView(pickupAddressId, "Kho", "Trần Bình", "0912345678",
+            "20 Lê Lợi", 10.78, 106.69);
 
     private OrderRepository orders;
     private AddressService addresses;
     private PackageService packages;
-    private StationDirectory stations;
+    private StationSuggestionService suggestions;
     private OrderTransitionService transitions;
     private IdempotencyRecordRepository idempotency;
     private OrderService service;
@@ -67,11 +71,13 @@ class OrderServiceTest {
         orders = mock(OrderRepository.class);
         addresses = mock(AddressService.class);
         packages = mock(PackageService.class);
-        stations = mock(StationDirectory.class);
+        suggestions = mock(StationSuggestionService.class);
         transitions = mock(OrderTransitionService.class);
         idempotency = mock(IdempotencyRecordRepository.class);
 
-        when(stations.isActive(any(UUID.class))).thenReturn(true);
+        when(suggestions.suggestRoute(anyDouble(), anyDouble(), anyDouble(), anyDouble()))
+                .thenReturn(new StationSuggestionService.Route(pickup, dropoff));
+        when(addresses.snapshotForOrder(customer, pickupAddressId)).thenReturn(pickupAddress);
         when(addresses.snapshotForOrder(customer, addressId)).thenReturn(address);
         // Giả lập việc DB cấp id cho đơn mới khi lưu
         when(orders.saveAndFlush(any(Order.class))).thenAnswer(inv -> {
@@ -84,7 +90,7 @@ class OrderServiceTest {
         when(packages.findByOrderId(orderId)).thenReturn(Optional.of(pkgView));
         when(idempotency.saveAndFlush(any(IdempotencyRecord.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        service = new OrderService(orders, addresses, packages, stations, transitions, idempotency, clock);
+        service = new OrderService(orders, addresses, packages, suggestions, transitions, idempotency, clock);
     }
 
     /** Một đơn đã có trong DB, với trạng thái và version tùy ý. */
@@ -133,16 +139,21 @@ class OrderServiceTest {
     }
 
     @Test
-    void samePickupAndDropoffStationIsRejected() {
-        var sameStations = new OrderRequest(pickup, pickup, addressId, pkgInput);
+    void createStoresPickupAddressAndSuggestedStations() {
+        service.create(customer, request);
 
-        assertEquals(ErrorCode.VALIDATION_ERROR, failure(() -> service.create(customer, sameStations)).getErrorCode());
-        verifyNoInteractions(orders);
+        ArgumentCaptor<Order> saved = ArgumentCaptor.forClass(Order.class);
+        verify(orders).saveAndFlush(saved.capture());
+        assertEquals(pickup, saved.getValue().getPickupStationId());
+        assertEquals(dropoff, saved.getValue().getDropoffStationId());
+        assertEquals("20 Lê Lợi", saved.getValue().getPickup().getAddressLine());
+        assertEquals("10 Nguyễn Huệ", saved.getValue().getRecipient().getAddressLine());
     }
 
     @Test
-    void inactiveStationIsRejected() {
-        when(stations.isActive(dropoff)).thenReturn(false);
+    void notEnoughActiveStationsRejectsOrderBeforeSaving() {
+        when(suggestions.suggestRoute(anyDouble(), anyDouble(), anyDouble(), anyDouble()))
+                .thenThrow(new ApiException(ErrorCode.VALIDATION_ERROR, "Chưa đủ trạm"));
 
         assertEquals(ErrorCode.VALIDATION_ERROR, failure(() -> service.create(customer, request)).getErrorCode());
         verifyNoInteractions(orders);
@@ -155,8 +166,10 @@ class OrderServiceTest {
         Order existing = existingOrder(OrderStatus.PENDING, 3);
         when(orders.findByIdAndCustomerId(orderId, customer)).thenReturn(Optional.of(existing));
         UUID newPickup = UUID.randomUUID(), newDropoff = UUID.randomUUID();
+        when(suggestions.suggestRoute(anyDouble(), anyDouble(), anyDouble(), anyDouble()))
+                .thenReturn(new StationSuggestionService.Route(newPickup, newDropoff));
 
-        service.update(customer, orderId, 3, new OrderRequest(newPickup, newDropoff, addressId, pkgInput));
+        service.update(customer, orderId, 3, request);
 
         assertEquals(newPickup, existing.getPickupStationId());
         assertEquals(newDropoff, existing.getDropoffStationId());
@@ -275,7 +288,7 @@ class OrderServiceTest {
         var record = new IdempotencyRecord(customer, "k1", OrderRequestFingerprint.of(request), clock.instant());
         record.complete(orderId);
         when(idempotency.findByUserIdAndIdemKey(customer, "k1")).thenReturn(Optional.of(record));
-        var different = new OrderRequest(pickup, dropoff, addressId,
+        var different = new OrderRequest(pickupAddressId, addressId,
                 new PackageInput("Gói khác", 750, 20.0, 15.0, 8.0, pkgInput.photoFileIds()));
 
         ApiException ex = failure(() -> service.createIdempotent(customer, "k1", different));

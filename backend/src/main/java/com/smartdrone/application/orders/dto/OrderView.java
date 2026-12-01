@@ -16,6 +16,7 @@ public record OrderView(
         String statusLabel,
         UUID pickupStationId,
         UUID dropoffStationId,
+        PickupView pickup,
         RecipientView recipient,
         @JsonProperty("package") PackageView packageInfo,
         Instant createdAt,
@@ -24,6 +25,6 @@ public record OrderView(
     public static OrderView from(Order o, PackageView pkg) {
         return new OrderView(o.getId(), o.getVersion(), o.getStatus(), o.getStatus().label(),
                 o.getPickupStationId(), o.getDropoffStationId(),
-                RecipientView.from(o.getRecipient()), pkg, o.getCreatedAt(), o.getUpdatedAt());
+                PickupView.from(o.getPickup()), RecipientView.from(o.getRecipient()), pkg, o.getCreatedAt(), o.getUpdatedAt());
     }
 }

@@ -52,6 +52,10 @@ public class Order implements StatefulOrder {
     @Embedded
     private RecipientSnapshot recipient;
 
+    // Nơi lấy hàng (nhà khách). Null với đơn cũ.
+    @Embedded
+    private PickupSnapshot pickup;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -62,7 +66,14 @@ public class Order implements StatefulOrder {
 
     public Order(UUID customerId, UUID pickupStationId, UUID dropoffStationId,
                  RecipientSnapshot recipient, Instant now) {
+        this(customerId, pickupStationId, dropoffStationId, null, recipient, now);
+    }
+
+    /** pickupStationId/dropoffStationId là trạm GỢI Ý lúc tạo; điều phối viên có thể đổi khi duyệt. */
+    public Order(UUID customerId, UUID pickupStationId, UUID dropoffStationId,
+                 PickupSnapshot pickup, RecipientSnapshot recipient, Instant now) {
         this.customerId = customerId;
+        this.pickup = pickup;
         this.pickupStationId = pickupStationId;
         this.dropoffStationId = dropoffStationId;
         this.recipient = recipient;
@@ -73,10 +84,18 @@ public class Order implements StatefulOrder {
 
     /** Sửa nội dung đơn (chỉ làm khi PENDING, service kiểm tra). Luôn cập nhật updatedAt để version tăng. */
     public void updateDetails(UUID pickupStationId, UUID dropoffStationId,
-                              RecipientSnapshot recipient, Instant now) {
+                              PickupSnapshot pickup, RecipientSnapshot recipient, Instant now) {
         this.pickupStationId = pickupStationId;
         this.dropoffStationId = dropoffStationId;
+        this.pickup = pickup;
         this.recipient = recipient;
+        this.updatedAt = now;
+    }
+
+    /** Điều phối viên chọn lại trạm khi duyệt (service đã kiểm tra trạm hợp lệ). */
+    public void assignStations(UUID pickupStationId, UUID dropoffStationId, Instant now) {
+        this.pickupStationId = pickupStationId;
+        this.dropoffStationId = dropoffStationId;
         this.updatedAt = now;
     }
 
@@ -94,6 +113,7 @@ public class Order implements StatefulOrder {
     public UUID getPickupStationId() { return pickupStationId; }
     public UUID getDropoffStationId() { return dropoffStationId; }
     public RecipientSnapshot getRecipient() { return recipient; }
+    public PickupSnapshot getPickup() { return pickup; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

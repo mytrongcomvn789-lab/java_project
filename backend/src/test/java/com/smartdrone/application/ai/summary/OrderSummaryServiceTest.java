@@ -48,7 +48,7 @@ class OrderSummaryServiceTest {
 
     OrderDetail order(OrderStatus status, List<StatusHistoryView> history) {
         return new OrderDetail(orderId, 3, status, status.label(), UUID.randomUUID(), UUID.randomUUID(),
-                null, null, history, T0, T0.plusSeconds(1200));
+                null, null, null, history, T0, T0.plusSeconds(1200));
     }
 
     StatusHistoryView step(long version, OrderStatus to, long minutes, FailureReason reason, String note) {

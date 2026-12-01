@@ -18,11 +18,12 @@ import com.smartdrone.application.orders.dto.OrderRequest;
 import com.smartdrone.application.orders.dto.OrderView;
 import com.smartdrone.application.packages.PackageService;
 import com.smartdrone.application.packages.dto.PackageView;
-import com.smartdrone.application.stations.StationDirectory;
+import com.smartdrone.application.stations.StationSuggestionService;
 import com.smartdrone.application.workflow.OrderTransitionService;
 import com.smartdrone.application.workflow.TransitionCommand;
 import com.smartdrone.domain.entity.IdempotencyRecord;                      
 import com.smartdrone.domain.entity.Order;
+import com.smartdrone.domain.entity.PickupSnapshot;
 import com.smartdrone.domain.entity.RecipientSnapshot;
 import com.smartdrone.domain.enums.OrderAction;
 import com.smartdrone.domain.enums.OrderStatus;
@@ -36,19 +37,19 @@ public class OrderService {
     private final OrderRepository orders;
     private final AddressService addresses;
     private final PackageService packages;
-    private final StationDirectory stations;
+    private final StationSuggestionService suggestions;
     private final OrderTransitionService transitions;
     private final IdempotencyRecordRepository idempotency;                      
     private final Clock clock;
 
     public OrderService(OrderRepository orders, AddressService addresses, PackageService packages,
-                        StationDirectory stations, OrderTransitionService transitions,
+                        StationSuggestionService suggestions, OrderTransitionService transitions,
                         IdempotencyRecordRepository idempotency,           
                         Clock clock) {
         this.orders = orders;
         this.addresses = addresses;
         this.packages = packages;
-        this.stations = stations;
+        this.suggestions = suggestions;
         this.transitions = transitions;
         this.idempotency = idempotency;                                       
         this.clock = clock;
@@ -65,10 +66,11 @@ public class OrderService {
 
     // phần thân của create được tách ra đây để create và createIdempotent dùng chung
     private OrderView doCreate(UUID customerId, OrderRequest request) {
-        RecipientSnapshot recipient = prepare(customerId, request);
+        Prepared p = prepare(customerId, request);
 
-        Order order = orders.saveAndFlush(new Order(customerId, request.pickupStationId(),
-                request.dropoffStationId(), recipient, clock.instant()));
+        // Khách không chọn trạm: lưu trạm gợi ý, điều phối viên xem lại và có thể đổi khi duyệt.
+        Order order = orders.saveAndFlush(new Order(customerId, p.route().pickupStationId(),
+                p.route().dropoffStationId(), p.pickup(), p.recipient(), clock.instant()));
         PackageView pkg = packages.create(customerId, order.getId(), request.packageInfo());
         transitions.recordCreation(order, customerId, RoleName.CUSTOMER);
 
@@ -133,8 +135,9 @@ public class OrderService {
                     "Chỉ sửa được đơn đang chờ duyệt (hiện là " + order.getStatus() + ")");
         }
 
-        RecipientSnapshot recipient = prepare(customerId, request);
-        order.updateDetails(request.pickupStationId(), request.dropoffStationId(), recipient, clock.instant());
+        Prepared p = prepare(customerId, request);
+        order.updateDetails(p.route().pickupStationId(), p.route().dropoffStationId(),
+                p.pickup(), p.recipient(), clock.instant());
         flushOrder(order);
 
         PackageView pkg = packages.replace(customerId, order.getId(), request.packageInfo());
@@ -161,12 +164,20 @@ public class OrderService {
         return OrderView.from(order, packages.findByOrderId(order.getId()).orElse(null));
     }
 
-    private RecipientSnapshot prepare(UUID customerId, OrderRequest request) {
+    private record Prepared(PickupSnapshot pickup, RecipientSnapshot recipient,
+                            StationSuggestionService.Route route) { }
+
+    private Prepared prepare(UUID customerId, OrderRequest request) {
         packages.validate(request.packageInfo());
-        checkRoute(request.pickupStationId(), request.dropoffStationId());
-        AddressView address = addresses.snapshotForOrder(customerId, request.recipientAddressId());
-        return new RecipientSnapshot(address.recipientName(), address.phone(),
-                address.addressLine(), address.latitude(), address.longitude());
+        AddressView from = addresses.snapshotForOrder(customerId, request.pickupAddressId());
+        AddressView to = addresses.snapshotForOrder(customerId, request.recipientAddressId());
+        var route = suggestions.suggestRoute(from.latitude(), from.longitude(), to.latitude(), to.longitude());
+        return new Prepared(
+                new PickupSnapshot(from.recipientName(), from.phone(), from.addressLine(),
+                        from.latitude(), from.longitude()),
+                new RecipientSnapshot(to.recipientName(), to.phone(), to.addressLine(),
+                        to.latitude(), to.longitude()),
+                route);
     }
 
     private void flushOrder(Order order) {
@@ -174,18 +185,6 @@ public class OrderService {
             orders.saveAndFlush(order);
         } catch (ObjectOptimisticLockingFailureException e) {
             throw new ApiException(ErrorCode.VERSION_CONFLICT);
-        }
-    }
-
-    private void checkRoute(UUID pickup, UUID dropoff) {
-        if (pickup.equals(dropoff)) {
-            throw new ApiException(ErrorCode.VALIDATION_ERROR, "Trạm gửi và trạm nhận phải khác nhau");
-        }
-        if (!stations.isActive(pickup)) {
-            throw new ApiException(ErrorCode.VALIDATION_ERROR, "Trạm gửi không tồn tại hoặc không hoạt động");
-        }
-        if (!stations.isActive(dropoff)) {
-            throw new ApiException(ErrorCode.VALIDATION_ERROR, "Trạm nhận không tồn tại hoặc không hoạt động");
         }
     }
 }
