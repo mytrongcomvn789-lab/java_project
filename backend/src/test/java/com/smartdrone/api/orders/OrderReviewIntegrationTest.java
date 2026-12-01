@@ -128,6 +128,34 @@ class OrderReviewIntegrationTest {
         assertTrue(events.forOrder(orderId).isEmpty());
     }
 
+    @Test void pendingOrderKeepsSuggestionsSeparateUntilApproval() throws Exception {
+        var pending = orders.saveAndFlush(Order.pending(customer.user().getId(), pickup.getId(), dropoff.getId(),
+                new com.smartdrone.domain.entity.PickupSnapshot("Người gửi QA", "0901111222",
+                        "Địa chỉ lấy", 10.7, 106.7),
+                new RecipientSnapshot("Người nhận QA", "0901234567", "Địa chỉ giao", 10.8, 106.8),
+                Instant.now()));
+        orderId = pending.getId();
+        history.saveAndFlush(new OrderStatusHistory(orderId, 0, null, OrderStatus.PENDING, null,
+                customer.user().getId(), RoleName.CUSTOMER, ChangeSource.API, null, null, null, Instant.now()));
+
+        var suggestions = call("GET", "/orders/" + orderId + "/station-suggestions",
+                dispatcher.token(), null);
+        assertEquals(200, suggestions.statusCode(), suggestions.body());
+        assertTrue(json(suggestions).get("currentPickupStationId").isNull());
+        assertEquals(pickup.getId().toString(), json(suggestions).get("suggestedPickupStationId").asText());
+        assertEquals(dropoff.getId().toString(), json(suggestions).get("suggestedDropoffStationId").asText());
+        var operator = actor(RoleName.STATION_OPERATOR);
+        assign(operator, pickup);
+        assertEquals(404, call("GET", "/orders/" + orderId, operator.token(), null).statusCode());
+
+        var approved = decide(dispatcher, "approve", 0);
+        assertEquals(200, approved.statusCode(), approved.body());
+        assertEquals(200, call("GET", "/orders/" + orderId, operator.token(), null).statusCode());
+        var stored = orders.findById(orderId).orElseThrow();
+        assertEquals(pickup.getId(), stored.getPickupStationId());
+        assertEquals(dropoff.getId(), stored.getDropoffStationId());
+    }
+
     @Test void approvesAndPersistsAuditAndCommittedEvent() throws Exception {
         var before = orders.findById(orderId).orElseThrow().getUpdatedAt();
         var r = decide(dispatcher, "approve", 0);

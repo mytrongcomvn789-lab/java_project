@@ -144,8 +144,10 @@ class OrderServiceTest {
 
         ArgumentCaptor<Order> saved = ArgumentCaptor.forClass(Order.class);
         verify(orders).saveAndFlush(saved.capture());
-        assertEquals(pickup, saved.getValue().getPickupStationId());
-        assertEquals(dropoff, saved.getValue().getDropoffStationId());
+        assertNull(saved.getValue().getPickupStationId());
+        assertNull(saved.getValue().getDropoffStationId());
+        assertEquals(pickup, saved.getValue().getSuggestedPickupStationId());
+        assertEquals(dropoff, saved.getValue().getSuggestedDropoffStationId());
         assertEquals("20 Lê Lợi", saved.getValue().getPickup().getAddressLine());
         assertEquals("10 Nguyễn Huệ", saved.getValue().getRecipient().getAddressLine());
     }
@@ -171,8 +173,10 @@ class OrderServiceTest {
 
         service.update(customer, orderId, 3, request);
 
-        assertEquals(newPickup, existing.getPickupStationId());
-        assertEquals(newDropoff, existing.getDropoffStationId());
+        assertEquals(newPickup, existing.getSuggestedPickupStationId());
+        assertEquals(newDropoff, existing.getSuggestedDropoffStationId());
+        assertEquals(pickup, existing.getPickupStationId());
+        assertEquals(dropoff, existing.getDropoffStationId());
         verify(orders).saveAndFlush(existing);
         verify(packages).replace(eq(customer), eq(orderId), any(PackageInput.class));
     }
