@@ -34,6 +34,30 @@ export interface StatusHistory {
   reasonCode?: string | null;
   occurredAt: string;
 }
+// Nơi lấy hàng (nhà khách). Null với đơn tạo trước khi có địa chỉ lấy hàng.
+export interface OrderPickup {
+  name: string;
+  phone: string;
+  addressLine: string;
+  latitude: number | null;
+  longitude: number | null;
+}
+
+export interface StationCandidate {
+  stationId: string;
+  name: string;
+  address: string | null;
+  distanceKm: number | null; // null: trạm chưa có tọa độ
+}
+
+// Trạm gợi ý cho điều phối viên, gần nhất trước.
+export interface StationSuggestions {
+  currentPickupStationId: string | null;
+  currentDropoffStationId: string | null;
+  forPickup: StationCandidate[];
+  forDropoff: StationCandidate[];
+}
+
 export interface OrderDetail {
   etag?: string;
   id: string;
@@ -42,6 +66,7 @@ export interface OrderDetail {
   statusLabel: string;
   pickupStationId: string;
   dropoffStationId: string;
+  pickup: OrderPickup | null;
   recipient: {
     name: string;
     phone: string;
@@ -111,14 +136,20 @@ export const orderService = {
     action: "approve" | "reject",
     etag: string,
     reason: string,
+    stations?: { pickupStationId: string; dropoffStationId: string },
   ): Promise<OrderDetail> => {
+    // Duyệt không kèm trạm = giữ trạm gợi ý; có thì phải gửi đủ cả hai.
+    const body = action === "reject" ? { reason } : stations;
     const response = await apiClient.post<OrderDetail>(
       `/v1/orders/${id}/${action}`,
-      action === "reject" ? { reason } : undefined,
+      body,
       { headers: { "If-Match": etag } },
     );
     return { ...response.data, etag: response.headers.etag };
   },
+  // Điều phối viên: trạm gợi ý gần nơi lấy hàng và nơi giao hàng.
+  suggestions: async (id: string) =>
+    (await apiClient.get<StationSuggestions>(`/v1/orders/${id}/station-suggestions`)).data,
   // Khách sửa đơn PENDING của mình (thay toàn bộ nội dung). Sai phiên bản: 412; đơn không còn PENDING: 409.
   update: async (id: string, etag: string, body: OrderRequestBody) =>
     (

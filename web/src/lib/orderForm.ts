@@ -1,5 +1,6 @@
 // Màn tạo đơn (FR-04): kiểm tra form và dựng yêu cầu gửi lên POST /v1/orders.
-// Tên trường khớp OrderRequest ở backend: pickupStationId, dropoffStationId, recipientAddressId, package.
+// Tên trường khớp OrderRequest ở backend: pickupAddressId, recipientAddressId, package.
+// Khách không chọn trạm: hệ thống gợi ý, điều phối viên chọn khi duyệt.
 import {
   toPackageInput,
   validatePackageForm,
@@ -9,45 +10,38 @@ import {
 } from './packageService';
 
 export interface OrderFormValues {
-  addressId: string | null;
-  pickupStationId: string;
-  dropoffStationId: string;
+  pickupAddressId: string | null; // nơi lấy hàng
+  addressId: string | null; // nơi giao hàng (người nhận)
   pkg: PackageFormValues;
 }
 
 export interface OrderFormErrors {
-  address?: string;
   pickup?: string;
-  dropoff?: string;
+  address?: string;
   pkg: PackageFormErrors;
 }
 
 export interface OrderRequestBody {
-  pickupStationId: string;
-  dropoffStationId: string;
+  pickupAddressId: string;
   recipientAddressId: string;
   package: PackageInput;
 }
 
 export function validateOrderForm(v: OrderFormValues): OrderFormErrors {
   const e: OrderFormErrors = { pkg: validatePackageForm(v.pkg) };
-  if (!v.addressId) e.address = 'Cần chọn địa chỉ người nhận';
-  if (!v.pickupStationId) e.pickup = 'Cần chọn trạm gửi';
-  if (!v.dropoffStationId) e.dropoff = 'Cần chọn trạm nhận';
-  else if (v.pickupStationId && v.pickupStationId === v.dropoffStationId)
-    e.dropoff = 'Trạm nhận phải khác trạm gửi';
+  if (!v.pickupAddressId) e.pickup = 'Cần chọn địa chỉ lấy hàng';
+  if (!v.addressId) e.address = 'Cần chọn địa chỉ giao hàng (người nhận)';
   return e;
 }
 
 export function hasOrderErrors(e: OrderFormErrors): boolean {
-  return !!(e.address || e.pickup || e.dropoff || Object.keys(e.pkg).length);
+  return !!(e.address || e.pickup || Object.keys(e.pkg).length);
 }
 
 // Chỉ gọi sau khi validateOrderForm không còn lỗi.
 export function buildOrderRequest(v: OrderFormValues): OrderRequestBody {
   return {
-    pickupStationId: v.pickupStationId,
-    dropoffStationId: v.dropoffStationId,
+    pickupAddressId: v.pickupAddressId as string,
     recipientAddressId: v.addressId as string,
     package: toPackageInput(v.pkg),
   };
@@ -60,15 +54,14 @@ export function newIdempotencyKey(): string {
     : `k-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-// Lỗi từng trường do server trả (field có thể là "package.weightGrams", "pickupStationId"...) về lỗi cấp đơn.
+// Lỗi từng trường do server trả (field có thể là "package.weightGrams", "pickupAddressId"...) về lỗi cấp đơn.
 export function mapOrderServerErrors(
   errors: { field: string; message: string }[] | undefined,
-): Pick<OrderFormErrors, 'address' | 'pickup' | 'dropoff'> {
-  const out: Pick<OrderFormErrors, 'address' | 'pickup' | 'dropoff'> = {};
+): Pick<OrderFormErrors, 'address' | 'pickup'> {
+  const out: Pick<OrderFormErrors, 'address' | 'pickup'> = {};
   for (const { field, message } of errors ?? []) {
     if (field === 'recipientAddressId' && !out.address) out.address = message;
-    if (field === 'pickupStationId' && !out.pickup) out.pickup = message;
-    if (field === 'dropoffStationId' && !out.dropoff) out.dropoff = message;
+    if (field === 'pickupAddressId' && !out.pickup) out.pickup = message;
   }
   return out;
 }
