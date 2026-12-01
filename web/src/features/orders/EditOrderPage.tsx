@@ -78,10 +78,9 @@ export default function EditOrderPage() {
       <OrderForm
         key={`${order.id}:${order.version}`}
         initial={{
-          pickupStationId: order.pickupStationId,
-          dropoffStationId: order.dropoffStationId,
           pkg: order.package ? fromPackageView(order.package) : EMPTY_PACKAGE_FORM,
         }}
+        currentPickup={order.pickup}
         currentRecipient={order.recipient}
         submitLabel="Xác nhận lưu thay đổi"
         onSubmit={async (req) => {

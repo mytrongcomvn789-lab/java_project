@@ -1,6 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ApiRequestError } from '../../lib/apiClient';
-import { orderService, type OrderDetail } from '../../lib/orderService';
+import { orderService, type OrderDetail, type StationCandidate, type StationSuggestions } from '../../lib/orderService';
+
+const optionLabel = (c: StationCandidate) =>
+  `${c.name}${c.distanceKm != null ? ` · cách ${c.distanceKm.toFixed(1)} km` : ' · chưa có tọa độ'}`;
 
 interface Props {
   order: OrderDetail;
@@ -15,11 +18,42 @@ export default function OrderReviewActions({ order, onReviewed, onReload }: Prop
   const [busy, setBusy] = useState(false);
   const [mustReload, setMustReload] = useState(false);
   const inFlight = useRef(false);
+  const [suggest, setSuggest] = useState<StationSuggestions | null>(null);
+  const [suggestError, setSuggestError] = useState('');
+  const [pickupStation, setPickupStation] = useState('');
+  const [dropoffStation, setDropoffStation] = useState('');
+
+  // Nạp trạm gợi ý; mặc định chọn sẵn trạm hệ thống đã gợi ý lúc tạo đơn.
+  useEffect(() => {
+    let active = true;
+    orderService
+      .suggestions(order.id)
+      .then((r) => {
+        if (!active) return;
+        setSuggest(r);
+        setPickupStation(r.currentPickupStationId ?? '');
+        setDropoffStation(r.currentDropoffStationId ?? '');
+      })
+      .catch((e: unknown) => {
+        if (active) setSuggestError(e instanceof Error ? e.message : 'Không tải được trạm gợi ý.');
+      });
+    return () => {
+      active = false;
+    };
+  }, [order.id, order.version]);
 
   async function confirm() {
     if (!choice || inFlight.current || mustReload) return;
     if (choice === 'reject' && (!reason.trim() || reason.length > 500)) {
       setError('Vui lòng nhập lý do từ chối từ 1 đến 500 ký tự.');
+      return;
+    }
+    if (choice === 'approve' && (!pickupStation || !dropoffStation)) {
+      setError('Vui lòng chọn cả trạm gửi và trạm nhận.');
+      return;
+    }
+    if (choice === 'approve' && pickupStation === dropoffStation) {
+      setError('Trạm gửi và trạm nhận phải khác nhau.');
       return;
     }
     if (!order.etag) {
@@ -31,7 +65,10 @@ export default function OrderReviewActions({ order, onReviewed, onReload }: Prop
     setBusy(true);
     setError('');
     try {
-      const updated = await orderService.review(order.id, choice, order.etag, reason.trim());
+      const updated = await orderService.review(
+        order.id, choice, order.etag, reason.trim(),
+        choice === 'approve' ? { pickupStationId: pickupStation, dropoffStationId: dropoffStation } : undefined,
+      );
       onReviewed(updated, choice === 'approve' ? 'Đã duyệt đơn thành công.' : 'Đã từ chối đơn và lưu lý do.');
     } catch (e) {
       const status = e instanceof ApiRequestError ? e.status : undefined;
@@ -56,7 +93,7 @@ export default function OrderReviewActions({ order, onReviewed, onReload }: Prop
   return (
     <section className="card customer-panel" aria-label="Xử lý yêu cầu giao hàng">
       <h3>Duyệt yêu cầu giao hàng</h3>
-      <p>Kiểm tra thông tin người nhận và gói hàng trước khi quyết định.</p>
+      <p>Kiểm tra nơi lấy hàng, người nhận và gói hàng, rồi xác nhận trạm gửi/trạm nhận trước khi duyệt.</p>
       {error && <p role="alert">{error}</p>}
       {mustReload ? (
         <button type="button" onClick={onReload}>Tải lại đơn</button>
@@ -69,6 +106,25 @@ export default function OrderReviewActions({ order, onReviewed, onReload }: Prop
         <form onSubmit={(e) => { e.preventDefault(); void confirm(); }}>
           <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0 }}>
             <legend>{choice === 'approve' ? 'Xác nhận duyệt yêu cầu này?' : 'Lý do từ chối'}</legend>
+            {choice === 'approve' && (
+              <div className="customer-form-grid">
+                {suggestError && <p role="alert">{suggestError}</p>}
+                {([
+                  ['review-pickup', 'Trạm gửi (gần nơi lấy hàng)', pickupStation, setPickupStation, suggest?.forPickup],
+                  ['review-dropoff', 'Trạm nhận (gần nơi giao hàng)', dropoffStation, setDropoffStation, suggest?.forDropoff],
+                ] as const).map(([id, label, value, set, list]) => (
+                  <label key={id} className="customer-field" htmlFor={id}>
+                    <span>{label}</span>
+                    <select id={id} value={value} disabled={!list} onChange={(e) => set(e.target.value)}>
+                      <option value="">— Chọn trạm —</option>
+                      {list?.map((c) => (
+                        <option key={c.stationId} value={c.stationId}>{optionLabel(c)}</option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+            )}
             {choice === 'reject' && (
               <label className="customer-field">
                 <span>Lý do từ chối (bắt buộc, tối đa 500 ký tự)</span>

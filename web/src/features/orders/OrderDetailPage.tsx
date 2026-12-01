@@ -243,6 +243,21 @@ export default function OrderDetailPage() {
                   </p>
                 </div>
                 <div>
+                  <h4>Nơi lấy hàng</h4>
+                  {order.pickup ? (
+                    <>
+                      <p>
+                        <strong>{order.pickup.name}</strong>
+                        <br />
+                        {order.pickup.phone}
+                      </p>
+                      <p>{order.pickup.addressLine}</p>
+                    </>
+                  ) : (
+                    <p className="muted">Đơn tạo trước khi có địa chỉ lấy hàng.</p>
+                  )}
+                </div>
+                <div>
                   <h4>Người nhận</h4>
                   <p>
                     <strong>{order.recipient.name}</strong>

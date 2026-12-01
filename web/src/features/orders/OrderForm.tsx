@@ -1,10 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import AddressPicker from '../addresses/AddressPicker';
 import PackageForm from '../packages/PackageForm';
 import PackageSummary from '../packages/PackageSummary';
 import { ApiRequestError } from '../../lib/apiClient';
 import type { Address } from '../../lib/addressService';
-import { stationService, type Station } from '../../lib/stationService';
 import { explainOrderError } from '../../lib/orderErrors';
 import {
   EMPTY_PACKAGE_FORM,
@@ -22,14 +21,13 @@ import {
 } from '../../lib/orderForm';
 
 export interface OrderFormInitial {
-  pickupStationId: string;
-  dropoffStationId: string;
   pkg: PackageFormValues;
 }
 
 interface Props {
   initial?: OrderFormInitial;
-  // Khi sửa đơn: người nhận hiện tại (đơn chỉ lưu bản chụp, nên khách phải chọn lại địa chỉ để lưu).
+  // Khi sửa đơn: nơi lấy hàng và người nhận hiện tại (đơn chỉ lưu bản chụp, nên khách phải chọn lại địa chỉ để lưu).
+  currentPickup?: { name: string; phone: string; addressLine: string } | null;
   currentRecipient?: { name: string; phone: string; addressLine: string };
   submitLabel: string;
   // Ném lỗi (ApiRequestError) nếu thất bại; thành công thì tự chuyển trang.
@@ -39,22 +37,19 @@ interface Props {
   onReload?: () => void;
 }
 
-// Biểu mẫu đơn dùng chung cho TẠO và SỬA: địa chỉ (3.1) + trạm (3.2) + gói hàng (3.4),
-// sau đó bước xem tóm tắt trước khi gửi.
+// Biểu mẫu đơn dùng chung cho TẠO và SỬA: địa chỉ lấy hàng + địa chỉ giao hàng + gói hàng,
+// sau đó bước xem tóm tắt trước khi gửi. Khách không chọn trạm: hệ thống gợi ý, điều phối viên chọn khi duyệt.
 export default function OrderForm({
   initial,
+  currentPickup,
   currentRecipient,
   submitLabel,
   onSubmit,
   onCancel,
   onReload,
 }: Props) {
-  const [stations, setStations] = useState<Station[] | null>(null);
-  const [stationError, setStationError] = useState('');
-  const [retry, setRetry] = useState(0);
+  const [pickupAddress, setPickupAddress] = useState<Address | null>(null);
   const [address, setAddress] = useState<Address | null>(null);
-  const [pickupStationId, setPickup] = useState(initial?.pickupStationId ?? '');
-  const [dropoffStationId, setDropoff] = useState(initial?.dropoffStationId ?? '');
   const [pkg, setPkg] = useState<PackageFormValues>(initial?.pkg ?? EMPTY_PACKAGE_FORM);
   const [step, setStep] = useState<'edit' | 'review'>('edit');
   const [errors, setErrors] = useState<OrderFormErrors>({ pkg: {} });
@@ -62,28 +57,7 @@ export default function OrderForm({
   const [mustReload, setMustReload] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    setStations(null);
-    setStationError('');
-    stationService
-      .list()
-      .then((r) => {
-        if (!active) return;
-        const open = r.filter((s) => s.status === 'ACTIVE');
-        setStations(open);
-        // Trạm cũ của đơn có thể đã ngừng hoạt động: bắt chọn lại thay vì để giá trị ẩn.
-        setPickup((p) => (open.some((s) => s.id === p) ? p : ''));
-        setDropoff((p) => (open.some((s) => s.id === p) ? p : ''));
-      })
-      .catch((e: Error) => {
-        if (active) setStationError(e.message);
-      });
-    return () => {
-      active = false;
-    };
-  }, [retry]);
-    const values = { addressId: address?.id ?? null, pickupStationId, dropoffStationId, pkg };
+  const values = { pickupAddressId: pickupAddress?.id ?? null, addressId: address?.id ?? null, pkg };
 
   function goReview(e: FormEvent) {
     e.preventDefault();
@@ -126,56 +100,23 @@ export default function OrderForm({
     }
   }
 
-  function stationSelect(
-    id: string,
-    label: string,
-    value: string,
-    set: (v: string) => void,
-    error?: string,
-  ) {
-    return (
-      <label className="customer-field" htmlFor={id}>
-        <span>
-          {label} <span aria-hidden="true">*</span>
-        </span>
-        <select
-          id={id}
-          value={value}
-          onChange={(e) => set(e.target.value)}
-          disabled={!stations}
-          aria-invalid={!!error}
-          aria-describedby={error ? `${id}-error` : undefined}
-        >
-          <option value="">— Chọn trạm —</option>
-          {stations?.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-        {error && (
-          <span id={`${id}-error`} className="customer-error">
-            {error}
-          </span>
-        )}
-      </label>
-    );
-  }
     if (step === 'review') {
-    const stationName = (id: string) => stations?.find((s) => s.id === id)?.name ?? id;
     return (
       <div className="customer-area">
         <section className="card customer-panel" aria-label="Xác nhận yêu cầu giao hàng">
           <h3>Kiểm tra lại trước khi gửi</h3>
           <p>
-            <strong>Người nhận:</strong> {address?.recipientName} · {address?.phone}
+            <strong>Lấy hàng tại:</strong> {pickupAddress?.recipientName} · {pickupAddress?.phone}
+            <br />
+            {pickupAddress?.addressLine}
+          </p>
+          <p>
+            <strong>Giao hàng cho:</strong> {address?.recipientName} · {address?.phone}
             <br />
             {address?.addressLine}
           </p>
-          <p>
-            <strong>Trạm gửi:</strong> {stationName(pickupStationId)}
-            <br />
-            <strong>Trạm nhận:</strong> {stationName(dropoffStationId)}
+          <p className="muted">
+            Trạm gửi và trạm nhận do hệ thống gợi ý, điều phối viên sẽ xác nhận khi duyệt đơn.
           </p>
         </section>
         <PackageSummary value={toPackageInput(pkg)} />
@@ -214,7 +155,32 @@ export default function OrderForm({
   }
     return (
     <form className="customer-area" onSubmit={goReview} noValidate>
-      <AddressPicker value={address?.id ?? null} onChange={setAddress} />
+      <AddressPicker
+        value={pickupAddress?.id ?? null}
+        onChange={setPickupAddress}
+        title="Địa chỉ lấy hàng"
+        description="Nơi nhân viên sẽ đến lấy kiện hàng. Chọn từ sổ địa chỉ của bạn."
+        inputName="pickupAddress"
+      />
+      {errors.pickup && (
+        <p role="alert" className="customer-error">
+          {errors.pickup}
+        </p>
+      )}
+      {currentPickup && (
+        <p className="muted">
+          Nơi lấy hàng hiện tại của đơn: {currentPickup.name} · {currentPickup.phone} ·{' '}
+          {currentPickup.addressLine}. Hãy chọn lại địa chỉ để lưu thay đổi.
+        </p>
+      )}
+
+      <AddressPicker
+        value={address?.id ?? null}
+        onChange={setAddress}
+        title="Địa chỉ giao hàng"
+        description="Thông tin người nhận và nơi giao kiện hàng. Chọn từ sổ địa chỉ của bạn."
+        inputName="deliveryAddress"
+      />
       {currentRecipient && (
         <p className="muted">
           Người nhận hiện tại của đơn: {currentRecipient.name} · {currentRecipient.phone} ·{' '}
@@ -226,26 +192,6 @@ export default function OrderForm({
           {errors.address}
         </p>
       )}
-
-      <section className="card customer-panel" aria-label="Chọn trạm gửi và trạm nhận">
-        <h3>Trạm gửi và trạm nhận</h3>
-        {stationError ? (
-          <div role="alert">
-            {stationError}{' '}
-            <button type="button" onClick={() => setRetry((n) => n + 1)}>
-              Thử lại
-            </button>
-          </div>
-        ) : !stations ? (
-          <p role="status">Đang tải danh sách trạm…</p>
-        ) : stations.length === 0 ? (
-          <p role="alert">Chưa có trạm nào đang hoạt động. Hãy liên hệ quản trị viên.</p>
-        ) : null}
-        <div className="customer-form-grid">
-          {stationSelect('order-pickup', 'Trạm gửi', pickupStationId, setPickup, errors.pickup)}
-          {stationSelect('order-dropoff', 'Trạm nhận', dropoffStationId, setDropoff, errors.dropoff)}
-        </div>
-      </section>
 
       <div className="card customer-panel">
         <PackageForm value={pkg} onChange={setPkg} errors={errors.pkg} idPrefix="order-pkg" />
