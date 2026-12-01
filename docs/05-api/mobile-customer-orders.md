@@ -35,9 +35,8 @@ Body tạo đơn:
 
 ```json
 {
-  "pickupStationId": "<uuid trạm ACTIVE>",
-  "dropoffStationId": "<uuid trạm ACTIVE khác trạm gửi>",
-  "recipientAddressId": "<uuid địa chỉ của khách>",
+  "pickupAddressId": "<uuid địa chỉ lấy hàng của khách>",
+  "recipientAddressId": "<uuid địa chỉ giao hàng của khách>",
   "package": {
     "description": "Hộp quà",
     "weightGrams": 1200,
@@ -57,7 +56,7 @@ Mọi lỗi được phân loại ở `core/network/api_failure.dart`.
 |---|---|
 | Không tới được máy chủ | "Đơn CHƯA được tạo", nút đổi thành "Gửi lại", giữ nguyên dữ liệu đã nhập |
 | Hết thời gian chờ sau khi đã gửi | Chưa rõ kết quả: báo "có thể đơn đã được tạo"; "Gửi lại" an toàn vì dùng cùng `Idempotency-Key` |
-| `400` | Hiện thông báo của server trên form, giữ dữ liệu để sửa (trạm trùng, trạm không hoạt động, trọng lượng quá giới hạn…) |
+| `400` | Hiện thông báo của server trên form, giữ dữ liệu để sửa (chưa đủ trạm hoạt động, trọng lượng quá giới hạn…) |
 | `404` | Địa chỉ/đơn không tồn tại hoặc không thuộc khách |
 | `409 INVALID_STATE_TRANSITION` | Đơn không còn chờ duyệt: tải lại chi tiết, báo "đơn vừa thay đổi", ẩn nút hủy |
 | `412 VERSION_CONFLICT` | Dữ liệu đã cũ: tải lại bản mới nhất và báo người dùng |

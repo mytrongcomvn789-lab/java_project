@@ -34,9 +34,8 @@ Base URL local: `http://localhost:5000/api`. Tất cả API cần Bearer token c
 
 ```json
 {
-  "pickupStationId": "32000000-0000-0000-0000-000000000001",
-  "dropoffStationId": "32000000-0000-0000-0000-000000000002",
-  "recipientAddressId": "<uuid địa chỉ của khách>",
+  "pickupAddressId": "<uuid địa chỉ lấy hàng của khách>",
+  "recipientAddressId": "<uuid địa chỉ giao hàng (người nhận) của khách>",
   "package": {
     "description": "Hộp quà",
     "weightGrams": 1200,
@@ -48,13 +47,13 @@ Base URL local: `http://localhost:5000/api`. Tất cả API cần Bearer token c
 }
 ```
 
-Body không được chứa trường lạ (ví dụ `status`, `customerId`): server từ chối để khách không tự đổi trạng thái hay chủ đơn.
+Khách **không chọn trạm**: server tự gợi ý trạm gửi (gần nơi lấy hàng) và trạm nhận (gần nơi giao hàng), điều phối viên xem lại khi duyệt (xem `order-review-api.md`). Body không được chứa trường lạ (ví dụ `status`, `customerId`, `pickupStationId`): server từ chối để khách không tự đổi trạng thái hay chủ đơn.
 
 Quy ước `If-Match`: lấy từ header `ETag` của GET, ví dụ `ETag: "0"` thì gửi `If-Match: "0"`. Server chấp nhận cả dạng `W/"0"` và `0`.
 
 | HTTP | Ý nghĩa | Cách web xử lý |
 |---|---|---|
-| 400 | Dữ liệu sai (trạm gửi trùng trạm nhận, trạm không hoạt động, thiếu trường, `If-Match` sai định dạng) | Hiện lỗi trên form, giữ nguyên dữ liệu đã nhập |
+| 400 | Dữ liệu sai (chưa đủ 2 trạm hoạt động để gợi ý, thiếu địa chỉ lấy/giao, thiếu trường, `If-Match` sai định dạng) | Hiện lỗi trên form, giữ nguyên dữ liệu đã nhập |
 | 401 | Chưa đăng nhập hoặc phiên hết hạn | Về trang đăng nhập |
 | 403 | Không phải CUSTOMER | Báo không còn quyền, yêu cầu tải lại |
 | 404 | Đơn không tồn tại hoặc không phải của khách | Báo không tìm thấy hoặc không còn quyền, yêu cầu tải lại |
