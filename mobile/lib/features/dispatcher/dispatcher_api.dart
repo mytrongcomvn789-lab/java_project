@@ -87,14 +87,19 @@ class StationSuggestions {
   final String? pickup, dropoff;
   final List<StationCandidate> forPickup, forDropoff;
   factory StationSuggestions.fromJson(Map<String, dynamic> json) =>
-      StationSuggestions(json['currentPickupStationId'] as String?,
-          json['currentDropoffStationId'] as String?, [
-        for (final e in json['forPickup'] as List<dynamic>? ?? [])
-          StationCandidate.fromJson(e as Map<String, dynamic>)
-      ], [
-        for (final e in json['forDropoff'] as List<dynamic>? ?? [])
-          StationCandidate.fromJson(e as Map<String, dynamic>)
-      ]);
+      StationSuggestions(
+          (json['currentPickupStationId'] ?? json['suggestedPickupStationId'])
+              as String?,
+          (json['currentDropoffStationId'] ?? json['suggestedDropoffStationId'])
+              as String?,
+          [
+            for (final e in json['forPickup'] as List<dynamic>? ?? [])
+              StationCandidate.fromJson(e as Map<String, dynamic>)
+          ],
+          [
+            for (final e in json['forDropoff'] as List<dynamic>? ?? [])
+              StationCandidate.fromJson(e as Map<String, dynamic>)
+          ]);
 }
 
 /// REST cho điều phối viên. Mọi thay đổi gửi `If-Match` = phiên bản đang xem: server từ chối (412/409)
