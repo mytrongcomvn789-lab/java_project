@@ -6,6 +6,8 @@ Tài liệu mô tả ngắn các chức năng đang có và các hàm chính ở
 - Đường dẫn API dưới đây không gồm tiền tố `/api` (context-path của backend).
 - Mã `FR-xx` là mã yêu cầu trong SRS.
 
+Luồng địa chỉ trên mobile (12/2026): khách chọn **địa chỉ lấy hàng** và **địa chỉ người nhận**, không chọn trạm. Khi tạo đơn, hệ thống lưu trạm gợi ý; hai trạm chính thức chỉ được xác nhận lúc điều phối duyệt. Mobile gọi `GET /v1/orders/{id}/station-suggestions`, cho điều phối đổi cặp trạm ACTIVE rồi gửi cả hai ID trong yêu cầu duyệt. Xem [hướng dẫn mobile](../../mobile/docs/pickup-address-and-stations.md).
+
 ---
 
 ## 1. Backend
