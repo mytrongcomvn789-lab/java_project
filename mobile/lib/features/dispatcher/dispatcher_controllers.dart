@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/api_failure.dart';
 import '../auth/session.dart';
-import '../operator/operator_controllers.dart' show OperatorListState, operatorPageSize;
+import '../operator/operator_controllers.dart'
+    show OperatorListState, operatorPageSize;
 import '../orders/customer_order_models.dart' show OrderDetail;
 import 'dispatcher_api.dart';
 
@@ -10,10 +11,11 @@ const dispatcherStatuses = ['PENDING', 'APPROVED', 'FAILED'];
 
 /// Id của điều phối viên đang đăng nhập, hoặc null. Dữ liệu gắn với id này nên đăng xuất hoặc đổi
 /// tài khoản thì danh sách của người trước bị bỏ ngay.
-final dispatcherUserProvider = Provider<String?>((ref) => ref.watch(sessionProvider
-    .select((s) => s.phase == SessionPhase.signedIn && s.user?.role == 'DISPATCHER'
-        ? s.user!.id
-        : null)));
+final dispatcherUserProvider = Provider<String?>((ref) => ref.watch(
+    sessionProvider.select((s) =>
+        s.phase == SessionPhase.signedIn && s.user?.role == 'DISPATCHER'
+            ? s.user!.id
+            : null)));
 
 /// Danh sách đơn theo một trạng thái, phân trang 20 đơn; phản hồi muộn của phiên cũ bị bỏ qua.
 class DispatcherListController
@@ -34,9 +36,13 @@ class DispatcherListController
     final gen = ++_generation;
     final hadItems = state.items.isNotEmpty;
     state = OperatorListState(
-        items: state.items, total: state.total, page: state.page, loading: !hadItems);
+        items: state.items,
+        total: state.total,
+        page: state.page,
+        loading: !hadItems);
     try {
-      final page = await _api.list(status: arg, page: 1, pageSize: operatorPageSize);
+      final page =
+          await _api.list(status: arg, page: 1, pageSize: operatorPageSize);
       if (gen != _generation) return;
       state = OperatorListState(
           items: page.items, total: page.total, page: 1, loading: false);
@@ -58,9 +64,14 @@ class DispatcherListController
     if (s.loading || s.loadingMore || !s.hasMore) return;
     final gen = _generation;
     state = OperatorListState(
-        items: s.items, total: s.total, page: s.page, loading: false, loadingMore: true);
+        items: s.items,
+        total: s.total,
+        page: s.page,
+        loading: false,
+        loadingMore: true);
     try {
-      final next = await _api.list(status: arg, page: s.page + 1, pageSize: operatorPageSize);
+      final next = await _api.list(
+          status: arg, page: s.page + 1, pageSize: operatorPageSize);
       if (gen != _generation) return;
       final ids = {for (final o in s.items) o.id};
       state = OperatorListState(
@@ -153,14 +164,17 @@ class DispatcherDetailController
       final failure = toApiFailure(e);
       state = state.order == null
           ? state.copyWith(loading: false, error: failure)
-          : state.copyWith(loading: false, actionError: silent ? null : failure);
+          : state.copyWith(
+              loading: false, actionError: silent ? null : failure);
     }
   }
 
   void dismiss() => state = state.copyWith(clearMessages: true);
 
-  Future<bool> approve() =>
-      _run((api, o) => api.approve(o.id, o.version), 'Đã duyệt đơn.');
+  Future<bool> approve(String pickupStationId, String dropoffStationId) => _run(
+      (api, o) => api.approve(o.id, o.version,
+          pickupStationId: pickupStationId, dropoffStationId: dropoffStationId),
+      'Đã duyệt đơn.');
 
   Future<bool> reject(String reason) =>
       _run((api, o) => api.reject(o.id, o.version, reason), 'Đã từ chối đơn.');
@@ -168,14 +182,17 @@ class DispatcherDetailController
   /// Lên lịch đơn APPROVED hoặc giao lại đơn FAILED vào khung giờ [slotStart].
   Future<bool> schedule(DateTime slotStart) => _run(
       (api, o) => api.schedule(o.id, o.version, slotStart),
-      state.order?.status == 'FAILED' ? 'Đã đặt lịch giao lại.' : 'Đã lên lịch giao.');
+      state.order?.status == 'FAILED'
+          ? 'Đã đặt lịch giao lại.'
+          : 'Đã lên lịch giao.');
 
   Future<bool> fail(String reasonCode, {String? note}) => _run(
       (api, o) => api.fail(o.id, o.version, reasonCode, note: note),
       'Đã ghi nhận giao thất bại.');
 
   Future<bool> startReturn(String reason) => _run(
-      (api, o) => api.startReturn(o.id, o.version, reason), 'Đã chuyển sang hoàn hàng.');
+      (api, o) => api.startReturn(o.id, o.version, reason),
+      'Đã chuyển sang hoàn hàng.');
 
   Future<bool> _run(
       Future<OrderDetail> Function(DispatcherApi api, OrderDetail order) call,
@@ -197,18 +214,21 @@ class DispatcherDetailController
       if (failure.outcomeUnknown) {
         state = state.copyWith(
             busy: false,
-            notice: 'Chưa rõ thao tác đã được thực hiện chưa. Đã tải lại trạng thái đơn.');
+            notice:
+                'Chưa rõ thao tác đã được thực hiện chưa. Đã tải lại trạng thái đơn.');
         await reload(silent: true);
       } else if (failure.kind == FailureKind.versionConflict ||
           failure.kind == FailureKind.stateConflict) {
         state = state.copyWith(
             busy: false,
-            notice: 'Đơn vừa thay đổi nên thao tác CHƯA được thực hiện. Đã tải lại trạng thái mới nhất.');
+            notice:
+                'Đơn vừa thay đổi nên thao tác CHƯA được thực hiện. Đã tải lại trạng thái mới nhất.');
         await reload(silent: true);
       } else {
         // 400/422 sai dữ liệu, 409 khác (ví dụ khung giờ đã đầy), mất mạng, 403...: giữ nguyên đơn.
         state = state.copyWith(busy: false, actionError: failure);
-        if (failure.kind == FailureKind.dataConflict) await reload(silent: true);
+        if (failure.kind == FailureKind.dataConflict)
+          await reload(silent: true);
       }
       return false;
     }
@@ -225,7 +245,9 @@ class AvailabilityKey {
   final String stationId, date;
   @override
   bool operator ==(Object other) =>
-      other is AvailabilityKey && other.stationId == stationId && other.date == date;
+      other is AvailabilityKey &&
+      other.stationId == stationId &&
+      other.date == date;
   @override
   int get hashCode => Object.hash(stationId, date);
 }
@@ -233,5 +255,7 @@ class AvailabilityKey {
 final availabilityProvider = FutureProvider.autoDispose
     .family<StationAvailability, AvailabilityKey>((ref, key) {
   ref.watch(dispatcherUserProvider);
-  return ref.read(dispatcherApiProvider).availability(key.stationId, date: key.date);
+  return ref
+      .read(dispatcherApiProvider)
+      .availability(key.stationId, date: key.date);
 });

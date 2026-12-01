@@ -13,20 +13,27 @@ import 'package:smartdrone_mobile/features/dispatcher/dispatcher_api.dart';
 import 'package:smartdrone_mobile/features/dispatcher/dispatcher_screens.dart';
 import 'package:smartdrone_mobile/features/dispatcher/dispatcher_widgets.dart';
 import 'package:smartdrone_mobile/features/orders/customer_order_models.dart';
-import 'package:smartdrone_mobile/features/orders/order_detail_controller.dart' show stationsProvider;
+import 'package:smartdrone_mobile/features/orders/order_detail_controller.dart'
+    show stationsProvider;
 
 import 'support/fakes.dart';
 
 const oid = '11111111-1111-1111-1111-111111111111';
 
-Map<String, dynamic> orderJson(String status, {int version = 1, String id = oid}) => {
+Map<String, dynamic> orderJson(String status,
+        {int version = 1, String id = oid}) =>
+    {
       'id': id,
       'version': version,
       'status': status,
       'statusLabel': 'Nhãn $status',
       'pickupStationId': 'st-a',
       'dropoffStationId': 'st-b',
-      'recipient': {'name': 'An', 'phone': '0901234567', 'addressLine': '1 Lê Lợi'},
+      'recipient': {
+        'name': 'An',
+        'phone': '0901234567',
+        'addressLine': '1 Lê Lợi'
+      },
       'package': {
         'description': 'Hộp quà',
         'weightGrams': 1200,
@@ -72,38 +79,45 @@ class FakeDispatcherApi extends DispatcherApi {
     'APPROVED': [],
     'FAILED': [],
   };
-  StationAvailability availabilityData = StationAvailability(stationName: 'Trạm A', capacity: 4, slotMinutes: 30, slots: [
-    // Khung đã qua giờ: còn chỗ nhưng không đặt được; phải bị ẩn.
-    SlotInfo(
-        start: DateTime.utc(2026, 11, 27, 7),
-        end: DateTime.utc(2026, 11, 27, 7, 30),
-        used: 0,
-        free: 4,
-        bookable: false),
-    SlotInfo(
-        start: DateTime.utc(2026, 11, 27, 8),
-        end: DateTime.utc(2026, 11, 27, 8, 30),
-        used: 1,
-        free: 3,
-        bookable: true),
-    SlotInfo(
-        start: DateTime.utc(2026, 11, 27, 8, 30),
-        end: DateTime.utc(2026, 11, 27, 9),
-        used: 4,
-        free: 0,
-        bookable: false),
-  ]);
+  StationAvailability availabilityData = StationAvailability(
+      stationName: 'Trạm A',
+      capacity: 4,
+      slotMinutes: 30,
+      slots: [
+        // Khung đã qua giờ: còn chỗ nhưng không đặt được; phải bị ẩn.
+        SlotInfo(
+            start: DateTime.utc(2026, 11, 27, 7),
+            end: DateTime.utc(2026, 11, 27, 7, 30),
+            used: 0,
+            free: 4,
+            bookable: false),
+        SlotInfo(
+            start: DateTime.utc(2026, 11, 27, 8),
+            end: DateTime.utc(2026, 11, 27, 8, 30),
+            used: 1,
+            free: 3,
+            bookable: true),
+        SlotInfo(
+            start: DateTime.utc(2026, 11, 27, 8, 30),
+            end: DateTime.utc(2026, 11, 27, 9),
+            used: 4,
+            free: 0,
+            bookable: false),
+      ]);
   final dates = <String?>[];
 
   @override
-  Future<OrderPage> list({required String status, int page = 1, int pageSize = 20}) async {
+  Future<OrderPage> list(
+      {required String status, int page = 1, int pageSize = 20}) async {
     listCalls.add(status);
     final items = byStatus[status] ?? [];
-    return OrderPage(items: items, page: page, pageSize: pageSize, total: items.length);
+    return OrderPage(
+        items: items, page: page, pageSize: pageSize, total: items.length);
   }
 
   @override
-  Future<OrderDetail> get(String id) async => OrderDetail.fromJson(orderJson(status, version: version, id: id));
+  Future<OrderDetail> get(String id) async =>
+      OrderDetail.fromJson(orderJson(status, version: version, id: id));
 
   Future<OrderDetail> _act(String name, String next) async {
     calls.add(name);
@@ -114,10 +128,22 @@ class FakeDispatcherApi extends DispatcherApi {
   }
 
   @override
-  Future<OrderDetail> approve(String id, int v) {
+  Future<OrderDetail> approve(String id, int v,
+      {required String pickupStationId, required String dropoffStationId}) {
     calls.add('v=$v');
+    calls.add('stations=$pickupStationId,$dropoffStationId');
     return _act('approve', 'APPROVED');
   }
+
+  @override
+  Future<StationSuggestions> suggestions(String id) async =>
+      const StationSuggestions(null, null, [
+        StationCandidate('st-a', 'Trạm A', 1),
+        StationCandidate('st-b', 'Trạm B', 2)
+      ], [
+        StationCandidate('st-a', 'Trạm A', 2),
+        StationCandidate('st-b', 'Trạm B', 1)
+      ]);
 
   @override
   Future<OrderDetail> reject(String id, int v, String reason) {
@@ -138,10 +164,12 @@ class FakeDispatcherApi extends DispatcherApi {
   }
 
   @override
-  Future<OrderDetail> startReturn(String id, int v, String reason) => _act('return', 'RETURNING');
+  Future<OrderDetail> startReturn(String id, int v, String reason) =>
+      _act('return', 'RETURNING');
 
   @override
-  Future<StationAvailability> availability(String stationId, {String? date}) async {
+  Future<StationAvailability> availability(String stationId,
+      {String? date}) async {
     dates.add(date);
     return availabilityData;
   }
@@ -168,10 +196,16 @@ void main() {
         ..httpClientAdapter = FakeAdapter((o) {
           requests.add(o);
           if (o.path.endsWith('/availability')) {
-            return jsonResponse({'stationName': 'A', 'capacity': 4, 'slotMinutes': 30, 'slots': <dynamic>[]});
+            return jsonResponse({
+              'stationName': 'A',
+              'capacity': 4,
+              'slotMinutes': 30,
+              'slots': <dynamic>[]
+            });
           }
           if (o.method == 'GET' && o.path == '/v1/orders') {
-            return jsonResponse({'items': <dynamic>[], 'page': 1, 'pageSize': 20, 'total': 0});
+            return jsonResponse(
+                {'items': <dynamic>[], 'page': 1, 'pageSize': 20, 'total': 0});
           }
           return jsonResponse(orderJson('APPROVED', version: 2));
         });
@@ -180,9 +214,12 @@ void main() {
 
     test('duyệt: POST có If-Match theo phiên bản', () async {
       final api = build();
-      await api.approve(oid, 7);
+      await api.approve(oid, 7,
+          pickupStationId: 'st-a', dropoffStationId: 'st-b');
       expect(requests.single.path, '/v1/orders/$oid/approve');
       expect(requests.single.headers['If-Match'], '"7"');
+      expect(requests.single.data,
+          {'pickupStationId': 'st-a', 'dropoffStationId': 'st-b'});
     });
 
     test('từ chối: gửi lý do', () async {
@@ -207,7 +244,8 @@ void main() {
       expect(requests[1].data, {'reasonCode': 'OTHER', 'note': 'Mưa bão'});
     });
 
-    test('hoàn hàng và danh sách theo trạng thái và khung giờ theo ngày', () async {
+    test('hoàn hàng và danh sách theo trạng thái và khung giờ theo ngày',
+        () async {
       final api = build();
       await api.startReturn(oid, 4, 'Khách từ chối nhận');
       expect(requests.last.path, '/v1/orders/$oid/return');
@@ -233,11 +271,14 @@ void main() {
     expect(s.start, DateTime.utc(2026, 11, 27, 8));
   });
 
-  test('định tuyến: điều phối viên vào /dispatcher, không sang route của vai trò khác', () async {
+  test(
+      'định tuyến: điều phối viên vào /dispatcher, không sang route của vai trò khác',
+      () async {
     final session = makeSession(
         store: MemoryTokens(),
         api: FakeAdapter((_) => jsonResponse({})),
-        auth: FakeAdapter((_) => jsonResponse(tokenResponse(role: 'DISPATCHER'))));
+        auth: FakeAdapter(
+            (_) => jsonResponse(tokenResponse(role: 'DISPATCHER'))));
     addTearDown(session.dispose);
     await session.login('d@test.com', 'secret');
     expect(session.user!.supported, isTrue);
@@ -252,13 +293,15 @@ void main() {
   group('màn hình', () {
     late FakeDispatcherApi api;
 
-    Future<void> mount(WidgetTester tester, {String initial = '/dispatcher'}) async {
+    Future<void> mount(WidgetTester tester,
+        {String initial = '/dispatcher'}) async {
       tester.view.physicalSize = const Size(1170, 2532);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
       final session = makeSession(
           store: MemoryTokens()..value = const Tokens('a', 'r'),
-          api: FakeAdapter((_) => jsonResponse(profile(role: 'DISPATCHER', name: 'Điều Phối'))),
+          api: FakeAdapter((_) =>
+              jsonResponse(profile(role: 'DISPATCHER', name: 'Điều Phối'))),
           auth: FakeAdapter((_) => jsonResponse({})));
       await tester.runAsync(session.restore);
       final router = GoRouter(initialLocation: initial, routes: [
@@ -268,9 +311,12 @@ void main() {
             routes: [
               GoRoute(
                   path: 'orders/:id',
-                  builder: (_, s) => DispatcherOrderScreen(orderId: s.pathParameters['id']!)),
+                  builder: (_, s) =>
+                      DispatcherOrderScreen(orderId: s.pathParameters['id']!)),
             ]),
-        GoRoute(path: '/profile', builder: (_, __) => const Scaffold(body: Text('PROFILE'))),
+        GoRoute(
+            path: '/profile',
+            builder: (_, __) => const Scaffold(body: Text('PROFILE'))),
       ]);
       await tester.pumpWidget(ProviderScope(
           overrides: [
@@ -278,18 +324,32 @@ void main() {
             realtimeClientProvider.overrideWith((ref) => null),
             dispatcherApiProvider.overrideWithValue(api),
             stationsProvider.overrideWith((ref) async => const [
-                  Station(id: 'st-a', name: 'Trạm Gửi', latitude: 0, longitude: 0, status: 'ACTIVE'),
-                  Station(id: 'st-b', name: 'Trạm Nhận', latitude: 0, longitude: 0, status: 'ACTIVE'),
+                  Station(
+                      id: 'st-a',
+                      name: 'Trạm Gửi',
+                      latitude: 0,
+                      longitude: 0,
+                      status: 'ACTIVE'),
+                  Station(
+                      id: 'st-b',
+                      name: 'Trạm Nhận',
+                      latitude: 0,
+                      longitude: 0,
+                      status: 'ACTIVE'),
                 ]),
           ],
-          child: MaterialApp.router(theme: buildAppTheme(), routerConfig: router)));
+          child: MaterialApp.router(
+              theme: buildAppTheme(), routerConfig: router)));
       await tester.pumpAndSettle();
     }
 
     setUp(() => api = FakeDispatcherApi());
 
-    testWidgets('trang chủ: tên, số đơn từng nhóm và đơn chờ duyệt', (tester) async {
-      api.byStatus['FAILED'] = [summary('FAILED', id: '22222222-2222-2222-2222-222222222222')];
+    testWidgets('trang chủ: tên, số đơn từng nhóm và đơn chờ duyệt',
+        (tester) async {
+      api.byStatus['FAILED'] = [
+        summary('FAILED', id: '22222222-2222-2222-2222-222222222222')
+      ];
       await mount(tester);
       expect(find.text('Điều Phối'), findsOneWidget);
       expect(find.text('Chờ duyệt (1)'), findsOneWidget);
@@ -334,13 +394,16 @@ void main() {
         api.status = e.key;
         await mount(tester, initial: '/dispatcher/orders/$oid');
         for (final k in allButtons) {
-          expect(find.byKey(Key(k)), e.value.contains(k) ? findsOneWidget : findsNothing,
+          expect(find.byKey(Key(k)),
+              e.value.contains(k) ? findsOneWidget : findsNothing,
               reason: '${e.key}: $k');
         }
       });
     }
 
-    testWidgets('duyệt: hỏi xác nhận, gửi đúng phiên bản, đổi sang bước lên lịch', (tester) async {
+    testWidgets(
+        'duyệt: hỏi xác nhận, gửi đúng phiên bản, đổi sang bước lên lịch',
+        (tester) async {
       api.version = 5;
       await mount(tester, initial: '/dispatcher/orders/$oid');
       await tester.tap(find.byKey(const Key('dispatch-approve')));
@@ -352,7 +415,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('confirm-yes')));
       await tester.pumpAndSettle();
-      expect(api.calls, ['v=5', 'approve']);
+      expect(api.calls, ['v=5', 'stations=st-a,st-b', 'approve']);
       expect(find.text('Đã duyệt đơn.'), findsOneWidget);
       expect(find.byKey(const Key('dispatch-schedule')), findsOneWidget);
       expect(find.byKey(const Key('dispatch-approve')), findsNothing);
@@ -362,8 +425,13 @@ void main() {
       await mount(tester, initial: '/dispatcher/orders/$oid');
       await tester.tap(find.byKey(const Key('dispatch-reject')));
       await tester.pumpAndSettle();
-      expect(tester.widget<FilledButton>(find.byKey(const Key('reason-confirm'))).onPressed, isNull);
-      await tester.enterText(find.byKey(const Key('reason-field')), '  Sai địa chỉ  ');
+      expect(
+          tester
+              .widget<FilledButton>(find.byKey(const Key('reason-confirm')))
+              .onPressed,
+          isNull);
+      await tester.enterText(
+          find.byKey(const Key('reason-field')), '  Sai địa chỉ  ');
       await tester.pump();
       await tester.tap(find.byKey(const Key('reason-confirm')));
       await tester.pumpAndSettle();
@@ -371,19 +439,23 @@ void main() {
       expect(find.text('Đã từ chối đơn.'), findsOneWidget);
     });
 
-    testWidgets('đơn vừa đổi (412): nói rõ CHƯA thực hiện và tải lại bản mới', (tester) async {
+    testWidgets('đơn vừa đổi (412): nói rõ CHƯA thực hiện và tải lại bản mới',
+        (tester) async {
       await mount(tester, initial: '/dispatcher/orders/$oid');
-      api.failure = const ApiFailure(FailureKind.versionConflict, 'cũ', status: 412);
+      api.failure =
+          const ApiFailure(FailureKind.versionConflict, 'cũ', status: 412);
       api.version = 9; // phía server đã đổi
       await tester.tap(find.byKey(const Key('dispatch-approve')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('confirm-yes')));
       await tester.pumpAndSettle();
       expect(find.textContaining('CHƯA được thực hiện'), findsOneWidget);
-      expect(find.byKey(const Key('dispatch-approve')), findsOneWidget, reason: 'vẫn PENDING, thử lại được');
+      expect(find.byKey(const Key('dispatch-approve')), findsOneWidget,
+          reason: 'vẫn PENDING, thử lại được');
     });
 
-    testWidgets('lỗi khác (mất mạng): hiện lỗi, đơn giữ nguyên', (tester) async {
+    testWidgets('lỗi khác (mất mạng): hiện lỗi, đơn giữ nguyên',
+        (tester) async {
       await mount(tester, initial: '/dispatcher/orders/$oid');
       api.failure = const ApiFailure(FailureKind.offline, 'Không có mạng');
       await tester.tap(find.byKey(const Key('dispatch-approve')));
@@ -394,23 +466,35 @@ void main() {
       expect(find.byKey(const Key('dispatch-approve')), findsOneWidget);
     });
 
-    testWidgets('lên lịch: chỉ chọn được khung còn chỗ, gửi khung đã chọn', (tester) async {
+    testWidgets('lên lịch: chỉ chọn được khung còn chỗ, gửi khung đã chọn',
+        (tester) async {
       api.status = 'APPROVED';
       await mount(tester, initial: '/dispatcher/orders/$oid');
       await tester.tap(find.byKey(const Key('dispatch-schedule')));
       await tester.pumpAndSettle();
       expect(api.dates.single, matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')));
       expect(find.text('15:00'), findsOneWidget);
-      expect(find.text('14:00'), findsNothing, reason: 'khung đã qua giờ bị ẩn');
+      expect(find.text('14:00'), findsNothing,
+          reason: 'khung đã qua giờ bị ẩn');
       expect(find.text('1 khung còn chỗ'), findsOneWidget);
       expect(find.text('còn 3 chỗ'), findsOneWidget);
       expect(find.text('đã đầy'), findsOneWidget);
-      expect(tester.widget<FilledButton>(find.byKey(const Key('slot-confirm'))).onPressed, isNull);
+      expect(
+          tester
+              .widget<FilledButton>(find.byKey(const Key('slot-confirm')))
+              .onPressed,
+          isNull);
       // Khung đầy bấm không có tác dụng.
-      await tester.tap(find.byKey(Key('slot-${DateTime.utc(2026, 11, 27, 8, 30).toIso8601String()}')));
+      await tester.tap(find.byKey(
+          Key('slot-${DateTime.utc(2026, 11, 27, 8, 30).toIso8601String()}')));
       await tester.pump();
-      expect(tester.widget<FilledButton>(find.byKey(const Key('slot-confirm'))).onPressed, isNull);
-      await tester.tap(find.byKey(Key('slot-${DateTime.utc(2026, 11, 27, 8).toIso8601String()}')));
+      expect(
+          tester
+              .widget<FilledButton>(find.byKey(const Key('slot-confirm')))
+              .onPressed,
+          isNull);
+      await tester.tap(find.byKey(
+          Key('slot-${DateTime.utc(2026, 11, 27, 8).toIso8601String()}')));
       await tester.pump();
       await tester.tap(find.byKey(const Key('slot-confirm')));
       await tester.pumpAndSettle();
@@ -434,10 +518,18 @@ void main() {
       await mount(tester, initial: '/dispatcher/orders/$oid');
       await tester.tap(find.byKey(const Key('dispatch-fail')));
       await tester.pumpAndSettle();
-      expect(tester.widget<FilledButton>(find.byKey(const Key('failure-confirm'))).onPressed, isNull);
+      expect(
+          tester
+              .widget<FilledButton>(find.byKey(const Key('failure-confirm')))
+              .onPressed,
+          isNull);
       await tester.tap(find.byKey(const Key('failure-OTHER')));
       await tester.pumpAndSettle();
-      expect(tester.widget<FilledButton>(find.byKey(const Key('failure-confirm'))).onPressed, isNull,
+      expect(
+          tester
+              .widget<FilledButton>(find.byKey(const Key('failure-confirm')))
+              .onPressed,
+          isNull,
           reason: 'OTHER chưa có ghi chú');
       await tester.enterText(find.byKey(const Key('failure-note')), 'Mưa lớn');
       await tester.pump();
@@ -451,14 +543,16 @@ void main() {
       await mount(tester, initial: '/dispatcher/orders/$oid');
       await tester.tap(find.byKey(const Key('dispatch-return')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('reason-field')), 'Khách không nhận');
+      await tester.enterText(
+          find.byKey(const Key('reason-field')), 'Khách không nhận');
       await tester.pump();
       await tester.tap(find.byKey(const Key('reason-confirm')));
       await tester.pumpAndSettle();
       expect(api.calls, contains('return'));
     });
 
-    testWidgets('thanh điều hướng: Hồ sơ mở màn hồ sơ, Trạm mở bảng trạm', (tester) async {
+    testWidgets('thanh điều hướng: Hồ sơ mở màn hồ sơ, Trạm mở bảng trạm',
+        (tester) async {
       await mount(tester);
       await tester.tap(find.byKey(const Key('nav-profile')));
       await tester.pumpAndSettle();

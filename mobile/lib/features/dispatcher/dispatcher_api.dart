@@ -56,13 +56,44 @@ class StationAvailability {
   final int capacity, slotMinutes;
   final List<SlotInfo> slots;
 
-  factory StationAvailability.fromJson(Map<String, dynamic> json) => StationAvailability(
-      stationName: json['stationName'] as String? ?? '',
-      capacity: (json['capacity'] as num?)?.toInt() ?? 0,
-      slotMinutes: (json['slotMinutes'] as num?)?.toInt() ?? 30,
-      slots: [
-        for (final s in (json['slots'] as List<dynamic>? ?? const []))
-          SlotInfo.fromJson(s as Map<String, dynamic>)
+  factory StationAvailability.fromJson(Map<String, dynamic> json) =>
+      StationAvailability(
+          stationName: json['stationName'] as String? ?? '',
+          capacity: (json['capacity'] as num?)?.toInt() ?? 0,
+          slotMinutes: (json['slotMinutes'] as num?)?.toInt() ?? 30,
+          slots: [
+            for (final s in (json['slots'] as List<dynamic>? ?? const []))
+              SlotInfo.fromJson(s as Map<String, dynamic>)
+          ]);
+}
+
+class StationCandidate {
+  const StationCandidate(this.stationId, this.name, this.distanceKm);
+  final String stationId, name;
+  final double? distanceKm;
+  factory StationCandidate.fromJson(Map<String, dynamic> json) =>
+      StationCandidate(
+          json['stationId'] as String,
+          json['name'] as String? ?? '',
+          (json['distanceKm'] as num?)?.toDouble());
+  String get label => distanceKm == null
+      ? '$name · chưa có tọa độ'
+      : '$name · ${distanceKm!.toStringAsFixed(1)} km';
+}
+
+class StationSuggestions {
+  const StationSuggestions(
+      this.pickup, this.dropoff, this.forPickup, this.forDropoff);
+  final String? pickup, dropoff;
+  final List<StationCandidate> forPickup, forDropoff;
+  factory StationSuggestions.fromJson(Map<String, dynamic> json) =>
+      StationSuggestions(json['currentPickupStationId'] as String?,
+          json['currentDropoffStationId'] as String?, [
+        for (final e in json['forPickup'] as List<dynamic>? ?? [])
+          StationCandidate.fromJson(e as Map<String, dynamic>)
+      ], [
+        for (final e in json['forDropoff'] as List<dynamic>? ?? [])
+          StationCandidate.fromJson(e as Map<String, dynamic>)
       ]);
 }
 
@@ -74,12 +105,14 @@ class DispatcherApi {
   final CustomerOrdersApi _orders;
 
   /// `GET /v1/orders?status=...` (điều phối viên thấy mọi đơn, server phân trang).
-  Future<OrderPage> list({required String status, int page = 1, int pageSize = 20}) =>
+  Future<OrderPage> list(
+          {required String status, int page = 1, int pageSize = 20}) =>
       _orders.listOrders(page: page, pageSize: pageSize, status: status);
 
   Future<OrderDetail> get(String id) => _orders.getOrder(id);
 
-  Future<OrderDetail> _post(String path, int version, [Map<String, dynamic>? body]) =>
+  Future<OrderDetail> _post(String path, int version,
+          [Map<String, dynamic>? body]) =>
       guardApi(() async {
         final res = await _dio.post<Map<String, dynamic>>(path,
             data: body, options: Options(headers: {'If-Match': '"$version"'}));
@@ -87,8 +120,19 @@ class DispatcherApi {
       });
 
   /// PENDING → APPROVED.
-  Future<OrderDetail> approve(String id, int version) =>
-      _post('/v1/orders/$id/approve', version);
+  Future<OrderDetail> approve(String id, int version,
+          {required String pickupStationId,
+          required String dropoffStationId}) =>
+      _post('/v1/orders/$id/approve', version, {
+        'pickupStationId': pickupStationId,
+        'dropoffStationId': dropoffStationId,
+      });
+
+  Future<StationSuggestions> suggestions(String id) => guardApi(() async {
+        final res = await _dio
+            .get<Map<String, dynamic>>('/v1/orders/$id/station-suggestions');
+        return StationSuggestions.fromJson(res.data!);
+      });
 
   /// PENDING → REJECTED, bắt buộc lý do.
   Future<OrderDetail> reject(String id, int version, String reason) =>
@@ -100,7 +144,8 @@ class DispatcherApi {
           {'slotStart': slotStart.toUtc().toIso8601String()});
 
   /// Đơn đang giao dở → FAILED, bắt buộc `reasonCode` (xem [failureReasons]).
-  Future<OrderDetail> fail(String id, int version, String reasonCode, {String? note}) =>
+  Future<OrderDetail> fail(String id, int version, String reasonCode,
+          {String? note}) =>
       _post('/v1/orders/$id/fail', version, {
         'reasonCode': reasonCode,
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
@@ -120,5 +165,5 @@ class DispatcherApi {
       });
 }
 
-final dispatcherApiProvider =
-    Provider<DispatcherApi>((ref) => DispatcherApi(ref.read(sessionProvider).api));
+final dispatcherApiProvider = Provider<DispatcherApi>(
+    (ref) => DispatcherApi(ref.read(sessionProvider).api));
