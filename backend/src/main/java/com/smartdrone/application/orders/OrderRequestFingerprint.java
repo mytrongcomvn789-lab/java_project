@@ -18,8 +18,7 @@ public final class OrderRequestFingerprint {
     public static String of(OrderRequest r) {
         PackageInput p = r.packageInfo();
         String canonical = String.join("\u001F",   // ký tự phân cách hiếm gặp trong dữ liệu người dùng
-                String.valueOf(r.pickupStationId()),
-                String.valueOf(r.dropoffStationId()),
+                String.valueOf(r.pickupAddressId()),
                 String.valueOf(r.recipientAddressId()),
                 String.valueOf(p.description()),
                 String.valueOf(p.weightGrams()),

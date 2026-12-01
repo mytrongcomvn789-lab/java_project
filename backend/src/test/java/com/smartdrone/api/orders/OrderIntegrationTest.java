@@ -138,8 +138,7 @@ class OrderIntegrationTest {
         pkg.put("heightCm", 8.0);
         pkg.put("photoFileIds", List.of(photos));
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("pickupStationId", pickupStationId);
-        body.put("dropoffStationId", dropoffStationId);
+        body.put("pickupAddressId", addressId); // dùng chung một địa chỉ cho cả lấy hàng và giao hàng
         body.put("recipientAddressId", addressId);
         body.put("package", pkg);
         return body;
@@ -264,37 +263,18 @@ class OrderIntegrationTest {
     }
 
     @Test
-    void orderCreationRejectsUnknownStationAndLeavesNothingBehind() throws Exception {
+    void customerCannotChooseStationsAndOrderGetsSuggestedOnes() throws Exception {
         var a = actor(RoleName.CUSTOMER);
         UUID address = createAddress(a);
-        var body = validBody(address);
-        body.put("dropoffStationId", UUID.randomUUID());
-        var before = counts();
+        var withStations = validBody(address);
+        withStations.put("pickupStationId", UUID.randomUUID()); // khách không được tự chọn trạm
+        assertEquals(400, call("POST", "/orders", a.token(), withStations, "Idempotency-Key", "no-stn-1").statusCode());
 
-        var response = call("POST", "/orders", a.token(), body, "Idempotency-Key", "station-missing-1");
-
-        assertEquals(400, response.statusCode(), response.body());
-        assertEquals("VALIDATION_ERROR", json(response).get("code").asString());
-        assertEquals(before, counts());
-    }
-
-    @Test
-    void orderCreationRejectsInactiveStationAndLeavesNothingBehind() throws Exception {
-        var a = actor(RoleName.CUSTOMER);
-        UUID address = createAddress(a);
-        var before = counts();
-
-        setStationStatus(pickupStationId, StationStatus.INACTIVE);
-        try {
-            var response = call("POST", "/orders", a.token(), validBody(address),
-                    "Idempotency-Key", "station-inactive-1");
-
-            assertEquals(400, response.statusCode(), response.body());
-            assertEquals("VALIDATION_ERROR", json(response).get("code").asString());
-            assertEquals(before, counts());
-        } finally {
-            setStationStatus(pickupStationId, StationStatus.ACTIVE);
-        }
+        var created = call("POST", "/orders", a.token(), validBody(address), "Idempotency-Key", "no-stn-2");
+        assertEquals(201, created.statusCode(), created.body());
+        assertNotNull(json(created).get("pickupStationId"));
+        assertNotNull(json(created).get("dropoffStationId"));
+        assertEquals("10 Nguyễn Huệ, TP.HCM", json(created).get("pickup").get("addressLine").asString());
     }
 
     @Test
@@ -309,8 +289,8 @@ class OrderIntegrationTest {
 
             assertEquals(200, read.statusCode(), read.body());
             assertEquals(id.toString(), json(read).get("id").asString());
-            assertEquals(pickupStationId.toString(), json(read).get("pickupStationId").asString());
-            assertEquals(dropoffStationId.toString(), json(read).get("dropoffStationId").asString());
+            assertNotNull(json(read).get("pickupStationId"));
+            assertNotNull(json(read).get("dropoffStationId"));
             assertEquals(OrderStatus.PENDING.name(), json(read).get("status").asString());
         } finally {
             setStationStatus(dropoffStationId, StationStatus.ACTIVE);
@@ -367,10 +347,10 @@ class OrderIntegrationTest {
         var withStatus = validBody(address); withStatus.put("status", "APPROVED"); // không được tự đặt trạng thái
         assertEquals(400, call("POST", "/orders", a.token(), withStatus, "Idempotency-Key", "v-2").statusCode());
 
-        var sameStations = validBody(address); sameStations.put("dropoffStationId", sameStations.get("pickupStationId"));
-        var same = call("POST", "/orders", a.token(), sameStations, "Idempotency-Key", "v-3");
-        assertEquals(400, same.statusCode(), same.body());
-        assertEquals("VALIDATION_ERROR", json(same).get("code").asString());
+        var noPickup = validBody(address); noPickup.remove("pickupAddressId");
+        var missing = call("POST", "/orders", a.token(), noPickup, "Idempotency-Key", "v-3");
+        assertEquals(400, missing.statusCode(), missing.body());
+        assertEquals("VALIDATION_ERROR", json(missing).get("code").asString());
 
         var noKey = call("POST", "/orders", a.token(), validBody(address));
         assertEquals(400, noKey.statusCode(), noKey.body());

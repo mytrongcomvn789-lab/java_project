@@ -269,10 +269,50 @@ class OrderReviewIntegrationTest {
         assertEquals(orders.findById(orderId).orElseThrow().getStatus(), events.forOrder(orderId).getFirst().toStatus());
     }
 
+    private HttpResponse<String> approveWith(Actor a, long version, Object body) throws Exception {
+        return call("POST", "/orders/" + orderId + "/approve", a.token(), body, "If-Match", "\"" + version + "\"");
+    }
+
+    @Test
+    void approveWithoutBodyKeepsSuggestedStations() throws Exception {
+        var r = approveWith(dispatcher, 0, null);
+        assertEquals(200, r.statusCode(), r.body());
+        var o = orders.findById(orderId).orElseThrow();
+        assertEquals(pickup.getId(), o.getPickupStationId());
+        assertEquals(dropoff.getId(), o.getDropoffStationId());
+    }
+
+    @Test
+    void approveCanReplaceSuggestedStations() throws Exception {
+        var r = approveWith(dispatcher, 0, Map.of("pickupStationId", pickup.getId(), "dropoffStationId", outside.getId()));
+        assertEquals(200, r.statusCode(), r.body());
+        assertEquals(outside.getId(), orders.findById(orderId).orElseThrow().getDropoffStationId());
+    }
+
+    @Test
+    void approveRejectsSameInactiveOrHalfSelectedStationsAndLeavesOrderPending() throws Exception {
+        assertEquals(400, approveWith(dispatcher, 0,
+                Map.of("pickupStationId", pickup.getId(), "dropoffStationId", pickup.getId())).statusCode());
+        assertEquals(400, approveWith(dispatcher, 0, Map.of("pickupStationId", pickup.getId())).statusCode());
+        assertEquals(400, approveWith(dispatcher, 0,
+                Map.of("pickupStationId", pickup.getId(), "dropoffStationId", UUID.randomUUID())).statusCode());
+        unchanged();
+    }
+
+    @Test
+    void stationSuggestionsListNearestFirstAndAreDispatcherOnly() throws Exception {
+        var r = call("GET", "/orders/" + orderId + "/station-suggestions", dispatcher.token(), null);
+        assertEquals(200, r.statusCode(), r.body());
+        assertEquals(pickup.getId().toString(), json(r).get("currentPickupStationId").asString());
+        assertTrue(json(r).get("forDropoff").size() >= 3);
+        assertEquals(403, call("GET", "/orders/" + orderId + "/station-suggestions", customer.token(), null).statusCode());
+        assertEquals(404, call("GET", "/orders/" + orderId + "/station-suggestions", other.token(), null).statusCode());
+    }
+
     @Test @WithMockUser(roles = "DISPATCHER")
     void rollbackRevertsStatusAndHistoryAndDoesNotPublish() {
         new TransactionTemplate(transactionManager).executeWithoutResult(tx -> {
-            reviews.approve(dispatcher.user().getId(), orderId, 0);
+            reviews.approve(dispatcher.user().getId(), orderId, 0, null, null);
             assertTrue(events.forOrder(orderId).isEmpty(), "must not publish before commit");
             tx.setRollbackOnly();
         });

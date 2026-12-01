@@ -1,5 +1,7 @@
 package com.smartdrone.application.orders;
 
+import java.time.Clock;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -11,8 +13,11 @@ import com.smartdrone.application.orders.dto.StatusHistoryView;
 import com.smartdrone.application.orders.scope.OrderScopeResolver;
 import com.smartdrone.application.orders.scope.OrderSpecs;
 import com.smartdrone.application.packages.PackageService;
+import com.smartdrone.application.stations.StationDirectory;
+import com.smartdrone.application.stations.StationSuggestionService;
 import com.smartdrone.application.workflow.OrderTransitionService;
 import com.smartdrone.application.workflow.TransitionCommand;
+import com.smartdrone.domain.entity.Order;
 import com.smartdrone.domain.entity.OrderStatusHistory;
 import com.smartdrone.domain.enums.OrderAction;
 import com.smartdrone.domain.enums.RoleName;
@@ -29,17 +34,25 @@ public class OrderReviewService {
     private final OrderStatusHistoryRepository history;
     private final PackageService packages;
     private final OrderReviewEventPublisher events;
+    private final StationDirectory stationDirectory;
+    private final StationSuggestionService suggestionService;
+    private final Clock clock;
 
     public OrderReviewService(OrderRepository orders, OrderScopeResolver scopes,
             OrderTransitionService transitions, OrderStatusHistoryRepository history,
-            PackageService packages, OrderReviewEventPublisher events) {
+            PackageService packages, OrderReviewEventPublisher events,
+            StationDirectory stationDirectory, StationSuggestionService suggestionService, Clock clock) {
         this.orders = orders; this.scopes = scopes; this.transitions = transitions;
         this.history = history; this.packages = packages; this.events = events;
+        this.stationDirectory = stationDirectory; this.suggestionService = suggestionService;
+        this.clock = clock;
     }
 
+    /** Duyệt đơn. Hai trạm đều null = giữ trạm gợi ý; gửi thì phải gửi đủ cả hai. */
     @Transactional
-    public OrderDetail approve(UUID actorId, UUID orderId, long version) {
-        return review(actorId, orderId, version, OrderAction.APPROVE, null);
+    public OrderDetail approve(UUID actorId, UUID orderId, long version,
+                               UUID pickupStationId, UUID dropoffStationId) {
+        return review(actorId, orderId, version, OrderAction.APPROVE, null, pickupStationId, dropoffStationId);
     }
 
     @Transactional
@@ -47,13 +60,39 @@ public class OrderReviewService {
         if (reason == null || reason.isBlank() || reason.length() > 500) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "Lý do từ chối phải có 1–500 ký tự");
         }
-        return review(actorId, orderId, version, OrderAction.REJECT, reason.strip());
+        return review(actorId, orderId, version, OrderAction.REJECT, reason.strip(), null, null);
     }
 
-    private OrderDetail review(UUID actorId, UUID orderId, long version, OrderAction action, String reason) {
+    /** Trạm gợi ý cho điều phối viên: gần nơi lấy hàng và gần nơi giao hàng nhất trước. */
+    @Transactional(readOnly = true)
+    public StationSuggestions suggestions(UUID actorId, UUID orderId) {
+        Order order = load(actorId, orderId);
+        var pickup = order.getPickup();
+        var to = order.getRecipient();
+        boolean hasPickup = pickup != null && pickup.getLatitude() != null && pickup.getLongitude() != null;
+        return new StationSuggestions(order.getPickupStationId(), order.getDropoffStationId(),
+                suggestionService.nearest(hasPickup ? pickup.getLatitude() : null,
+                        hasPickup ? pickup.getLongitude() : null),
+                suggestionService.nearest(to.getLatitude(), to.getLongitude()));
+    }
+
+    public record StationSuggestions(UUID currentPickupStationId, UUID currentDropoffStationId,
+                                     List<StationSuggestionService.Candidate> forPickup,
+                                     List<StationSuggestionService.Candidate> forDropoff) { }
+
+    private Order load(UUID actorId, UUID orderId) {
         var scope = scopes.resolve(actorId, RoleName.DISPATCHER);
-        var order = orders.findOne(OrderSpecs.inScope(scope).and(OrderSpecs.hasId(orderId)))
+        return orders.findOne(OrderSpecs.inScope(scope).and(OrderSpecs.hasId(orderId)))
                 .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND));
+    }
+
+    private OrderDetail review(UUID actorId, UUID orderId, long version, OrderAction action, String reason,
+                               UUID pickupStationId, UUID dropoffStationId) {
+        var order = load(actorId, orderId);
+        if (action == OrderAction.APPROVE) {
+            if (order.getVersion() != version) throw new ApiException(ErrorCode.VERSION_CONFLICT);
+            chooseStations(order, pickupStationId, dropoffStationId);
+        }
         var result = transitions.transition(order, new TransitionCommand(
                 action, actorId, RoleName.DISPATCHER, version, reason, null, null));
         // transition() đã flush cả order và history; không tự đổi status tại đây.
@@ -66,5 +105,29 @@ public class OrderReviewService {
                 actorId, RoleName.DISPATCHER, entry.getReason(), entry.getOccurredAt()));
         return OrderDetail.from(order, packages.findByOrderId(orderId).orElse(null),
                 entries.stream().map(StatusHistoryView::from).toList());
+    }
+
+    /** Chốt trạm trước khi duyệt: điều phối viên chọn lại thì kiểm tra, không thì dùng trạm gợi ý. */
+    private void chooseStations(Order order, UUID pickup, UUID dropoff) {
+        if ((pickup == null) != (dropoff == null)) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, "Cần chọn cả trạm gửi và trạm nhận");
+        }
+        UUID p = pickup != null ? pickup : order.getPickupStationId();
+        UUID d = dropoff != null ? dropoff : order.getDropoffStationId();
+        if (p == null || d == null) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, "Đơn chưa có trạm gửi/trạm nhận, hãy chọn trạm");
+        }
+        if (p.equals(d)) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, "Trạm gửi và trạm nhận phải khác nhau");
+        }
+        if (!stationDirectory.isActive(p)) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, "Trạm gửi không tồn tại hoặc không hoạt động");
+        }
+        if (!stationDirectory.isActive(d)) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, "Trạm nhận không tồn tại hoặc không hoạt động");
+        }
+        if (!p.equals(order.getPickupStationId()) || !d.equals(order.getDropoffStationId())) {
+            order.assignStations(p, d, clock.instant());
+        }
     }
 }

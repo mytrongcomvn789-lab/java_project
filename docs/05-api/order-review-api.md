@@ -31,13 +31,22 @@ Base URL local: `http://localhost:5000/api`. Tất cả API cần Bearer token.
 |---|---|---|---|
 | GET /v1/orders?status=PENDING | Không | Authorization | Danh sách phân trang trong phạm vi đã cấp |
 | GET /v1/orders/{id} | Không | Authorization | OrderDetail và ETag |
-| POST /v1/orders/{id}/approve | Không | Authorization, If-Match | 200 OrderDetail mới |
+| GET /v1/orders/{id}/station-suggestions | Không | Authorization | 200 trạm gợi ý (xem dưới) |
+| POST /v1/orders/{id}/approve | Tùy chọn: `{"pickupStationId":"<uuid>","dropoffStationId":"<uuid>"}` | Authorization, If-Match | 200 OrderDetail mới |
 | POST /v1/orders/{id}/reject | `{"reason":"Hàng dễ vỡ, chưa đủ điều kiện vận chuyển"}` | Authorization, If-Match | 200 OrderDetail mới |
 
 Ví dụ lấy `ETag: "0"` từ GET và gửi `If-Match: "0"` khi quyết định. Thành công trả `ETag: "1"`, `Cache-Control: no-store`.
 CORS expose ETag/Location/Idempotent-Replayed cho origin được cấu hình; web không đoán phiên bản từ màn hình.
 
-OrderDetail tiếp tục có id, version, status, statusLabel, hai stationId, recipient, package, history, createdAt, updatedAt. Lịch sử bổ sung `actorId` bên cạnh actorRole, source, reason và occurredAt để truy vết người thao tác. Giá trị thời gian theo ISO-8601.
+### Chọn trạm khi duyệt
+
+Khách chỉ nhập địa chỉ lấy hàng và địa chỉ giao hàng. Lúc tạo đơn, server lưu trạm **gợi ý** (trạm ACTIVE gần nơi lấy hàng nhất làm trạm gửi, trạm ACTIVE gần nơi giao nhất và khác trạm gửi làm trạm nhận, tính theo đường chim bay).
+
+- `GET /v1/orders/{id}/station-suggestions` trả `currentPickupStationId`, `currentDropoffStationId`, và hai danh sách `forPickup`, `forDropoff` (`stationId`, `name`, `address`, `distanceKm`), gần nhất trước. Trạm chưa có tọa độ nằm cuối với `distanceKm = null`.
+- `POST .../approve` không có body = giữ trạm gợi ý. Có body thì phải gửi đủ cả hai trạm; server kiểm tra hai trạm khác nhau và đang ACTIVE, sai trả 400. Trạm mới được ghi trong cùng giao dịch với việc duyệt.
+- Đơn tạo trước khi có tính năng này không có `pickup` (null) nhưng vẫn có trạm gửi/nhận như cũ.
+
+OrderDetail tiếp tục có id, version, status, statusLabel, hai stationId, `pickup` (nơi lấy hàng, có thể null với đơn cũ), recipient, package, history, createdAt, updatedAt. Lịch sử bổ sung `actorId` bên cạnh actorRole, source, reason và occurredAt để truy vết người thao tác. Giá trị thời gian theo ISO-8601.
 
 | HTTP | Ý nghĩa / cách UI xử lý |
 |---|---|

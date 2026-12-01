@@ -9,6 +9,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.web.bind.annotation.*;
 import com.smartdrone.application.common.IfMatchVersion;
 import com.smartdrone.application.orders.OrderReviewService;
+import com.smartdrone.application.orders.dto.ApproveOrderRequest;
 import com.smartdrone.application.orders.dto.OrderDetail;
 import com.smartdrone.application.orders.dto.RejectOrderRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,8 +29,20 @@ public class OrderReviewController {
     @PostMapping("/{id}/approve")
     @Operation(summary = "Duyệt đơn PENDING; bắt buộc If-Match")
     public ResponseEntity<OrderDetail> approve(JwtAuthenticationToken auth, @PathVariable UUID id,
-            @RequestHeader(value = "If-Match", required = false) String ifMatch) {
-        return response(service.approve(UUID.fromString(auth.getName()), id, IfMatchVersion.parse(ifMatch)));
+            @RequestHeader(value = "If-Match", required = false) String ifMatch,
+            @RequestBody(required = false) ApproveOrderRequest request) {
+        UUID pickup = request == null ? null : request.pickupStationId();
+        UUID dropoff = request == null ? null : request.dropoffStationId();
+        return response(service.approve(UUID.fromString(auth.getName()), id,
+                IfMatchVersion.parse(ifMatch), pickup, dropoff));
+    }
+
+    @GetMapping("/{id}/station-suggestions")
+    @Operation(summary = "Trạm gợi ý cho đơn (gần nơi lấy hàng / nơi giao hàng nhất trước)")
+    public ResponseEntity<OrderReviewService.StationSuggestions> suggestions(
+            JwtAuthenticationToken auth, @PathVariable UUID id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(service.suggestions(UUID.fromString(auth.getName()), id));
     }
 
     @PostMapping("/{id}/reject")
