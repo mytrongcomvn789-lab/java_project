@@ -60,14 +60,31 @@ export interface StationSuggestions {
   forDropoff: StationCandidate[];
 }
 
+export interface PriceQuote {
+  tier: 'SMALL' | 'MEDIUM' | 'BULKY';
+  distanceKm: number;
+  baseFee: number;
+  categoryFee: number;
+  distanceFee: number;
+  totalFee: number;
+  perKmFee: number;
+  policyRevision: number;
+  approximate: boolean;
+}
+
 export interface OrderDetail {
   etag?: string;
   id: string;
   version: number;
   status: string;
   statusLabel: string;
-  pickupStationId: string;
-  dropoffStationId: string;
+  pickupStationId: string | null;
+  dropoffStationId: string | null;
+  price: PriceQuote | null;
+  proposedPrice: PriceQuote | null;
+  proposedPriceAccepted: boolean;
+  proposedPickupStationId: string | null;
+  proposedDropoffStationId: string | null;
   pickup: OrderPickup | null;
   recipient: {
     name: string;
@@ -133,6 +150,18 @@ export const orderService = {
     const response = await apiClient.get<OrderDetail>(`/v1/orders/${id}`);
     return { ...response.data, etag: response.headers.etag };
   },
+  quote: async (body: OrderRequestBody): Promise<PriceQuote> =>
+    (await apiClient.post<PriceQuote>('/v1/orders/quote', body)).data,
+  pricePreview: async (id: string, pickupStationId: string, dropoffStationId: string): Promise<PriceQuote | null> =>
+    (await apiClient.get<PriceQuote | null>(`/v1/orders/${id}/price-preview`,
+      { params: { pickupStationId, dropoffStationId } })).data,
+  proposePrice: async (id: string, etag: string, pickupStationId: string, dropoffStationId: string): Promise<OrderDetail> => {
+    const response = await apiClient.post<OrderDetail>(`/v1/orders/${id}/price-proposal`,
+      { pickupStationId, dropoffStationId }, { headers: { 'If-Match': etag } });
+    return { ...response.data, etag: response.headers.etag };
+  },
+  acceptPrice: async (id: string, etag: string) =>
+    (await apiClient.post(`/v1/orders/${id}/accept-price`, undefined, { headers: { 'If-Match': etag } })).data,
   review: async (
     id: string,
     action: "approve" | "reject",

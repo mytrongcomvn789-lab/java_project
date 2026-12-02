@@ -19,6 +19,7 @@ import OrderTrackingPanel from "./OrderTrackingPanel";
 import OrderDispatchPanel from "./OrderDispatchPanel";
 import OrderEtaPanel from "./OrderEtaPanel";
 import OrderSummaryPanel from "./OrderSummaryPanel";
+import PriceBreakdown from "./PriceBreakdown";
 import OrderFailurePanel from "./OrderFailurePanel";
 import PickupCodePanel from "./PickupCodePanel";
 import ConfirmDeliveryPanel from "./ConfirmDeliveryPanel";
@@ -118,6 +119,19 @@ export default function OrderDetailPage() {
         ) : (
           <>
             {notice && <p role="status">{notice}</p>}
+            {order.price && <PriceBreakdown quote={order.price} title={order.status === 'PENDING' ? 'Phí đã báo khi tạo đơn' : 'Phí giao đã chốt'} />}
+            {order.proposedPrice && user?.role === 'CUSTOMER' && order.status === 'PENDING' && (
+              <section className="card customer-panel">
+                <PriceBreakdown quote={order.proposedPrice} title="Giá mới do thay đổi trạm" />
+                <p>Giá mới cao hơn giá đã báo. Đơn chỉ được duyệt theo trạm mới sau khi bạn đồng ý.</p>
+                {order.proposedPriceAccepted ? <p>Đã xác nhận giá mới, đang chờ điều phối duyệt.</p> :
+                  <button type="button" onClick={() => void orderService.acceptPrice(order.id, order.etag ?? `"${order.version}"`)
+                    .then(() => { setNotice('Đã xác nhận giá mới.'); setRetry((n) => n + 1); })
+                    .catch((err: unknown) => setNotice(err instanceof Error ? err.message : 'Không xác nhận được giá mới.'))}>
+                    Đồng ý giá mới
+                  </button>}
+              </section>
+            )}
             {user?.role === "DISPATCHER" && order.status === "PENDING" && (
               <OrderReviewActions
                 key={`review:${order.id}:${order.version}`}
