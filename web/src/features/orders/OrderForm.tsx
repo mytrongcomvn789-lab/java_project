@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react';
+import { orderService, type PriceQuote } from '../../lib/orderService';
+import PriceBreakdown from './PriceBreakdown';
 import AddressPicker from '../addresses/AddressPicker';
 import PackageForm from '../packages/PackageForm';
 import PackageSummary from '../packages/PackageSummary';
@@ -56,10 +58,12 @@ export default function OrderForm({
   const [formError, setFormError] = useState('');
   const [mustReload, setMustReload] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [quoting, setQuoting] = useState(false);
+  const [quote, setQuote] = useState<PriceQuote | null>(null);
 
   const values = { pickupAddressId: pickupAddress?.id ?? null, addressId: address?.id ?? null, pkg };
 
-  function goReview(e: FormEvent) {
+  async function goReview(e: FormEvent) {
     e.preventDefault();
     const found = validateOrderForm(values);
     setErrors(found);
@@ -68,7 +72,15 @@ export default function OrderForm({
       setFormError('Vui lòng kiểm tra lại các mục báo lỗi.');
       return;
     }
-    setStep('review');
+    setQuoting(true);
+    try {
+      setQuote(await orderService.quote(buildOrderRequest(values)));
+      setStep('review');
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Không tính được phí dự kiến. Vui lòng thử lại.');
+    } finally {
+      setQuoting(false);
+    }
   }
 
   async function confirm() {
@@ -120,6 +132,7 @@ export default function OrderForm({
           </p>
         </section>
         <PackageSummary value={toPackageInput(pkg)} />
+        {quote && <PriceBreakdown quote={quote} />}
         {formError && (
           <div role="alert" className="customer-error">
             {formError}
@@ -129,7 +142,7 @@ export default function OrderForm({
           <button
             type="button"
             className="customer-primary"
-            disabled={submitting || mustReload}
+            disabled={submitting || mustReload || !quote}
             onClick={() => void confirm()}
           >
             {submitting ? 'Đang gửi…' : submitLabel}
@@ -154,7 +167,7 @@ export default function OrderForm({
     );
   }
     return (
-    <form className="customer-area" onSubmit={goReview} noValidate>
+    <form className="customer-area" onSubmit={(event) => { void goReview(event); }} noValidate>
       <AddressPicker
         value={pickupAddress?.id ?? null}
         onChange={setPickupAddress}
@@ -203,8 +216,8 @@ export default function OrderForm({
         </div>
       )}
       <div className="customer-actions">
-        <button type="submit" className="customer-primary">
-          Xem lại trước khi gửi
+        <button type="submit" className="customer-primary" disabled={quoting}>
+          {quoting ? 'Đang tính phí…' : 'Xem giá và kiểm tra đơn'}
         </button>
         {onCancel && (
           <button type="button" onClick={onCancel}>

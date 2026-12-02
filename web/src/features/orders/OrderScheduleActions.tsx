@@ -43,7 +43,8 @@ export default function OrderScheduleActions({ order, onScheduled, onReload }: P
       order.pickupStationId === order.dropoffStationId
         ? [order.pickupStationId]
         : [order.pickupStationId, order.dropoffStationId];
-    Promise.all(ids.map((id) => scheduleService.availability(id, date)))
+    Promise.all(ids.filter((id): id is string => id !== null)
+      .map((id) => scheduleService.availability(id, date)))
       .then((result) => {
         if (active) setStations(result);
       })
