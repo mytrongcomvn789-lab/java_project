@@ -13,10 +13,12 @@ export default function OrderSummaryPanel({
   orderId,
   status,
   version,
+  pickupAddress,
 }: {
   orderId: string;
   status: string;
   version: number;
+  pickupAddress: string | null;
 }) {
   const { state, start, canRetry } = useAiTask<OrderSummaryResult>(
     (signal) => aiService.summary(orderId, signal),
@@ -31,6 +33,7 @@ export default function OrderSummaryPanel({
         <h3>Tóm tắt quá trình giao hàng</h3>
         {state.status === "success" && <AiSourceBadge envelope={state.envelope} />}
       </header>
+      <p className="muted">Địa chỉ lấy hàng: {pickupAddress ?? "Chưa có dữ liệu"}</p>
 
       {state.status === "idle" && (
         <>

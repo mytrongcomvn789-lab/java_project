@@ -16,7 +16,7 @@ Quyền do backend quyết định (RBAC trả 403); app chỉ hiện nút theo 
 
 | Trạng thái | Nút | API |
 |---|---|---|
-| `PENDING` | Duyệt đơn / Từ chối | `POST /v1/orders/{id}/approve`, `.../reject` (`{reason}`) |
+| `PENDING` | Xem gợi ý, chọn hai trạm khác nhau, duyệt đơn / từ chối | `GET /v1/orders/{id}/station-suggestions`, `POST /v1/orders/{id}/approve` (`{pickupStationId, dropoffStationId}`), `.../reject` (`{reason}`) |
 | `APPROVED` | Lên lịch giao | `POST /v1/orders/{id}/schedules` (`{slotStart}` UTC) |
 | `FAILED` | Giao lại / Hoàn hàng | `.../schedules` (giao lại), `.../return` (`{reason}`) |
 | `SCHEDULED`, `PREPARING`, `IN_TRANSIT`, `AWAITING_PICKUP` | Báo giao thất bại | `POST /v1/orders/{id}/fail` (`{reasonCode, note?}`) |
@@ -27,6 +27,7 @@ Dữ liệu đọc: `GET /v1/orders?status=...` (phân trang 20), `GET /v1/order
 ## 3. Quy tắc xử lý
 
 - Mọi thao tác gửi `If-Match: "<phiên bản đang xem>"`.
+- Khi duyệt, app tải danh sách trạm ACTIVE gợi ý theo khoảng cách, chọn sẵn cặp gần nhất khác nhau. Điều phối có thể đổi; không duyệt nếu thiếu một trạm hoặc chọn trùng.
 - **Bị từ chối vì đơn đã đổi (412, hoặc 409 sai trạng thái):** hiện "thao tác CHƯA được thực hiện", tải lại bản mới, người dùng quyết định lại.
 - **409 khác (ví dụ khung giờ vừa đầy):** hiện lời nhắn của server, giữ nguyên đơn và tải lại.
 - **Mất mạng / hết thời gian chờ:** hiện lỗi; hết thời gian chờ thì nói rõ chưa biết đã thực hiện chưa và tải lại trạng thái. Điều phối viên **không** có hàng đợi offline (khác nhân viên trạm) vì quyết định cần dữ liệu mới nhất.

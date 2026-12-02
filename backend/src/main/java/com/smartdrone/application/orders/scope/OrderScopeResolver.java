@@ -19,7 +19,7 @@ public class OrderScopeResolver {
             case CUSTOMER -> new OrderScope.Own(actorId);
             case STATION_OPERATOR, DISPATCHER, LOGISTICS_MANAGER -> {
                 Set<UUID> ids = staffScope.stationIdsFor(actorId, role);
-                yield ids.isEmpty() ? new OrderScope.Nothing() : new OrderScope.Stations(ids);
+                yield ids.isEmpty() ? new OrderScope.Nothing() : new OrderScope.Stations(ids, role == RoleName.DISPATCHER);
             }
             case SYSTEM_ADMIN -> new OrderScope.Nothing(); // admin không mặc định có quyền xem đơn
         };

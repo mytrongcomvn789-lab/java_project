@@ -18,7 +18,11 @@ public final class OrderSpecs {
                     (root, q, cb) -> cb.equal(root.get("customerId"), own.customerId());
             case OrderScope.Stations s ->
                     (root, q, cb) -> cb.or(root.get("pickupStationId").in(s.stationIds()),
-                                           root.get("dropoffStationId").in(s.stationIds()));
+                                           root.get("dropoffStationId").in(s.stationIds()),
+                                           cb.and(cb.isTrue(cb.literal(s.includePendingSuggestions())),
+                                               cb.equal(root.get("status"), OrderStatus.PENDING),
+                                               cb.or(root.get("suggestedPickupStationId").in(s.stationIds()),
+                                                     root.get("suggestedDropoffStationId").in(s.stationIds()))));
             case OrderScope.Nothing n ->
                     (root, q, cb) -> cb.disjunction(); // không khớp dòng nào
         };
@@ -51,6 +55,9 @@ public final class OrderSpecs {
     }
     private static Specification<Order> atStation(UUID stationId) {
         return (root, q, cb) -> cb.or(cb.equal(root.get("pickupStationId"), stationId),
-                                      cb.equal(root.get("dropoffStationId"), stationId));
+                                      cb.equal(root.get("dropoffStationId"), stationId),
+                                      cb.and(cb.equal(root.get("status"), OrderStatus.PENDING),
+                                          cb.or(cb.equal(root.get("suggestedPickupStationId"), stationId),
+                                                cb.equal(root.get("suggestedDropoffStationId"), stationId))));
     }
 }

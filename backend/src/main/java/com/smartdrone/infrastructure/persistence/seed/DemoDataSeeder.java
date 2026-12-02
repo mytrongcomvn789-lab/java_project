@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.smartdrone.domain.entity.DeliveryAttempt;
 import com.smartdrone.domain.entity.OrderPackage;
+import com.smartdrone.domain.entity.PickupSnapshot;
 import com.smartdrone.domain.entity.OrderStatusHistory;
 import com.smartdrone.domain.entity.RecipientSnapshot;
 import com.smartdrone.domain.entity.StaffStationAssignment;
@@ -186,9 +187,16 @@ public class DemoDataSeeder implements CommandLineRunner {
             Instant created = now.minus(Duration.ofHours(s.ageHours()));
             UUID pickup = st.get(s.pickup()).getId();
             UUID dropoff = st.get(s.dropoff()).getId();
-            var order = orders.save(new com.smartdrone.domain.entity.Order(customer.getId(), pickup, dropoff,
-                    new RecipientSnapshot(RECIPIENT_NAMES.get((n - 1) % RECIPIENT_NAMES.size()), String.format("09012345%02d", n),
-                            "Số " + n + " Nguyễn Huệ, Quận 1, TP.HCM", 10.7769, 106.7009), created));
+            var pickupAddress = new PickupSnapshot("Người gửi mẫu", "0907654321",
+                    "Số " + n + " Lê Lợi, Quận 1, TP.HCM", 10.7749, 106.7001);
+            var recipient = new RecipientSnapshot(RECIPIENT_NAMES.get((n - 1) % RECIPIENT_NAMES.size()),
+                    String.format("09012345%02d", n),
+                    "Số " + n + " Nguyễn Huệ, Quận 1, TP.HCM", 10.7769, 106.7009);
+            var order = orders.save(s.status() == OrderStatus.PENDING
+                    ? com.smartdrone.domain.entity.Order.pending(customer.getId(), pickup, dropoff,
+                            pickupAddress, recipient, created)
+                    : new com.smartdrone.domain.entity.Order(customer.getId(), pickup, dropoff,
+                            pickupAddress, recipient, created));
 
             OrderPackage pkg = new OrderPackage(order.getId(), created);
             pkg.update("Hộp thuốc / tài liệu #" + n, 500 + n * 100, 20, 15, 10, new ArrayList<>(), created);

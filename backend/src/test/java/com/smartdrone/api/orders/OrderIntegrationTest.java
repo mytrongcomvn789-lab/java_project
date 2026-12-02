@@ -206,6 +206,10 @@ class OrderIntegrationTest {
         var view = json(created);
         UUID id = UUID.fromString(view.get("id").asString());
         assertEquals("PENDING", view.get("status").asString());
+        assertTrue(view.get("pickupStationId").isNull());
+        assertTrue(view.get("dropoffStationId").isNull());
+        assertNotNull(orders.findById(id).orElseThrow().getSuggestedPickupStationId());
+        assertNotNull(orders.findById(id).orElseThrow().getSuggestedDropoffStationId());
         assertEquals(0, view.get("version").asLong());
         assertEquals("Nguyễn An", view.get("recipient").get("name").asString());
         assertEquals("Hộp A", view.get("package").get("description").asString());
@@ -272,8 +276,8 @@ class OrderIntegrationTest {
 
         var created = call("POST", "/orders", a.token(), validBody(address), "Idempotency-Key", "no-stn-2");
         assertEquals(201, created.statusCode(), created.body());
-        assertNotNull(json(created).get("pickupStationId"));
-        assertNotNull(json(created).get("dropoffStationId"));
+        assertTrue(json(created).get("pickupStationId").isNull());
+        assertTrue(json(created).get("dropoffStationId").isNull());
         assertEquals("10 Nguyễn Huệ, TP.HCM", json(created).get("pickup").get("addressLine").asString());
     }
 
@@ -289,8 +293,8 @@ class OrderIntegrationTest {
 
             assertEquals(200, read.statusCode(), read.body());
             assertEquals(id.toString(), json(read).get("id").asString());
-            assertNotNull(json(read).get("pickupStationId"));
-            assertNotNull(json(read).get("dropoffStationId"));
+            assertTrue(json(read).get("pickupStationId").isNull());
+            assertTrue(json(read).get("dropoffStationId").isNull());
             assertEquals(OrderStatus.PENDING.name(), json(read).get("status").asString());
         } finally {
             setStationStatus(dropoffStationId, StationStatus.ACTIVE);

@@ -42,11 +42,14 @@ CORS expose ETag/Location/Idempotent-Replayed cho origin được cấu hình; w
 
 Khách chỉ nhập địa chỉ lấy hàng và địa chỉ giao hàng. Lúc tạo đơn, server lưu trạm **gợi ý** (trạm ACTIVE gần nơi lấy hàng nhất làm trạm gửi, trạm ACTIVE gần nơi giao nhất và khác trạm gửi làm trạm nhận, tính theo đường chim bay).
 
-- `GET /v1/orders/{id}/station-suggestions` trả `currentPickupStationId`, `currentDropoffStationId`, và hai danh sách `forPickup`, `forDropoff` (`stationId`, `name`, `address`, `distanceKm`), gần nhất trước. Trạm chưa có tọa độ nằm cuối với `distanceKm = null`.
+- `GET /v1/orders/{id}/station-suggestions` trả `currentPickupStationId`, `currentDropoffStationId` (null khi PENDING), `suggestedPickupStationId`, `suggestedDropoffStationId`, và hai danh sách `forPickup`, `forDropoff` (`stationId`, `name`, `address`, `distanceKm`), gần nhất trước. Trạm chưa có tọa độ nằm cuối với `distanceKm = null`.
 - `POST .../approve` không có body = giữ trạm gợi ý. Có body thì phải gửi đủ cả hai trạm; server kiểm tra hai trạm khác nhau và đang ACTIVE, sai trả 400. Trạm mới được ghi trong cùng giao dịch với việc duyệt.
-- Đơn tạo trước khi có tính năng này không có `pickup` (null) nhưng vẫn có trạm gửi/nhận như cũ.
+- Đơn mới PENDING có hai stationId chính thức null; chỉ khi duyệt mới gán giá trị. Đơn tạo trước khi có tính năng này có thể không có `pickup` (null) nhưng vẫn có trạm gửi/nhận như cũ.
+- Trạm gợi ý chỉ dùng để điều phối viên tìm và duyệt đơn PENDING; nhân viên trạm chưa được nhìn thấy đơn qua trạm gợi ý cho đến khi duyệt.
 
 OrderDetail tiếp tục có id, version, status, statusLabel, hai stationId, `pickup` (nơi lấy hàng, có thể null với đơn cũ), recipient, package, history, createdAt, updatedAt. Lịch sử bổ sung `actorId` bên cạnh actorRole, source, reason và occurredAt để truy vết người thao tác. Giá trị thời gian theo ISO-8601.
+
+Với SQL Server đã có dữ liệu, chạy một lần `backend/scripts/2026-12-pending-station-suggestions.sql` trước khi khởi động backend mới. Script thêm cột gợi ý và địa chỉ lấy hàng, sao chép trạm hiện có của đơn cũ vào cột gợi ý, sau đó cho phép hai cột trạm chính thức rỗng. Môi trường H2 mới được Hibernate tạo schema tự động.
 
 | HTTP | Ý nghĩa / cách UI xử lý |
 |---|---|

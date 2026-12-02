@@ -5,7 +5,6 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -71,7 +70,10 @@ public class OrderTrackingService {
                 .reduce((a, b) -> b).orElse(null);
 
         Map<UUID, Station> byId = new HashMap<>();
-        stations.findAllById(Set.of(order.getPickupStationId(), order.getDropoffStationId()))
+        var stationIds = new java.util.HashSet<UUID>();
+        if (order.getPickupStationId() != null) stationIds.add(order.getPickupStationId());
+        if (order.getDropoffStationId() != null) stationIds.add(order.getDropoffStationId());
+        stations.findAllById(stationIds)
                 .forEach(s -> byId.put(s.getId(), s));
 
         return new TrackingView(order.getId(), order.getVersion(), order.getStatus(),

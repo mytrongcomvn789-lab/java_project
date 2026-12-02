@@ -31,8 +31,13 @@ export default function OrderReviewActions({ order, onReviewed, onReload }: Prop
       .then((r) => {
         if (!active) return;
         setSuggest(r);
-        setPickupStation(r.currentPickupStationId ?? '');
-        setDropoffStation(r.currentDropoffStationId ?? '');
+        const pickup = r.currentPickupStationId ?? r.suggestedPickupStationId ?? r.forPickup[0]?.stationId ?? '';
+        const dropoff = r.currentDropoffStationId ?? r.suggestedDropoffStationId
+          ?? r.forDropoff.find((candidate) => candidate.stationId !== pickup)?.stationId ?? '';
+        setPickupStation(pickup);
+        setDropoffStation(dropoff === pickup
+          ? r.forDropoff.find((candidate) => candidate.stationId !== pickup)?.stationId ?? ''
+          : dropoff);
       })
       .catch((e: unknown) => {
         if (active) setSuggestError(e instanceof Error ? e.message : 'Không tải được trạm gợi ý.');

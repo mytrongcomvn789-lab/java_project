@@ -6,6 +6,8 @@ Tài liệu mô tả ngắn các chức năng đang có và các hàm chính ở
 - Đường dẫn API dưới đây không gồm tiền tố `/api` (context-path của backend).
 - Mã `FR-xx` là mã yêu cầu trong SRS.
 
+Luồng địa chỉ trên mobile (12/2026): khách chọn **địa chỉ lấy hàng** và **địa chỉ người nhận**, không chọn trạm. Khi tạo đơn, hệ thống lưu trạm gợi ý; hai trạm chính thức chỉ được xác nhận lúc điều phối duyệt. Mobile gọi `GET /v1/orders/{id}/station-suggestions`, cho điều phối đổi cặp trạm ACTIVE rồi gửi cả hai ID trong yêu cầu duyệt. Xem [hướng dẫn mobile](../../mobile/docs/pickup-address-and-stations.md).
+
 ---
 
 ## 1. Backend
@@ -169,7 +171,7 @@ Hàm hỗ trợ: `StationLoadRules` (quy tắc đếm kiện theo nhóm), `Stati
 | Trang chủ | `HomePage` | Banner chào, thẻ thống kê (khách, điều phối, hậu cần), lối tắt chức năng theo vai trò, sơ đồ quy trình giao hàng. Số liệu thống kê hiện chưa có API nên hiển thị "—". |
 | Hồ sơ | `ProfilePage` | Xem và sửa thông tin cá nhân, đổi mật khẩu. |
 | Địa chỉ | `AddressesPage`, `AddressPicker`, `CustomerGate`, `DeliveryAddressPreview` | Sổ địa chỉ của khách (thêm, sửa, xóa, phân trang); bộ chọn địa chỉ khi tạo đơn. |
-| Đơn hàng | `CreateOrderPage`, `EditOrderPage`, `OrderForm` | Tạo và sửa đơn: chọn địa chỉ, trạm gửi/nhận, nhập kiện hàng, tải ảnh. |
+| Đơn hàng | `CreateOrderPage`, `EditOrderPage`, `OrderForm` | Tạo và sửa đơn: chọn địa chỉ lấy hàng, địa chỉ giao hàng, nhập kiện hàng, tải ảnh; hệ thống gợi ý trạm, điều phối viên xác nhận khi duyệt. |
 | | `OrdersPage`, `OrderDetailPage` | Danh sách có lọc (trạng thái, ngày, trạm) và chi tiết đơn; chi tiết có lịch sử trạng thái, cập nhật realtime. |
 | | `OrderCustomerActions` | Khách sửa hoặc hủy đơn khi còn chờ duyệt. |
 | | `DispatchRequestsPage`, `OrderReviewActions`, `OrderScheduleActions` | Điều phối duyệt, từ chối, chọn khung giờ và lên lịch. |

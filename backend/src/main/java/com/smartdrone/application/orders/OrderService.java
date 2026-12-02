@@ -68,8 +68,8 @@ public class OrderService {
     private OrderView doCreate(UUID customerId, OrderRequest request) {
         Prepared p = prepare(customerId, request);
 
-        // Khách không chọn trạm: lưu trạm gợi ý, điều phối viên xem lại và có thể đổi khi duyệt.
-        Order order = orders.saveAndFlush(new Order(customerId, p.route().pickupStationId(),
+        // Chỉ lưu gợi ý; trạm chính thức được điều phối xác nhận khi duyệt.
+        Order order = orders.saveAndFlush(Order.pending(customerId, p.route().pickupStationId(),
                 p.route().dropoffStationId(), p.pickup(), p.recipient(), clock.instant()));
         PackageView pkg = packages.create(customerId, order.getId(), request.packageInfo());
         transitions.recordCreation(order, customerId, RoleName.CUSTOMER);
