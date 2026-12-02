@@ -23,21 +23,34 @@ class CustomerOrdersApi {
           DateTime? from,
           DateTime? to}) =>
       guardApi(() async {
-        final res = await _dio.get<Map<String, dynamic>>('/v1/orders',
-            queryParameters: {
-              'page': page,
-              'pageSize': pageSize,
-              'sort': 'createdAt,desc',
-              if (status != null) 'status': status,
-              if (from != null) 'from': from.toUtc().toIso8601String(),
-              if (to != null) 'to': to.toUtc().toIso8601String(),
-            });
+        final res = await _dio
+            .get<Map<String, dynamic>>('/v1/orders', queryParameters: {
+          'page': page,
+          'pageSize': pageSize,
+          'sort': 'createdAt,desc',
+          if (status != null) 'status': status,
+          if (from != null) 'from': from.toUtc().toIso8601String(),
+          if (to != null) 'to': to.toUtc().toIso8601String(),
+        });
         return OrderPage.fromJson(res.data!);
       });
 
   /// `GET /v1/orders/{id}`.
   Future<OrderDetail> getOrder(String id) => guardApi(() async {
         final res = await _dio.get<Map<String, dynamic>>('/v1/orders/$id');
+        return OrderDetail.fromJson(res.data!);
+      });
+
+  Future<PriceQuote> quoteOrder(CreateOrderInput input) => guardApi(() async {
+        final res = await _dio.post<Map<String, dynamic>>('/v1/orders/quote',
+            data: input.toJson());
+        return PriceQuote.fromJson(res.data!);
+      });
+
+  Future<OrderDetail> acceptPrice(String id, int version) => guardApi(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+            '/v1/orders/$id/accept-price',
+            options: Options(headers: {'If-Match': '"$version"'}));
         return OrderDetail.fromJson(res.data!);
       });
 
@@ -55,10 +68,12 @@ class CustomerOrdersApi {
 
   /// `PUT /v1/orders/{id}`: sửa đơn đang chờ duyệt, gửi lại TOÀN BỘ nội dung. `If-Match` = phiên bản đang xem;
   /// server trả 412 nếu đơn đã đổi và 409 nếu đơn không còn chờ duyệt.
-  Future<OrderDetail> updateOrder(String id, int version, CreateOrderInput input) =>
+  Future<OrderDetail> updateOrder(
+          String id, int version, CreateOrderInput input) =>
       guardApi(() async {
         final res = await _dio.put<Map<String, dynamic>>('/v1/orders/$id',
-            data: input.toJson(), options: Options(headers: {'If-Match': '"$version"'}));
+            data: input.toJson(),
+            options: Options(headers: {'If-Match': '"$version"'}));
         return OrderDetail.fromJson(res.data!);
       });
 

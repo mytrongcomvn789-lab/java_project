@@ -201,6 +201,24 @@ class OrderDetailScreen extends ConsumerWidget {
                     ? 'Không có'
                     : '${p.photoFileIds.length} ảnh'),
           ]),
+          if (order.price != null)
+            InfoCard('Giá cước', [
+              InfoRow('Loại kiện', order.price!.tierLabel),
+              InfoRow('Quãng đường dự kiến', '${order.price!.distanceKm} km'),
+              InfoRow('Tổng', order.price!.totalLabel),
+            ]),
+          if (order.proposedPrice != null)
+            InfoCard('Điều phối đề xuất giá mới', [
+              InfoRow('Giá mới', order.proposedPrice!.totalLabel),
+              Text(order.proposedPriceAccepted
+                  ? 'Bạn đã đồng ý. Đang chờ điều phối duyệt.'
+                  : 'Trạm thay đổi làm tăng giá. Bạn cần đồng ý trước khi đơn được duyệt.'),
+              if (!order.proposedPriceAccepted)
+                FilledButton(
+                  onPressed: state.cancelling ? null : controller.acceptPrice,
+                  child: const Text('Đồng ý giá mới'),
+                ),
+            ]),
           if (order.history.isNotEmpty)
             InfoCard('Lịch sử', [
               for (final h in order.history.reversed)

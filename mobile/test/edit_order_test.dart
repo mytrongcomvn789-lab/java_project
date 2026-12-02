@@ -58,6 +58,17 @@ class EditApi extends CustomerOrdersApi {
   Object? updateError;
 
   @override
+  Future<PriceQuote> quoteOrder(CreateOrderInput input) async =>
+      const PriceQuote(
+          tier: 'SMALL',
+          distanceKm: 2,
+          baseFee: 15000,
+          categoryFee: 0,
+          distanceFee: 6000,
+          totalFee: 21000,
+          approximate: false);
+
+  @override
   Future<List<Station>> listStations() async => const [
         Station(
             id: 's1',

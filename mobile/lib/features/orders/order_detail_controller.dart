@@ -49,7 +49,8 @@ class OrderDetailState {
           cancelling: cancelling ?? this.cancelling,
           error: clearError ? null : error ?? this.error,
           notice: clearNotice ? null : notice ?? this.notice,
-          actionError: clearActionError ? null : actionError ?? this.actionError);
+          actionError:
+              clearActionError ? null : actionError ?? this.actionError);
 }
 
 /// Chi tiết một đơn + hủy đơn. Server quyết định đơn có hủy được không; mobile
@@ -87,7 +88,8 @@ class OrderDetailController
       // Đã có dữ liệu thì giữ lại; chỉ báo lỗi khi chưa có gì để hiện.
       state = state.order == null
           ? state.copyWith(loading: false, error: failure)
-          : state.copyWith(loading: false, actionError: silent ? null : failure);
+          : state.copyWith(
+              loading: false, actionError: silent ? null : failure);
     }
   }
 
@@ -101,8 +103,7 @@ class OrderDetailController
       final updated = await _api.cancelOrder(order.id, order.version);
       ref.invalidate(orderListProvider); // danh sách phải thấy trạng thái mới
       _generation++;
-      state = state.copyWith(
-          order: order.withView(updated), cancelling: false);
+      state = state.copyWith(order: order.withView(updated), cancelling: false);
       await reload(silent: true); // lấy lại lịch sử có bản ghi hủy
       return true;
     } catch (e) {
@@ -119,6 +120,23 @@ class OrderDetailController
       } else {
         state = state.copyWith(cancelling: false, actionError: failure);
       }
+      return false;
+    }
+  }
+
+  Future<bool> acceptPrice() async {
+    final order = state.order;
+    if (order == null || order.proposedPrice == null || state.cancelling)
+      return false;
+    state = state.copyWith(cancelling: true, clearActionError: true);
+    try {
+      await _api.acceptPrice(order.id, order.version);
+      state = state.copyWith(cancelling: false, notice: 'Đã đồng ý giá mới.');
+      await reload(silent: true);
+      return true;
+    } catch (e) {
+      state = state.copyWith(cancelling: false, actionError: toApiFailure(e));
+      await reload(silent: true);
       return false;
     }
   }

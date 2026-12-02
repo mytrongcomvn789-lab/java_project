@@ -10,7 +10,6 @@ import 'package:smartdrone_mobile/core/realtime/realtime_provider.dart';
 import 'package:smartdrone_mobile/features/addresses/address_screens.dart';
 import 'package:smartdrone_mobile/features/orders/customer_order_models.dart';
 import 'package:smartdrone_mobile/features/orders/customer_orders_api.dart';
-import 'package:smartdrone_mobile/core/ui/demo_badge.dart';
 import 'package:smartdrone_mobile/features/orders/order_form_controller.dart';
 import 'package:smartdrone_mobile/features/orders/order_form_screen.dart';
 import 'package:smartdrone_mobile/features/orders/photo_picker.dart';
@@ -58,6 +57,17 @@ class FakeFormApi extends CustomerOrdersApi {
   Completer<void>? uploadGate;
   int orderCounter = 0;
   bool replayed = false;
+
+  @override
+  Future<PriceQuote> quoteOrder(CreateOrderInput input) async =>
+      const PriceQuote(
+          tier: 'MEDIUM',
+          distanceKm: 4,
+          baseFee: 15000,
+          categoryFee: 5000,
+          distanceFee: 12000,
+          totalFee: 32000,
+          approximate: false);
 
   @override
   Future<List<Station>> listStations() async => const [
@@ -384,11 +394,11 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(app());
       await tester.pumpAndSettle();
-      expect(find.text('—'), findsOneWidget);
+      expect(find.textContaining('xem và xác nhận giá trước khi gửi đơn'),
+          findsOneWidget);
       await tester.enterText(find.byKey(const Key('package-weight')), '2500');
       await tester.pump();
-      expect(find.text('31.000 đ'), findsOneWidget);
-      expect(find.byType(DemoBadge), findsOneWidget);
+      expect(find.text('31.000 đ'), findsNothing);
     });
 
     testWidgets(
@@ -402,6 +412,9 @@ void main() {
       await fillAll(tester);
       api.createGate = Completer<void>();
       await tester.tap(find.byKey(const Key('submit-order')));
+      await tester.pump();
+      expect(find.text('Xác nhận giá cước'), findsOneWidget);
+      await tester.tap(find.text('Đồng ý gửi đơn'));
       await tester.pump();
       // Đang gửi: nút bị vô hiệu hóa nên bấm đúp không gửi thêm.
       expect(
@@ -429,12 +442,16 @@ void main() {
           const ApiFailure(FailureKind.offline, 'Không kết nối được máy chủ.');
       await tester.tap(find.byKey(const Key('submit-order')));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Đồng ý gửi đơn'));
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('form-error')), findsOneWidget);
       expect(find.textContaining('CHƯA được tạo'), findsOneWidget);
       expect(find.text('Gửi lại'), findsOneWidget);
       expect(find.text('DETAIL order-1'), findsNothing);
       expect(find.text('Hộp quà'), findsOneWidget);
       await tester.tap(find.byKey(const Key('submit-order')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Đồng ý gửi đơn'));
       await tester.pumpAndSettle();
       expect(find.text('DETAIL order-1'), findsOneWidget);
       expect(api.submitted[1].key, api.submitted[0].key);
@@ -538,17 +555,18 @@ const _png = <int>[
 ];
 
 void feeTests() {
-  group('Phí ước tính (Demo)', () {
-    test('theo kg làm tròn lên, tối thiểu 1 kg', () {
-      expect(demoShippingFee(1), 15000);
-      expect(demoShippingFee(1000), 15000);
-      expect(demoShippingFee(1001), 23000);
-      expect(demoShippingFee(2500), 31000);
-    });
-    test('định dạng tiền Việt', () {
-      expect(formatVnd(15000), '15.000 đ');
-      expect(formatVnd(1234567), '1.234.567 đ');
-      expect(formatVnd(500), '500 đ');
+  group('Báo giá từ server', () {
+    test('hiển thị loại kiện và định dạng tổng tiền', () {
+      const price = PriceQuote(
+          tier: 'MEDIUM',
+          distanceKm: 4,
+          baseFee: 15000,
+          categoryFee: 5000,
+          distanceFee: 12000,
+          totalFee: 32000,
+          approximate: false);
+      expect(price.tierLabel, 'Hàng trung');
+      expect(price.totalLabel, '32.000 đ');
     });
   });
 }

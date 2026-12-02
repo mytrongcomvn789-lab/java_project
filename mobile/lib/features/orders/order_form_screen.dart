@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../core/network/api_failure.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/app_widgets.dart';
-import '../../core/ui/demo_badge.dart';
 import '../addresses/address_controller.dart';
 import 'customer_order_models.dart';
 import 'customer_orders_api.dart';
@@ -41,7 +40,6 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
       Future.microtask(_loadForEdit);
     }
   }
-
   /// Tải đơn cần sửa rồi điền sẵn. Chỉ đơn còn "Chờ duyệt" mới sửa được (server vẫn kiểm tra lại khi gửi).
   Future<void> _loadForEdit() async {
     try {
@@ -91,12 +89,61 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
     final controller = ref.read(orderFormProvider.notifier);
     if (ref.read(orderFormProvider).submitting) return;
     if (!_form.currentState!.validate()) return;
-    final ok = await controller.submit(OrderFormValues(
+    final values = OrderFormValues(
         description: _desc.text,
         weightGrams: int.parse(_weight.text.trim()),
         lengthCm: _num(_length),
         widthCm: _num(_width),
-        heightCm: _num(_height)));
+        heightCm: _num(_height));
+    final formState = ref.read(orderFormProvider);
+    if (formState.pickupAddress == null ||
+        formState.address == null ||
+        formState.uploading ||
+        formState.hasFailedPhoto) {
+      await controller.submit(values);
+      return;
+    }
+    PriceQuote quote;
+    try {
+      quote = await controller.previewPrice(values);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(toApiFailure(e).message)));
+      }
+      return;
+    }
+    if (!mounted) return;
+    final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+              title: const Text('Xác nhận giá cước'),
+              content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Loại kiện: ${quote.tierLabel}'),
+                    Text('Quãng đường dự kiến: ${quote.distanceKm} km'),
+                    Text('Phí cơ bản: ${quote.baseFee} đ'),
+                    Text('Phụ phí loại kiện: ${quote.categoryFee} đ'),
+                    Text('Phí quãng đường: ${quote.distanceFee} đ'),
+                    const SizedBox(height: 8),
+                    Text('Tổng dự kiến: ${quote.totalLabel}',
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                    if (quote.approximate)
+                      const Text('Khoảng cách tạm tính do thiếu tọa độ trạm.'),
+                  ]),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const Text('Sửa lại')),
+                FilledButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: const Text('Đồng ý gửi đơn')),
+              ],
+            ));
+    if (confirmed != true || !mounted) return;
+    final ok = await controller.submit(values);
     if (!ok || !mounted) return;
     final created = ref.read(orderFormProvider).created;
     if (created == null) return;
@@ -295,7 +342,10 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
                                           style: TextStyle(
                                               color: theme.colorScheme.error))),
                               ]),
-                              _FeeEstimate(weight: _weight),
+                              InfoCard('Giá cước', [
+                                const Text(
+                                    'Hệ thống sẽ tính giá theo loại kiện và quãng đường. Bạn xem và xác nhận giá trước khi gửi đơn.'),
+                              ]),
                             ]))),
         bottomNavigationBar: (_loading || _loadError != null)
             ? null
@@ -438,50 +488,4 @@ class _ErrorBox extends StatelessWidget {
           if (hint != null) ...[const SizedBox(height: 4), Text(hint)],
         ]));
   }
-}
-
-/// Phí giao hàng MẪU theo trọng lượng. Backend chưa có API ước tính phí (`POST /v1/orders/estimate`),
-/// nên số này chỉ để minh hoạ giao diện, được ghi nhãn "Demo" và KHÔNG được gửi lên server.
-int demoShippingFee(int weightGrams) {
-  final kg = (weightGrams / 1000).ceil().clamp(1, 1000000);
-  return 15000 + (kg - 1) * 8000;
-}
-
-String formatVnd(int amount) {
-  final digits = amount.toString();
-  final out = StringBuffer();
-  for (var i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 == 0) out.write('.');
-    out.write(digits[i]);
-  }
-  return '$out đ';
-}
-
-class _FeeEstimate extends StatelessWidget {
-  const _FeeEstimate({required this.weight});
-  final TextEditingController weight;
-
-  @override
-  Widget build(BuildContext context) =>
-      ValueListenableBuilder<TextEditingValue>(
-          valueListenable: weight,
-          builder: (context, value, _) {
-            final grams = int.tryParse(value.text.trim());
-            return InfoCard('Phí ước tính', trailing: const DemoBadge(), [
-              Text(
-                  grams == null || grams <= 0
-                      ? '—'
-                      : formatVnd(demoShippingFee(grams)),
-                  key: const Key('fee-estimate'),
-                  style: const TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.dark)),
-              const SizedBox(height: 4),
-              const Text(
-                  'Số minh hoạ theo trọng lượng. Phí thật do hệ thống tính khi đơn được duyệt.',
-                  style: TextStyle(
-                      color: AppColors.textMuted, fontSize: 13, height: 1.3)),
-            ]);
-          });
 }

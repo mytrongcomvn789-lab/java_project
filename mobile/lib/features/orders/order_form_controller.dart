@@ -219,6 +219,30 @@ class OrderFormController extends AutoDisposeNotifier<OrderFormState> {
     ]);
   }
 
+  Future<PriceQuote> previewPrice(OrderFormValues v) async {
+    if (state.pickupAddress == null || state.address == null) {
+      throw const ApiFailure(
+          FailureKind.validation, 'Cần chọn cả hai địa chỉ.');
+    }
+    if (state.uploading || state.hasFailedPhoto) {
+      throw const ApiFailure(
+          FailureKind.validation, 'Hãy hoàn tất tải ảnh trước khi xem giá.');
+    }
+    return _api.quoteOrder(CreateOrderInput(
+      pickupAddressId: state.pickupAddress!.id,
+      recipientAddressId: state.address!.id,
+      description: v.description.trim(),
+      weightGrams: v.weightGrams,
+      lengthCm: v.lengthCm,
+      widthCm: v.widthCm,
+      heightCm: v.heightCm,
+      photoFileIds: [
+        ...state.keptPhotoIds,
+        for (final p in state.photos) p.fileId!
+      ],
+    ));
+  }
+
   /// Gửi đơn. Trả true chỉ khi server xác nhận. Gọi lại khi đang gửi bị bỏ qua.
   Future<bool> submit(OrderFormValues v) async {
     if (state.submitting) return false;

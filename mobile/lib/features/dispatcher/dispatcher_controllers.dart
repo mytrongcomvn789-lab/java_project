@@ -176,6 +176,12 @@ class DispatcherDetailController
           pickupStationId: pickupStationId, dropoffStationId: dropoffStationId),
       'Đã duyệt đơn.');
 
+  Future<bool> proposePrice(String pickupStationId, String dropoffStationId) =>
+      _run(
+          (api, o) => api.proposePrice(
+              o.id, o.version, pickupStationId, dropoffStationId),
+          'Đã gửi giá mới. Chờ khách hàng đồng ý.');
+
   Future<bool> reject(String reason) =>
       _run((api, o) => api.reject(o.id, o.version, reason), 'Đã từ chối đơn.');
 

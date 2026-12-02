@@ -133,6 +133,25 @@ class DispatcherApi {
         'dropoffStationId': dropoffStationId,
       });
 
+  Future<PriceQuote> pricePreview(
+          String id, String pickupId, String dropoffId) =>
+      guardApi(() async {
+        final res = await _dio.get<Map<String, dynamic>>(
+            '/v1/orders/$id/price-preview',
+            queryParameters: {
+              'pickupStationId': pickupId,
+              'dropoffStationId': dropoffId
+            });
+        return PriceQuote.fromJson(res.data!);
+      });
+
+  Future<OrderDetail> proposePrice(
+          String id, int version, String pickupId, String dropoffId) =>
+      _post('/v1/orders/$id/price-proposal', version, {
+        'pickupStationId': pickupId,
+        'dropoffStationId': dropoffId,
+      });
+
   Future<StationSuggestions> suggestions(String id) => guardApi(() async {
         final res = await _dio
             .get<Map<String, dynamic>>('/v1/orders/$id/station-suggestions');
