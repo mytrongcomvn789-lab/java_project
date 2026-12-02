@@ -154,6 +154,11 @@ class OrderDetail {
       required this.package,
       required this.history,
       this.pickup,
+      this.price,
+      this.proposedPrice,
+      this.proposedPriceAccepted = false,
+      this.proposedPickupStationId,
+      this.proposedDropoffStationId,
       this.createdAt,
       this.updatedAt});
   final String id, status, statusLabel;
@@ -161,6 +166,9 @@ class OrderDetail {
   final int version;
   final OrderRecipient recipient;
   final OrderRecipient? pickup;
+  final PriceQuote? price, proposedPrice;
+  final bool proposedPriceAccepted;
+  final String? proposedPickupStationId, proposedDropoffStationId;
   final PackageInfo package;
   final List<OrderHistoryEntry> history;
   final DateTime? createdAt, updatedAt;
@@ -180,6 +188,11 @@ class OrderDetail {
       dropoffStationId: view.dropoffStationId,
       recipient: view.recipient,
       pickup: view.pickup,
+      price: view.price,
+      proposedPrice: view.proposedPrice,
+      proposedPriceAccepted: view.proposedPriceAccepted,
+      proposedPickupStationId: view.proposedPickupStationId,
+      proposedDropoffStationId: view.proposedDropoffStationId,
       package: view.package,
       history: history,
       createdAt: view.createdAt,
@@ -198,6 +211,15 @@ class OrderDetail {
       pickup: json['pickup'] is Map<String, dynamic>
           ? OrderRecipient.fromJson(json['pickup'] as Map<String, dynamic>)
           : null,
+      price: json['price'] is Map<String, dynamic>
+          ? PriceQuote.fromJson(json['price'] as Map<String, dynamic>)
+          : null,
+      proposedPrice: json['proposedPrice'] is Map<String, dynamic>
+          ? PriceQuote.fromJson(json['proposedPrice'] as Map<String, dynamic>)
+          : null,
+      proposedPriceAccepted: json['proposedPriceAccepted'] == true,
+      proposedPickupStationId: json['proposedPickupStationId'] as String?,
+      proposedDropoffStationId: json['proposedDropoffStationId'] as String?,
       package: PackageInfo.fromJson(json['package'] as Map<String, dynamic>),
       history: [
         for (final e in (json['history'] as List<dynamic>? ?? const []))
@@ -205,6 +227,36 @@ class OrderDetail {
       ],
       createdAt: _time(json['createdAt']),
       updatedAt: _time(json['updatedAt']));
+}
+
+class PriceQuote {
+  const PriceQuote(
+      {required this.tier,
+      required this.distanceKm,
+      required this.baseFee,
+      required this.categoryFee,
+      required this.distanceFee,
+      required this.totalFee,
+      required this.approximate});
+  final String tier;
+  final double distanceKm;
+  final int baseFee, categoryFee, distanceFee, totalFee;
+  final bool approximate;
+  String get tierLabel => switch (tier) {
+        'SMALL' => 'Hàng nhỏ',
+        'MEDIUM' => 'Hàng trung',
+        _ => 'Hàng cồng kềnh'
+      };
+  String get totalLabel =>
+      '${totalFee.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')} đ';
+  factory PriceQuote.fromJson(Map<String, dynamic> json) => PriceQuote(
+      tier: json['tier'] as String? ?? 'SMALL',
+      distanceKm: (json['distanceKm'] as num?)?.toDouble() ?? 0,
+      baseFee: (json['baseFee'] as num?)?.toInt() ?? 0,
+      categoryFee: (json['categoryFee'] as num?)?.toInt() ?? 0,
+      distanceFee: (json['distanceFee'] as num?)?.toInt() ?? 0,
+      totalFee: (json['totalFee'] as num?)?.toInt() ?? 0,
+      approximate: json['approximate'] == true);
 }
 
 class Address {

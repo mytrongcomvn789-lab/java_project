@@ -610,7 +610,47 @@ class _ActionBar extends ConsumerWidget {
                         child: const Text('Duyệt đơn')),
                   ],
                 )));
-    if (chosen != null) await controller.approve(chosen[0], chosen[1]);
+    if (chosen == null) return;
+    if (order.price == null) {
+      await controller.approve(chosen[0], chosen[1]);
+      return;
+    }
+    try {
+      final quote = await ref
+          .read(dispatcherApiProvider)
+          .pricePreview(order.id, chosen[0], chosen[1]);
+      if (!context.mounted) return;
+      final increased =
+          order.price != null && quote.totalFee > order.price!.totalFee;
+      final accepted = order.proposedPriceAccepted &&
+          order.proposedPickupStationId == chosen[0] &&
+          order.proposedDropoffStationId == chosen[1];
+      if (increased && !accepted) {
+        final send = await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+                  title: const Text('Giá cước tăng'),
+                  content: Text(
+                      'Giá cũ ${order.price!.totalLabel}, giá mới ${quote.totalLabel}. '
+                      'Cần gửi cho khách đồng ý trước khi duyệt đơn.'),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('Quay lại')),
+                    FilledButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text('Gửi giá mới')),
+                  ],
+                ));
+        if (send == true) await controller.proposePrice(chosen[0], chosen[1]);
+      } else {
+        await controller.approve(chosen[0], chosen[1]);
+      }
+    } catch (e) {
+      if (context.mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(toApiFailure(e).message)));
+    }
   }
 
   Future<void> _reject(BuildContext context) async {

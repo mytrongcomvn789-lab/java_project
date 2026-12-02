@@ -18,13 +18,38 @@ import 'support/fakes.dart';
 
 const id = '11111111-1111-1111-1111-111111111111';
 
-OrderDetail detail(String status, int version) => OrderDetail.fromJson({
+OrderDetail detail(String status, int version,
+        {bool proposed = false, bool accepted = false}) =>
+    OrderDetail.fromJson({
       'id': id,
       'version': version,
       'status': status,
-      'statusLabel': {'PENDING': 'Chờ duyệt', 'APPROVED': 'Đã duyệt', 'CANCELLED': 'Đã hủy'}[status],
+      'statusLabel': {
+        'PENDING': 'Chờ duyệt',
+        'APPROVED': 'Đã duyệt',
+        'CANCELLED': 'Đã hủy'
+      }[status],
       'pickupStationId': 's1',
       'dropoffStationId': 's2',
+      if (proposed)
+        'price': {
+          'tier': 'SMALL',
+          'distanceKm': 2,
+          'baseFee': 15000,
+          'categoryFee': 0,
+          'distanceFee': 6000,
+          'totalFee': 21000
+        },
+      if (proposed)
+        'proposedPrice': {
+          'tier': 'SMALL',
+          'distanceKm': 4,
+          'baseFee': 15000,
+          'categoryFee': 0,
+          'distanceFee': 12000,
+          'totalFee': 27000
+        },
+      if (proposed) 'proposedPriceAccepted': accepted,
       'recipient': {
         'name': 'An',
         'phone': '0901234567',
@@ -59,6 +84,7 @@ class FakeDetailApi extends CustomerOrdersApi {
   Object? getError;
   Future<OrderDetail> Function(int version)? cancelBehavior;
   final cancelVersions = <int>[];
+  final acceptVersions = <int>[];
   int gets = 0;
 
   @override
@@ -76,9 +102,26 @@ class FakeDetailApi extends CustomerOrdersApi {
   }
 
   @override
+  Future<OrderDetail> acceptPrice(String orderId, int version) async {
+    acceptVersions.add(version);
+    current = detail('PENDING', version + 1, proposed: true, accepted: true);
+    return current;
+  }
+
+  @override
   Future<List<Station>> listStations() async => const [
-        Station(id: 's1', name: 'Trạm Bắc', latitude: 0, longitude: 0, status: 'ACTIVE'),
-        Station(id: 's2', name: 'Trạm Nam', latitude: 0, longitude: 0, status: 'ACTIVE'),
+        Station(
+            id: 's1',
+            name: 'Trạm Bắc',
+            latitude: 0,
+            longitude: 0,
+            status: 'ACTIVE'),
+        Station(
+            id: 's2',
+            name: 'Trạm Nam',
+            latitude: 0,
+            longitude: 0,
+            status: 'ACTIVE'),
       ];
 }
 
@@ -109,7 +152,8 @@ void main() {
   });
 
   OrderDetailState read() => container.read(orderDetailProvider(id));
-  OrderDetailController ctl() => container.read(orderDetailProvider(id).notifier);
+  OrderDetailController ctl() =>
+      container.read(orderDetailProvider(id).notifier);
   Future<void> boot() async {
     container.listen(orderDetailProvider(id), (_, __) {});
     await settle();
@@ -120,6 +164,15 @@ void main() {
     expect(read().order?.status, 'PENDING');
     expect(read().order?.canCancel, isTrue);
     expect(read().loading, isFalse);
+  });
+
+  test('khách chấp nhận giá tăng đúng phiên bản đơn', () async {
+    api.current = detail('PENDING', 3, proposed: true);
+    await boot();
+    expect(read().order?.proposedPrice?.totalFee, 27000);
+    expect(await ctl().acceptPrice(), isTrue);
+    expect(api.acceptVersions, [3]);
+    expect(read().order?.proposedPriceAccepted, isTrue);
   });
 
   test('lỗi tải chi tiết: hiện lỗi, thử lại được', () async {
@@ -133,7 +186,8 @@ void main() {
     expect(read().error, isNull);
   });
 
-  test('hủy thành công: gửi đúng version, trạng thái đổi, lịch sử được tải lại', () async {
+  test('hủy thành công: gửi đúng version, trạng thái đổi, lịch sử được tải lại',
+      () async {
     await boot();
     api.cancelBehavior = (v) async {
       api.current = detail('CANCELLED', v + 1);
@@ -159,10 +213,12 @@ void main() {
     expect(api.cancelVersions.length, 1);
   });
 
-  test('đơn đã được duyệt (409): tải lại, báo đơn đã đổi, không còn nút hủy', () async {
+  test('đơn đã được duyệt (409): tải lại, báo đơn đã đổi, không còn nút hủy',
+      () async {
     await boot();
     api.current = detail('APPROVED', 1); // server đã duyệt ở phía khác
-    api.cancelBehavior = (_) async => throw http(409, 'INVALID_STATE_TRANSITION');
+    api.cancelBehavior =
+        (_) async => throw http(409, 'INVALID_STATE_TRANSITION');
     expect(await ctl().cancel(), isFalse);
     expect(read().order?.status, 'APPROVED');
     expect(read().order?.canCancel, isFalse);
@@ -186,15 +242,16 @@ void main() {
 
   test('offline: không báo hủy thành công, đơn giữ nguyên, hiện lỗi', () async {
     await boot();
-    api.cancelBehavior = (_) async => throw ApiFailure(
-        FailureKind.offline, 'Không kết nối được máy chủ.');
+    api.cancelBehavior = (_) async =>
+        throw ApiFailure(FailureKind.offline, 'Không kết nối được máy chủ.');
     expect(await ctl().cancel(), isFalse);
     expect(read().order?.status, 'PENDING');
     expect(read().actionError?.kind, FailureKind.offline);
     expect(read().cancelling, isFalse);
   });
 
-  test('hết thời gian chờ: chưa rõ kết quả nên tải lại trạng thái thật', () async {
+  test('hết thời gian chờ: chưa rõ kết quả nên tải lại trạng thái thật',
+      () async {
     await boot();
     api.current = detail('CANCELLED', 1); // thực tế server đã hủy
     api.cancelBehavior =
@@ -212,27 +269,28 @@ void main() {
     expect(api.cancelVersions, isEmpty);
   });
 
-  testWidgets('màn hình: xác nhận trước khi hủy, "Giữ đơn" không gọi API', (tester) async {
+  testWidgets('màn hình: xác nhận trước khi hủy, "Giữ đơn" không gọi API',
+      (tester) async {
     final store = MemoryTokens()..value = const Tokens('a', 'r');
     final session = makeSession(
         store: store,
         api: FakeAdapter((_) => jsonResponse(profile())),
         auth: FakeAdapter((_) => jsonResponse({})));
     await tester.runAsync(session.restore);
-    Future<void> mount() => tester.pumpWidget(ProviderScope(
-        overrides: [
+    Future<void> mount() => tester.pumpWidget(ProviderScope(overrides: [
           sessionProvider.overrideWith((ref) => session),
           customerOrdersApiProvider.overrideWithValue(api),
           aiApiProvider.overrideWithValue(NoAiApi()),
           realtimeClientProvider.overrideWith((ref) => null),
-        ],
-        child: const MaterialApp(home: OrderDetailScreen(orderId: id))));
+        ], child: const MaterialApp(home: OrderDetailScreen(orderId: id))));
     await mount();
     await tester.pumpAndSettle();
     expect(find.text('Trạm Bắc'), findsOneWidget); // tên trạm, không phải UUID
-    await tester.scrollUntilVisible(find.text('2 ảnh'), 200); // panel AI (7.6) nằm phía trên
+    await tester.scrollUntilVisible(
+        find.text('2 ảnh'), 200); // panel AI (7.6) nằm phía trên
     expect(find.text('2 ảnh'), findsOneWidget);
-    await tester.scrollUntilVisible(find.byKey(const Key('cancel-order')), -200);
+    await tester.scrollUntilVisible(
+        find.byKey(const Key('cancel-order')), -200);
     await tester.tap(find.byKey(const Key('cancel-order')));
     await tester.pumpAndSettle();
     expect(find.text('Hủy đơn hàng?'), findsOneWidget);
@@ -247,7 +305,10 @@ void main() {
     await tester.tap(find.byKey(const Key('cancel-confirm')));
     await tester.pump();
     // Đang gửi: nút bị vô hiệu hóa, không bấm đúp được.
-    expect(tester.widget<FilledButton>(find.byKey(const Key('cancel-order'))).onPressed,
+    expect(
+        tester
+            .widget<FilledButton>(find.byKey(const Key('cancel-order')))
+            .onPressed,
         isNull);
     api.current = detail('CANCELLED', 1);
     gate.complete(api.current);
@@ -265,14 +326,12 @@ void main() {
         api: FakeAdapter((_) => jsonResponse(profile())),
         auth: FakeAdapter((_) => jsonResponse({})));
     await tester.runAsync(session.restore);
-    await tester.pumpWidget(ProviderScope(
-        overrides: [
-          sessionProvider.overrideWith((ref) => session),
-          customerOrdersApiProvider.overrideWithValue(api),
-          aiApiProvider.overrideWithValue(NoAiApi()),
-          realtimeClientProvider.overrideWith((ref) => null),
-        ],
-        child: const MaterialApp(home: OrderDetailScreen(orderId: id))));
+    await tester.pumpWidget(ProviderScope(overrides: [
+      sessionProvider.overrideWith((ref) => session),
+      customerOrdersApiProvider.overrideWithValue(api),
+      aiApiProvider.overrideWithValue(NoAiApi()),
+      realtimeClientProvider.overrideWith((ref) => null),
+    ], child: const MaterialApp(home: OrderDetailScreen(orderId: id))));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('cancel-order')), findsNothing);
     expect(find.byKey(const Key('open-tracking')), findsOneWidget);
