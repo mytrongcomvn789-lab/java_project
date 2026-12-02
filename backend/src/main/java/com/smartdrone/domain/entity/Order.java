@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 import com.smartdrone.domain.enums.OrderStatus;
+import com.smartdrone.application.pricing.PriceQuote;
 import com.smartdrone.domain.workflow.StatefulOrder;
 
 import jakarta.persistence.Column;
@@ -54,6 +55,23 @@ public class Order implements StatefulOrder {
 
     @Column(name = "suggested_dropoff_station_id")
     private UUID suggestedDropoffStationId;
+
+    @Column(name = "price_tier", length = 12) private String priceTier;
+    @Column(name = "price_distance_km") private Double priceDistanceKm;
+    @Column(name = "price_base_fee") private Long priceBaseFee;
+    @Column(name = "price_category_fee") private Long priceCategoryFee;
+    @Column(name = "price_distance_fee") private Long priceDistanceFee;
+    @Column(name = "price_total_fee") private Long priceTotalFee;
+    @Column(name = "price_per_km_fee") private Long pricePerKmFee;
+    @Column(name = "price_policy_revision") private Long pricePolicyRevision;
+    @Column(name = "price_approximate") private Boolean priceApproximate;
+    @Column(name = "proposed_pickup_station_id") private UUID proposedPickupStationId;
+    @Column(name = "proposed_dropoff_station_id") private UUID proposedDropoffStationId;
+    @Column(name = "proposed_distance_km") private Double proposedDistanceKm;
+    @Column(name = "proposed_distance_fee") private Long proposedDistanceFee;
+    @Column(name = "proposed_total_fee") private Long proposedTotalFee;
+    @Column(name = "proposed_price_approximate") private Boolean proposedPriceApproximate;
+    @Column(name = "proposed_price_accepted") private boolean proposedPriceAccepted;
 
     @Embedded
     private RecipientSnapshot recipient;
@@ -109,6 +127,48 @@ public class Order implements StatefulOrder {
         this.pickup = pickup;
         this.recipient = recipient;
         this.updatedAt = now;
+        clearProposal();
+    }
+
+    public void setPrice(PriceQuote quote, Instant now) {
+        if (quote == null) return;
+        priceTier = quote.tier(); priceDistanceKm = quote.distanceKm();
+        priceBaseFee = quote.baseFee(); priceCategoryFee = quote.categoryFee();
+        priceDistanceFee = quote.distanceFee(); priceTotalFee = quote.totalFee();
+        pricePerKmFee = quote.perKmFee(); pricePolicyRevision = quote.policyRevision();
+        priceApproximate = quote.approximate(); updatedAt = now;
+        clearProposal();
+    }
+
+    public PriceQuote getPrice() {
+        if (priceTotalFee == null) return null;
+        return new PriceQuote(priceTier, priceDistanceKm, priceBaseFee, priceCategoryFee,
+                priceDistanceFee, priceTotalFee, pricePerKmFee, pricePolicyRevision,
+                Boolean.TRUE.equals(priceApproximate));
+    }
+
+    public PriceQuote getProposedPrice() {
+        if (proposedTotalFee == null || getPrice() == null) return null;
+        return new PriceQuote(priceTier, proposedDistanceKm, priceBaseFee, priceCategoryFee,
+                proposedDistanceFee, proposedTotalFee, pricePerKmFee, pricePolicyRevision,
+                Boolean.TRUE.equals(proposedPriceApproximate));
+    }
+
+    public void proposePrice(UUID pickup, UUID dropoff, PriceQuote quote, Instant now) {
+        proposedPickupStationId = pickup; proposedDropoffStationId = dropoff;
+        proposedDistanceKm = quote.distanceKm(); proposedDistanceFee = quote.distanceFee();
+        proposedTotalFee = quote.totalFee(); proposedPriceApproximate = quote.approximate();
+        proposedPriceAccepted = false; updatedAt = now;
+    }
+
+    public void acceptProposedPrice(Instant now) {
+        proposedPriceAccepted = true; updatedAt = now;
+    }
+
+    public void clearProposal() {
+        proposedPickupStationId = null; proposedDropoffStationId = null;
+        proposedDistanceKm = null; proposedDistanceFee = null;
+        proposedTotalFee = null; proposedPriceApproximate = null; proposedPriceAccepted = false;
     }
 
     /** Điều phối viên chọn lại trạm khi duyệt (service đã kiểm tra trạm hợp lệ). */
@@ -137,4 +197,7 @@ public class Order implements StatefulOrder {
     public PickupSnapshot getPickup() { return pickup; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
+    public UUID getProposedPickupStationId() { return proposedPickupStationId; }
+    public UUID getProposedDropoffStationId() { return proposedDropoffStationId; }
+    public boolean isProposedPriceAccepted() { return proposedPriceAccepted; }
 }

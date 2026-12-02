@@ -18,6 +18,9 @@ import com.smartdrone.application.orders.dto.OrderRequest;
 import com.smartdrone.application.orders.dto.OrderView;
 import com.smartdrone.application.packages.PackageService;
 import com.smartdrone.application.packages.dto.PackageView;
+import com.smartdrone.application.pricing.PriceQuote;
+import com.smartdrone.application.pricing.PricingService;
+import com.smartdrone.application.admin.AuditService;
 import com.smartdrone.application.stations.StationSuggestionService;
 import com.smartdrone.application.workflow.OrderTransitionService;
 import com.smartdrone.application.workflow.TransitionCommand;
@@ -41,11 +44,13 @@ public class OrderService {
     private final OrderTransitionService transitions;
     private final IdempotencyRecordRepository idempotency;                      
     private final Clock clock;
+    private final PricingService pricing;
+    private final AuditService audit;
 
     public OrderService(OrderRepository orders, AddressService addresses, PackageService packages,
                         StationSuggestionService suggestions, OrderTransitionService transitions,
                         IdempotencyRecordRepository idempotency,           
-                        Clock clock) {
+                        Clock clock, PricingService pricing, AuditService audit) {
         this.orders = orders;
         this.addresses = addresses;
         this.packages = packages;
@@ -53,6 +58,8 @@ public class OrderService {
         this.transitions = transitions;
         this.idempotency = idempotency;                                       
         this.clock = clock;
+        this.pricing = pricing;
+        this.audit = audit;
     }
 
     // ================= TẠO ĐƠN =================
@@ -69,8 +76,10 @@ public class OrderService {
         Prepared p = prepare(customerId, request);
 
         // Chỉ lưu gợi ý; trạm chính thức được điều phối xác nhận khi duyệt.
-        Order order = orders.saveAndFlush(Order.pending(customerId, p.route().pickupStationId(),
-                p.route().dropoffStationId(), p.pickup(), p.recipient(), clock.instant()));
+        Order order = Order.pending(customerId, p.route().pickupStationId(),
+                p.route().dropoffStationId(), p.pickup(), p.recipient(), clock.instant());
+        order.setPrice(price(p, request), clock.instant());
+        order = orders.saveAndFlush(order);
         PackageView pkg = packages.create(customerId, order.getId(), request.packageInfo());
         transitions.recordCreation(order, customerId, RoleName.CUSTOMER);
 
@@ -138,6 +147,7 @@ public class OrderService {
         Prepared p = prepare(customerId, request);
         order.updateDetails(p.route().pickupStationId(), p.route().dropoffStationId(),
                 p.pickup(), p.recipient(), clock.instant());
+        order.setPrice(price(p, request), clock.instant());
         flushOrder(order);
 
         PackageView pkg = packages.replace(customerId, order.getId(), request.packageInfo());
@@ -150,6 +160,20 @@ public class OrderService {
         Order order = load(customerId, orderId);
         transitions.transition(order, new TransitionCommand(
                 OrderAction.CANCEL, customerId, RoleName.CUSTOMER, expectedVersion, null, null, null));
+        return view(order);
+    }
+
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @Transactional
+    public OrderView acceptPrice(UUID customerId, UUID orderId, long expectedVersion) {
+        Order order = load(customerId, orderId);
+        if (order.getVersion() != expectedVersion) throw new ApiException(ErrorCode.VERSION_CONFLICT);
+        if (order.getStatus() != OrderStatus.PENDING || order.getProposedPrice() == null)
+            throw new ApiException(ErrorCode.INVALID_STATE_TRANSITION);
+        order.acceptProposedPrice(clock.instant());
+        orders.saveAndFlush(order);
+        audit.record(customerId, "ORDER_PRICE_ACCEPTED", "ORDER", orderId.toString(),
+                "proposed=" + order.getProposedPrice().totalFee());
         return view(order);
     }
 
@@ -166,6 +190,18 @@ public class OrderService {
 
     private record Prepared(PickupSnapshot pickup, RecipientSnapshot recipient,
                             StationSuggestionService.Route route) { }
+
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @Transactional(readOnly = true)
+    public PriceQuote preview(UUID customerId, OrderRequest request) {
+        return price(prepare(customerId, request), request);
+    }
+
+    private PriceQuote price(Prepared p, OrderRequest request) {
+        return pricing.quote(p.pickup().getLatitude(), p.pickup().getLongitude(),
+                p.recipient().getLatitude(), p.recipient().getLongitude(),
+                p.route().pickupStationId(), p.route().dropoffStationId(), request.packageInfo());
+    }
 
     private Prepared prepare(UUID customerId, OrderRequest request) {
         packages.validate(request.packageInfo());

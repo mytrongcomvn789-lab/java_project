@@ -31,6 +31,7 @@ import com.smartdrone.application.orders.dto.OrderListQuery;
 import com.smartdrone.application.orders.dto.OrderPage;
 import com.smartdrone.application.orders.dto.OrderRequest;
 import com.smartdrone.application.orders.dto.OrderView;
+import com.smartdrone.application.pricing.PriceQuote;
 import com.smartdrone.domain.enums.RoleName;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -70,6 +71,15 @@ public class OrderController {
         URI location = ServletUriComponentsBuilder.fromCurrentRequestUri()
                 .path("/{id}").buildAndExpand(order.id()).toUri();
         return withOrderHeaders(ResponseEntity.created(location), order).body(order);
+    }
+
+    @PostMapping("/quote")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @Operation(summary = "Báo giá dự kiến trước khi tạo đơn; server tính lại khi lưu")
+    public ResponseEntity<PriceQuote> quote(JwtAuthenticationToken auth,
+            @Valid @RequestBody OrderRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(service.preview(userId(auth), request));
     }
 
     @GetMapping
@@ -116,6 +126,15 @@ public class OrderController {
             @RequestHeader(value = "If-Match", required = false) String ifMatch) {
         long expectedVersion = IfMatchVersion.parse(ifMatch);
         OrderView order = service.cancel(userId(auth), id, expectedVersion);
+        return withOrderHeaders(ResponseEntity.ok(), order).body(order);
+    }
+
+    @PostMapping("/{id}/accept-price")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @Operation(summary = "Khách chấp nhận báo giá tăng do điều phối đổi trạm")
+    public ResponseEntity<OrderView> acceptPrice(JwtAuthenticationToken auth, @PathVariable UUID id,
+            @RequestHeader(value = "If-Match", required = false) String ifMatch) {
+        OrderView order = service.acceptPrice(userId(auth), id, IfMatchVersion.parse(ifMatch));
         return withOrderHeaders(ResponseEntity.ok(), order).body(order);
     }
 
