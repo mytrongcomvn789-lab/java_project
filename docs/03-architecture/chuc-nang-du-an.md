@@ -198,3 +198,7 @@ Hàm hỗ trợ: `StationLoadRules` (quy tắc đếm kiện theo nhóm), `Stati
 - Dữ liệu `audit_logs` đã được ghi nhưng chưa có API hay trang để xem.
 - Số liệu thống kê trên trang chủ chưa có API cung cấp.
 - Kết nối trạm hiện luôn trả `UNKNOWN` vì chưa có nguồn heartbeat.
+
+# Bổ sung giá cước mô phỏng
+
+Khách được báo giá theo loại kiện và quãng đường trước khi gửi đơn. Hệ thống lưu giá cùng đơn; điều phối đổi trạm làm tăng giá thì cần khách đồng ý trước khi duyệt. Quản trị viên quản lý bảng giá trên trang cấu hình. Chi tiết quy tắc, API và kiểm thử: [Giá cước mô phỏng và phân loại kiện hàng](../05-api/pricing-and-package-tiers.md).
