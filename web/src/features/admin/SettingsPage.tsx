@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import PageHeader from "../../components/ui/PageHeader";
 import { adminService, type SettingInfo } from "../../lib/adminService";
+import PricePolicySettings from "./PricePolicySettings";
 import "./admin.css";
 
 // Kiểm tra theo kiểu và khoảng giá trị, khớp SettingDefinitions ở backend.
@@ -209,6 +210,8 @@ export default function SettingsPage() {
                 ))}
               </section>
             ))}
+
+            <PricePolicySettings />
 
             <div className="settings-actions">
               <button
