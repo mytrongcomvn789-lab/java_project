@@ -177,7 +177,7 @@ export default function OrderForm({
       <AddressPicker
         value={address?.id ?? null}
         onChange={setAddress}
-        title="Địa chỉ giao hàng"
+        title="Thông tin người nhận"
         description="Thông tin người nhận và nơi giao kiện hàng. Chọn từ sổ địa chỉ của bạn."
         inputName="deliveryAddress"
       />
