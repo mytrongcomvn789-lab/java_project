@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.smartdrone.application.packages.dto.PackageView;
+import com.smartdrone.application.pricing.PriceQuote;
 import com.smartdrone.domain.entity.Order;
 import com.smartdrone.domain.enums.OrderStatus;
 
@@ -19,12 +20,13 @@ public record OrderView(
         PickupView pickup,
         RecipientView recipient,
         @JsonProperty("package") PackageView packageInfo,
+        PriceQuote price,
         Instant createdAt,
         Instant updatedAt) {
 
     public static OrderView from(Order o, PackageView pkg) {
         return new OrderView(o.getId(), o.getVersion(), o.getStatus(), o.getStatus().label(),
                 o.getPickupStationId(), o.getDropoffStationId(),
-                PickupView.from(o.getPickup()), RecipientView.from(o.getRecipient()), pkg, o.getCreatedAt(), o.getUpdatedAt());
+                PickupView.from(o.getPickup()), RecipientView.from(o.getRecipient()), pkg, o.getPrice(), o.getCreatedAt(), o.getUpdatedAt());
     }
 }

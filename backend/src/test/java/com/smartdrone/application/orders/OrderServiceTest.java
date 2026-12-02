@@ -29,6 +29,8 @@ import com.smartdrone.application.orders.dto.OrderView;
 import com.smartdrone.application.packages.PackageService;
 import com.smartdrone.application.packages.dto.PackageInput;
 import com.smartdrone.application.packages.dto.PackageView;
+import com.smartdrone.application.pricing.PricingService;
+import com.smartdrone.application.admin.AuditService;
 import com.smartdrone.application.stations.StationSuggestionService;
 import com.smartdrone.application.workflow.OrderTransitionService;
 import com.smartdrone.application.workflow.TransitionCommand;
@@ -90,7 +92,8 @@ class OrderServiceTest {
         when(packages.findByOrderId(orderId)).thenReturn(Optional.of(pkgView));
         when(idempotency.saveAndFlush(any(IdempotencyRecord.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        service = new OrderService(orders, addresses, packages, suggestions, transitions, idempotency, clock);
+        service = new OrderService(orders, addresses, packages, suggestions, transitions,
+                idempotency, clock, mock(PricingService.class), mock(AuditService.class));
     }
 
     /** Một đơn đã có trong DB, với trạng thái và version tùy ý. */

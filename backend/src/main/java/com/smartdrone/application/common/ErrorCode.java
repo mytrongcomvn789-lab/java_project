@@ -27,6 +27,7 @@ public enum ErrorCode {
     STORAGE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Kho lưu trữ tệp chưa sẵn sàng"),
     INVALID_STATE_TRANSITION(HttpStatus.CONFLICT, "Không thể chuyển đơn hàng sang trạng thái này"),
     VERSION_CONFLICT(HttpStatus.PRECONDITION_FAILED, "Đơn hàng vừa được cập nhật bởi người khác, vui lòng tải lại"),
+    PRICE_CONFIRMATION_REQUIRED(HttpStatus.CONFLICT, "Giá mới cao hơn báo giá ban đầu; cần khách hàng xác nhận"),
     PRECONDITION_REQUIRED(HttpStatus.PRECONDITION_REQUIRED, "Thiếu header If-Match"),
     SLOT_FULL(HttpStatus.CONFLICT, "Khung giờ này đã đủ chỗ tại trạm, vui lòng chọn khung giờ khác"),
     STATION_UNAVAILABLE(HttpStatus.CONFLICT, "Trạm hiện không hoạt động nên không thể lên lịch"),

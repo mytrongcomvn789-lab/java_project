@@ -1,0 +1,33 @@
+package com.smartdrone.domain.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+/** Bảng giá demo có phiên bản; chỉ quản trị viên được thay đổi qua API. */
+@Entity
+@Table(name = "pricing_policy")
+public class PricingPolicy {
+    @Id private Integer id = 1;
+    @Column(nullable = false) private long revision = 1;
+    @Column(nullable = false) private long baseFee = 15000;
+    @Column(nullable = false) private long mediumFee = 5000;
+    @Column(nullable = false) private long bulkyFee = 10000;
+    @Column(nullable = false) private long perKmFee = 3000;
+
+    protected PricingPolicy() { }
+    public static PricingPolicy demoDefault() { return new PricingPolicy(); }
+    public void update(long baseFee, long mediumFee, long bulkyFee, long perKmFee) {
+        this.baseFee = baseFee;
+        this.mediumFee = mediumFee;
+        this.bulkyFee = bulkyFee;
+        this.perKmFee = perKmFee;
+        revision++;
+    }
+    public long getRevision() { return revision; }
+    public long getBaseFee() { return baseFee; }
+    public long getMediumFee() { return mediumFee; }
+    public long getBulkyFee() { return bulkyFee; }
+    public long getPerKmFee() { return perKmFee; }
+}

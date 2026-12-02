@@ -11,6 +11,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,6 +38,7 @@ import com.smartdrone.application.common.ApiException;
 import com.smartdrone.application.common.ErrorCode;
 import com.smartdrone.application.files.FileService;
 import com.smartdrone.domain.entity.Station;
+import com.smartdrone.domain.entity.StaffStationAssignment;
 import com.smartdrone.domain.entity.User;
 import com.smartdrone.domain.enums.FilePurpose;
 import com.smartdrone.domain.enums.OrderAction;
@@ -49,6 +51,7 @@ import com.smartdrone.infrastructure.persistence.OrderRepository;
 import com.smartdrone.infrastructure.persistence.OrderStatusHistoryRepository;
 import com.smartdrone.infrastructure.persistence.RoleRepository;
 import com.smartdrone.infrastructure.persistence.StationRepository;
+import com.smartdrone.infrastructure.persistence.StaffStationAssignmentRepository;
 import com.smartdrone.infrastructure.persistence.UserRepository;
 
 import tools.jackson.databind.JsonNode;
@@ -79,6 +82,7 @@ class OrderIntegrationTest {
     @Autowired OrderStatusHistoryRepository history;
     @Autowired IdempotencyRecordRepository idempotency;
     @Autowired StationRepository stations;
+    @Autowired StaffStationAssignmentRepository assignments;
     @MockitoBean FileService files; // MinIO không thuộc phạm vi 3.6 (đã có MinioFileFlowTest của 3.3)
 
     record Actor(UUID id, String token) { }
@@ -152,6 +156,54 @@ class OrderIntegrationTest {
         var response = call("POST", "/orders", actor.token(), body, "Idempotency-Key", key);
         assertEquals(201, response.statusCode(), response.body());
         return UUID.fromString(json(response).get("id").asString());
+    }
+
+    @Test
+    void quoteAndPriceIncreaseRequireCustomerAcceptanceBeforeApproval() throws Exception {
+        Actor customer = actor(RoleName.CUSTOMER);
+        Actor dispatcher = actor(RoleName.DISPATCHER);
+        UUID address = createAddress(customer);
+        var body = orderBody(address, "Kiện giá cước");
+        var quoteResponse = call("POST", "/orders/quote", customer.token(), body);
+        assertEquals(200, quoteResponse.statusCode(), quoteResponse.body());
+        assertTrue(json(quoteResponse).get("totalFee").asLong() > 0);
+
+        UUID orderId = createOrder(customer, body, UUID.randomUUID().toString());
+        UUID scopedStation = orders.findById(orderId).orElseThrow().getSuggestedPickupStationId();
+        assignments.saveAndFlush(new StaffStationAssignment(
+                users.findById(dispatcher.id()).orElseThrow(),
+                stations.findById(scopedStation).orElseThrow(), Instant.now()));
+        String path = "/orders/" + orderId;
+        var detail = call("GET", path, customer.token(), null);
+        assertEquals(200, detail.statusCode());
+        assertEquals(json(quoteResponse).get("totalFee").asLong(),
+                json(detail).get("price").get("totalFee").asLong());
+
+        UUID distant = stations.saveAndFlush(new Station("Trạm xa giá cước " + UUID.randomUUID(),
+                12.0, 108.0, 2)).getId();
+        setStationStatus(distant, StationStatus.ACTIVE);
+        var chosen = Map.of("pickupStationId", pickupStationId,
+                "dropoffStationId", distant);
+        String etag = detail.headers().firstValue("ETag").orElseThrow();
+        var blocked = call("POST", path + "/approve", dispatcher.token(), chosen, "If-Match", etag);
+        assertEquals(409, blocked.statusCode(), blocked.body());
+        assertEquals("PRICE_CONFIRMATION_REQUIRED", json(blocked).get("code").asString());
+
+        var proposed = call("POST", path + "/price-proposal", dispatcher.token(), chosen,
+                "If-Match", etag);
+        assertEquals(200, proposed.statusCode(), proposed.body());
+        assertTrue(json(proposed).get("proposedPrice").get("totalFee").asLong()
+                > json(proposed).get("price").get("totalFee").asLong());
+        var accepted = call("POST", path + "/accept-price", customer.token(), null,
+                "If-Match", proposed.headers().firstValue("ETag").orElseThrow());
+        assertEquals(200, accepted.statusCode(), accepted.body());
+        var acceptedDetail = call("GET", path, customer.token(), null);
+        assertTrue(json(acceptedDetail).get("proposedPriceAccepted").asBoolean());
+        var approved = call("POST", path + "/approve", dispatcher.token(), chosen,
+                "If-Match", accepted.headers().firstValue("ETag").orElseThrow());
+        assertEquals(200, approved.statusCode(), approved.body());
+        assertEquals("APPROVED", json(approved).get("status").asString());
+        assertTrue(json(approved).get("proposedPrice").isNull());
     }
 
     private List<Long> counts() {

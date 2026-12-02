@@ -12,6 +12,7 @@ import com.smartdrone.application.orders.OrderReviewService;
 import com.smartdrone.application.orders.dto.ApproveOrderRequest;
 import com.smartdrone.application.orders.dto.OrderDetail;
 import com.smartdrone.application.orders.dto.RejectOrderRequest;
+import com.smartdrone.application.pricing.PriceQuote;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -43,6 +44,21 @@ public class OrderReviewController {
             JwtAuthenticationToken auth, @PathVariable UUID id) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(service.suggestions(UUID.fromString(auth.getName()), id));
+    }
+
+    @GetMapping("/{id}/price-preview")
+    public ResponseEntity<PriceQuote> pricePreview(JwtAuthenticationToken auth, @PathVariable UUID id,
+            @RequestParam UUID pickupStationId, @RequestParam UUID dropoffStationId) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.previewPrice(
+                UUID.fromString(auth.getName()), id, pickupStationId, dropoffStationId));
+    }
+
+    @PostMapping("/{id}/price-proposal")
+    public ResponseEntity<OrderDetail> proposePrice(JwtAuthenticationToken auth, @PathVariable UUID id,
+            @RequestHeader(value = "If-Match", required = false) String ifMatch,
+            @RequestBody ApproveOrderRequest request) {
+        return response(service.proposePrice(UUID.fromString(auth.getName()), id,
+                IfMatchVersion.parse(ifMatch), request.pickupStationId(), request.dropoffStationId()));
     }
 
     @PostMapping("/{id}/reject")

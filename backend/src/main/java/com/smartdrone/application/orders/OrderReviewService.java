@@ -13,6 +13,9 @@ import com.smartdrone.application.orders.dto.StatusHistoryView;
 import com.smartdrone.application.orders.scope.OrderScopeResolver;
 import com.smartdrone.application.orders.scope.OrderSpecs;
 import com.smartdrone.application.packages.PackageService;
+import com.smartdrone.application.pricing.PriceQuote;
+import com.smartdrone.application.pricing.PricingService;
+import com.smartdrone.application.admin.AuditService;
 import com.smartdrone.application.stations.StationDirectory;
 import com.smartdrone.application.stations.StationSuggestionService;
 import com.smartdrone.application.workflow.OrderTransitionService;
@@ -37,15 +40,19 @@ public class OrderReviewService {
     private final StationDirectory stationDirectory;
     private final StationSuggestionService suggestionService;
     private final Clock clock;
+    private final PricingService pricing;
+    private final AuditService audit;
 
     public OrderReviewService(OrderRepository orders, OrderScopeResolver scopes,
             OrderTransitionService transitions, OrderStatusHistoryRepository history,
             PackageService packages, OrderReviewEventPublisher events,
-            StationDirectory stationDirectory, StationSuggestionService suggestionService, Clock clock) {
+            StationDirectory stationDirectory, StationSuggestionService suggestionService, Clock clock,
+            PricingService pricing, AuditService audit) {
         this.orders = orders; this.scopes = scopes; this.transitions = transitions;
         this.history = history; this.packages = packages; this.events = events;
         this.stationDirectory = stationDirectory; this.suggestionService = suggestionService;
         this.clock = clock;
+        this.pricing = pricing; this.audit = audit;
     }
 
     /** Duyệt đơn. Hai trạm đều null = giữ trạm gợi ý; gửi thì phải gửi đủ cả hai. */
@@ -81,6 +88,32 @@ public class OrderReviewService {
                                      UUID suggestedPickupStationId, UUID suggestedDropoffStationId,
                                      List<StationSuggestionService.Candidate> forPickup,
                                      List<StationSuggestionService.Candidate> forDropoff) { }
+
+    @Transactional(readOnly = true)
+    public PriceQuote previewPrice(UUID actorId, UUID orderId, UUID pickup, UUID dropoff) {
+        Order order = load(actorId, orderId);
+        validateStations(pickup, dropoff);
+        return reprice(order, pickup, dropoff);
+    }
+
+    @Transactional
+    public OrderDetail proposePrice(UUID actorId, UUID orderId, long version, UUID pickup, UUID dropoff) {
+        Order order = load(actorId, orderId);
+        if (order.getVersion() != version) throw new ApiException(ErrorCode.VERSION_CONFLICT);
+        if (order.getStatus() != com.smartdrone.domain.enums.OrderStatus.PENDING)
+            throw new ApiException(ErrorCode.INVALID_STATE_TRANSITION);
+        validateStations(pickup, dropoff);
+        PriceQuote next = reprice(order, pickup, dropoff);
+        if (next == null || next.totalFee() <= order.getPrice().totalFee())
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, "Chỉ cần đề nghị giá mới khi giá tăng");
+        order.proposePrice(pickup, dropoff, next, clock.instant());
+        orders.saveAndFlush(order);
+        audit.record(actorId, "ORDER_PRICE_PROPOSED", "ORDER", orderId.toString(),
+                "old=" + order.getPrice().totalFee() + ", new=" + next.totalFee());
+        return OrderDetail.from(order, packages.findByOrderId(orderId).orElse(null),
+                history.findByOrderIdOrderByOrderVersionAsc(orderId).stream()
+                        .map(StatusHistoryView::from).toList());
+    }
 
     private Order load(UUID actorId, UUID orderId) {
         var scope = scopes.resolve(actorId, RoleName.DISPATCHER);
@@ -121,6 +154,26 @@ public class OrderReviewService {
         if (p == null || d == null) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "Đơn chưa có trạm gửi/trạm nhận, hãy chọn trạm");
         }
+        validateStations(p, d);
+        PriceQuote next = reprice(order, p, d);
+        if (next != null && next.totalFee() > order.getPrice().totalFee()
+                && !(p.equals(order.getProposedPickupStationId())
+                    && d.equals(order.getProposedDropoffStationId()) && order.isProposedPriceAccepted())) {
+            throw new ApiException(ErrorCode.PRICE_CONFIRMATION_REQUIRED);
+        }
+        if (next != null) order.setPrice(next, clock.instant());
+        order.assignStations(p, d, clock.instant());
+    }
+
+    private PriceQuote reprice(Order order, UUID pickup, UUID dropoff) {
+        if (order.getPrice() == null || order.getPickup() == null) return null; // đơn cũ không có giá
+        return pricing.reprice(order.getPrice(), order.getPickup().getLatitude(),
+                order.getPickup().getLongitude(), order.getRecipient().getLatitude(),
+                order.getRecipient().getLongitude(), pickup, dropoff);
+    }
+
+    private void validateStations(UUID p, UUID d) {
+        if (p == null || d == null) throw new ApiException(ErrorCode.VALIDATION_ERROR, "Cần chọn cả hai trạm");
         if (p.equals(d)) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "Trạm gửi và trạm nhận phải khác nhau");
         }
@@ -130,6 +183,5 @@ public class OrderReviewService {
         if (!stationDirectory.isActive(d)) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "Trạm nhận không tồn tại hoặc không hoạt động");
         }
-        order.assignStations(p, d, clock.instant());
     }
 }
