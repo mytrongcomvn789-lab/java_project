@@ -20,9 +20,22 @@ import 'support/fakes.dart';
 
 const oid = '11111111-1111-1111-1111-111111111111';
 
+Map<String, dynamic> priceJson(int total) => {
+      'tier': 'SMALL',
+      'distanceKm': 3.2,
+      'baseFee': 15000,
+      'categoryFee': 0,
+      'distanceFee': total - 15000,
+      'totalFee': total,
+      'approximate': false,
+    };
+
 Map<String, dynamic> orderJson(String status,
-        {int version = 1, String id = oid}) =>
+        {int version = 1,
+        String id = oid,
+        Map<String, dynamic> extra = const {}}) =>
     {
+      ...extra,
       'id': id,
       'version': version,
       'status': status,
@@ -106,6 +119,34 @@ class FakeDispatcherApi extends DispatcherApi {
       ]);
   final dates = <String?>[];
 
+  /// Giá, đề nghị giá của đơn (rỗng = đơn cũ chưa có giá) và giá tính lại theo cặp trạm.
+  Map<String, dynamic> priceExtra = {};
+  Map<String, int> previewTotals = {};
+
+  @override
+  Future<PriceQuote> pricePreview(
+      String id, String pickupId, String dropoffId) async {
+    calls.add('preview=$pickupId,$dropoffId');
+    return PriceQuote.fromJson(
+        priceJson(previewTotals['$pickupId,$dropoffId'] ?? 30000));
+  }
+
+  @override
+  Future<OrderDetail> proposePrice(
+      String id, int version, String pickupId, String dropoffId) async {
+    calls.add('propose=$pickupId,$dropoffId');
+    this.version++;
+    priceExtra = {
+      ...priceExtra,
+      'proposedPrice':
+          priceJson(previewTotals['$pickupId,$dropoffId'] ?? 30000),
+      'proposedPriceAccepted': false,
+      'proposedPickupStationId': pickupId,
+      'proposedDropoffStationId': dropoffId,
+    };
+    return get(id);
+  }
+
   @override
   Future<OrderPage> list(
       {required String status, int page = 1, int pageSize = 20}) async {
@@ -116,8 +157,8 @@ class FakeDispatcherApi extends DispatcherApi {
   }
 
   @override
-  Future<OrderDetail> get(String id) async =>
-      OrderDetail.fromJson(orderJson(status, version: version, id: id));
+  Future<OrderDetail> get(String id) async => OrderDetail.fromJson(
+      orderJson(status, version: version, id: id, extra: priceExtra));
 
   Future<OrderDetail> _act(String name, String next) async {
     calls.add(name);
@@ -142,7 +183,8 @@ class FakeDispatcherApi extends DispatcherApi {
         StationCandidate('st-b', 'Trạm B', 2)
       ], [
         StationCandidate('st-a', 'Trạm A', 2),
-        StationCandidate('st-b', 'Trạm B', 1)
+        StationCandidate('st-b', 'Trạm B', 1),
+        StationCandidate('st-c', 'Trạm C', 5)
       ]);
 
   @override
@@ -549,6 +591,82 @@ void main() {
       await tester.tap(find.byKey(const Key('reason-confirm')));
       await tester.pumpAndSettle();
       expect(api.calls, contains('return'));
+    });
+
+    group('giá cước khi duyệt', () {
+      Map<String, dynamic> proposal(
+              {required bool accepted, int total = 40000}) =>
+          {
+            'price': priceJson(25000),
+            'proposedPrice': priceJson(total),
+            'proposedPriceAccepted': accepted,
+            'proposedPickupStationId': 'st-a',
+            'proposedDropoffStationId': 'st-c',
+          };
+
+      Future<void> openApproveDialog(WidgetTester tester) async {
+        await mount(tester, initial: '/dispatcher/orders/$oid');
+        await tester.tap(find.byKey(const Key('dispatch-approve')));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('thẻ phí giao cho điều phối thấy đang chờ khách đồng ý',
+          (tester) async {
+        api.priceExtra = proposal(accepted: false);
+        await mount(tester, initial: '/dispatcher/orders/$oid');
+        expect(find.byKey(const Key('dispatch-price')), findsOneWidget);
+        expect(find.text('25.000 đ'), findsOneWidget);
+        expect(find.text('40.000 đ (+15.000 đ)'), findsOneWidget);
+        expect(find.text('Đang chờ khách đồng ý giá mới.'), findsOneWidget);
+      });
+
+      testWidgets('khách đã đồng ý: chọn sẵn cặp trạm đã đề nghị và duyệt luôn',
+          (tester) async {
+        api.priceExtra = proposal(accepted: true);
+        api.previewTotals = {'st-a,st-c': 40000};
+        await openApproveDialog(tester);
+        expect(find.byKey(const Key('review-proposal-hint')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('confirm-yes')));
+        await tester.pumpAndSettle();
+        expect(api.calls,
+            ['preview=st-a,st-c', 'v=1', 'stations=st-a,st-c', 'approve']);
+      });
+
+      testWidgets('đề nghị đang chờ khách: không gửi lại, không duyệt',
+          (tester) async {
+        api.priceExtra = proposal(accepted: false);
+        api.previewTotals = {'st-a,st-c': 40000};
+        await openApproveDialog(tester);
+        await tester.tap(find.byKey(const Key('confirm-yes')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('proposal-pending')), findsOneWidget);
+        expect(api.calls, ['preview=st-a,st-c']);
+      });
+
+      testWidgets('giá chốt vượt mức khách đã đồng ý: phải gửi giá mới',
+          (tester) async {
+        api.priceExtra = proposal(accepted: true);
+        api.previewTotals = {'st-a,st-c': 52000};
+        await openApproveDialog(tester);
+        await tester.tap(find.byKey(const Key('confirm-yes')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('price-increase')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('send-price')));
+        await tester.pumpAndSettle();
+        expect(api.calls, ['preview=st-a,st-c', 'propose=st-a,st-c']);
+        expect(find.text('Đã gửi giá mới. Chờ khách hàng đồng ý.'),
+            findsOneWidget);
+      });
+
+      testWidgets('giá không tăng: duyệt ngay theo trạm gợi ý', (tester) async {
+        api.priceExtra = {'price': priceJson(25000)};
+        api.previewTotals = {'st-a,st-b': 25000};
+        await openApproveDialog(tester);
+        await tester.tap(find.byKey(const Key('confirm-yes')));
+        await tester.pumpAndSettle();
+        expect(api.calls,
+            ['preview=st-a,st-b', 'v=1', 'stations=st-a,st-b', 'approve']);
+      });
     });
 
     testWidgets('thanh điều hướng: Hồ sơ mở màn hồ sơ, Trạm mở bảng trạm',

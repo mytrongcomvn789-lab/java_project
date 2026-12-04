@@ -12,7 +12,7 @@ import '../auth/session.dart';
 import '../operator/operator_controllers.dart'
     show OperatorListState, assignedStationsProvider;
 import '../orders/customer_order_models.dart'
-    show OrderDetail, OrderSummary, Station;
+    show OrderDetail, OrderSummary, Station, formatVnd;
 import '../orders/order_detail_controller.dart' show stationsProvider;
 import '../orders/order_screens.dart'
     show OrderListCard, StatusChip, formatTime;
@@ -480,6 +480,7 @@ class _Body extends StatelessWidget {
                     ? 'Sẽ xác nhận khi duyệt'
                     : _stationName(stations, order.dropoffStationId)),
           ]),
+          if (order.price != null) _PriceCard(order: order, stations: stations),
           if (order.pickup != null)
             InfoCard('Nơi lấy hàng', [
               InfoRow('Họ tên', order.pickup!.name),
@@ -515,13 +516,58 @@ class _Body extends StatelessWidget {
   }
 }
 
-class _ActionBar extends ConsumerWidget {
+/// Phí đã báo cho khách và trạng thái đề nghị giá mới (nếu có), để điều phối biết đơn đang chờ ai.
+class _PriceCard extends StatelessWidget {
+  const _PriceCard({required this.order, required this.stations});
+  final OrderDetail order;
+  final List<Station>? stations;
+
+  @override
+  Widget build(BuildContext context) {
+    final price = order.price!;
+    final proposed = order.proposedPrice;
+    final pickup = order.proposedPickupStationId;
+    final dropoff = order.proposedDropoffStationId;
+    return InfoCard('Phí giao', key: const Key('dispatch-price'), [
+      InfoRow('Loại kiện', price.tierLabel),
+      InfoRow(order.status == 'PENDING' ? 'Phí đã báo' : 'Phí đã chốt',
+          price.totalLabel),
+      if (order.status == 'PENDING' && proposed != null) ...[
+        if (pickup != null && dropoff != null)
+          InfoRow('Trạm đề nghị',
+              '${_stationName(stations, pickup)} → ${_stationName(stations, dropoff)}'),
+        InfoRow('Giá đề nghị',
+            '${proposed.totalLabel} (+${formatVnd(proposed.totalFee - price.totalFee)})'),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+              order.proposedPriceAccepted
+                  ? 'Khách đã đồng ý giá mới. Có thể duyệt theo cặp trạm đã đề nghị.'
+                  : 'Đang chờ khách đồng ý giá mới.',
+              key: const Key('dispatch-proposal-status'),
+              style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: order.proposedPriceAccepted
+                      ? AppColors.primary
+                      : AppColors.textMuted)),
+        ),
+      ],
+    ]);
+  }
+}
+
+class _ActionBar extends ConsumerStatefulWidget {
   const _ActionBar(
       {required this.order, required this.busy, required this.controller});
   final OrderDetail order;
   final bool busy;
   final DispatcherDetailController controller;
 
+  @override
+  ConsumerState<_ActionBar> createState() => _ActionBarState();
+}
+
+class _ActionBarState extends ConsumerState<_ActionBar> {
   static const _inFlight = {
     'SCHEDULED',
     'PREPARING',
@@ -529,31 +575,48 @@ class _ActionBar extends ConsumerWidget {
     'AWAITING_PICKUP'
   };
 
-  Future<void> _approve(BuildContext context, WidgetRef ref) async {
+  /// Đang tải trạm gợi ý hoặc tính giá: khóa nút để không bấm lặp.
+  bool _preparing = false;
+
+  OrderDetail get order => widget.order;
+  DispatcherDetailController get controller => widget.controller;
+  bool get busy => widget.busy || _preparing;
+
+  void _showError(Object e) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(toApiFailure(e).message)));
+  }
+
+  /// Trạm chọn sẵn: ưu tiên cặp trạm đã gửi giá cho khách, sau đó tới trạm gợi ý.
+  static String? _preferred(List<StationCandidate> list, String? proposed,
+      String? suggested, String? exclude) {
+    bool listed(String? id) =>
+        id != null && id != exclude && list.any((c) => c.stationId == id);
+    if (listed(proposed)) return proposed;
+    if (listed(suggested)) return suggested;
+    for (final c in list) {
+      if (c.stationId != exclude) return c.stationId;
+    }
+    return null;
+  }
+
+  Future<void> _approve() async {
+    setState(() => _preparing = true);
     StationSuggestions suggestions;
     try {
       suggestions = await ref.read(dispatcherApiProvider).suggestions(order.id);
     } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(toApiFailure(e).message)));
-      }
+      _showError(e);
       return;
+    } finally {
+      if (mounted) setState(() => _preparing = false);
     }
-    if (!context.mounted) return;
-    String? pickup = suggestions.pickup ??
-        (suggestions.forPickup.isEmpty
-            ? null
-            : suggestions.forPickup.first.stationId);
-    String? dropoff = suggestions.dropoff;
-    if (dropoff == null || dropoff == pickup) {
-      for (final candidate in suggestions.forDropoff) {
-        if (candidate.stationId != pickup) {
-          dropoff = candidate.stationId;
-          break;
-        }
-      }
-    }
+    if (!mounted) return;
+    String? pickup = _preferred(suggestions.forPickup,
+        order.proposedPickupStationId, suggestions.pickup, null);
+    String? dropoff = _preferred(suggestions.forDropoff,
+        order.proposedDropoffStationId, suggestions.dropoff, pickup);
     final chosen = await showDialog<List<String>>(
         context: context,
         builder: (ctx) => StatefulBuilder(
@@ -595,6 +658,26 @@ class _ActionBar extends ConsumerWidget {
                       ],
                       onChanged: (v) => setDialogState(() => dropoff = v),
                     ),
+                    if (pickup == null || dropoff == null)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 12),
+                        child: Text(
+                            'Chọn trạm gửi và trạm nhận khác nhau để duyệt.',
+                            key: Key('review-station-hint'),
+                            style: TextStyle(color: AppColors.textMuted)),
+                      )
+                    else if (order.proposedPrice != null &&
+                        pickup == order.proposedPickupStationId &&
+                        dropoff == order.proposedDropoffStationId)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(
+                            order.proposedPriceAccepted
+                                ? 'Khách đã đồng ý giá ${order.proposedPrice!.totalLabel} cho cặp trạm này.'
+                                : 'Đã gửi giá ${order.proposedPrice!.totalLabel} cho cặp trạm này, khách chưa đồng ý.',
+                            key: const Key('review-proposal-hint'),
+                            style: const TextStyle(color: AppColors.textMuted)),
+                      ),
                   ]),
                   actions: [
                     TextButton(
@@ -611,34 +694,51 @@ class _ActionBar extends ConsumerWidget {
                         child: const Text('Duyệt đơn')),
                   ],
                 )));
-    if (chosen == null) return;
+    if (chosen == null || !mounted) return;
     if (order.price == null) {
       await controller.approve(chosen[0], chosen[1]);
       return;
     }
+    setState(() => _preparing = true);
     try {
       final quote = await ref
           .read(dispatcherApiProvider)
           .pricePreview(order.id, chosen[0], chosen[1]);
-      if (!context.mounted) return;
-      final increased =
-          order.price != null && quote.totalFee > order.price!.totalFee;
-      final accepted = order.proposedPriceAccepted &&
-          order.proposedPickupStationId == chosen[0] &&
-          order.proposedDropoffStationId == chosen[1];
-      if (increased && !accepted) {
+      if (!mounted) return;
+      setState(() => _preparing = false);
+      if (isProposalPending(order, quote, chosen[0], chosen[1])) {
+        await showDialog<void>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+                  key: const Key('proposal-pending'),
+                  title: const Text('Đang chờ khách đồng ý'),
+                  content: Text(
+                      'Đã gửi giá ${quote.totalLabel} cho khách. Đơn chỉ duyệt được '
+                      'theo cặp trạm này sau khi khách đồng ý. Bạn có thể chọn cặp trạm '
+                      'khác hoặc từ chối đơn.'),
+                  actions: [
+                    FilledButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: const Text('Đã hiểu')),
+                  ],
+                ));
+      } else if (needsCustomerConsent(order, quote, chosen[0], chosen[1])) {
+        final increase = quote.totalFee - order.price!.totalFee;
         final send = await showDialog<bool>(
             context: context,
             builder: (ctx) => AlertDialog(
+                  key: const Key('price-increase'),
                   title: const Text('Giá cước tăng'),
                   content: Text(
-                      'Giá cũ ${order.price!.totalLabel}, giá mới ${quote.totalLabel}. '
+                      'Phí đã báo ${order.price!.totalLabel}, giá theo trạm đã chọn '
+                      '${quote.totalLabel} (+${formatVnd(increase)}). '
                       'Cần gửi cho khách đồng ý trước khi duyệt đơn.'),
                   actions: [
                     TextButton(
                         onPressed: () => Navigator.pop(ctx, false),
                         child: const Text('Quay lại')),
                     FilledButton(
+                        key: const Key('send-price'),
                         onPressed: () => Navigator.pop(ctx, true),
                         child: const Text('Gửi giá mới')),
                   ],
@@ -648,14 +748,13 @@ class _ActionBar extends ConsumerWidget {
         await controller.approve(chosen[0], chosen[1]);
       }
     } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(toApiFailure(e).message)));
-      }
+      _showError(e);
+    } finally {
+      if (mounted && _preparing) setState(() => _preparing = false);
     }
   }
 
-  Future<void> _reject(BuildContext context) async {
+  Future<void> _reject() async {
     final reason = await showModalBottomSheet<String>(
         context: context,
         isScrollControlled: true,
@@ -666,8 +765,7 @@ class _ActionBar extends ConsumerWidget {
     if (reason != null) await controller.reject(reason);
   }
 
-  Future<void> _schedule(BuildContext context, WidgetRef ref,
-      {required String title}) async {
+  Future<void> _schedule({required String title}) async {
     final stations = ref.read(stationsProvider).valueOrNull;
     final slot = await showModalBottomSheet<DateTime>(
         context: context,
@@ -679,7 +777,7 @@ class _ActionBar extends ConsumerWidget {
     if (slot != null) await controller.schedule(slot);
   }
 
-  Future<void> _return(BuildContext context) async {
+  Future<void> _return() async {
     final reason = await showModalBottomSheet<String>(
         context: context,
         isScrollControlled: true,
@@ -690,7 +788,7 @@ class _ActionBar extends ConsumerWidget {
     if (reason != null) await controller.startReturn(reason);
   }
 
-  Future<void> _fail(BuildContext context) async {
+  Future<void> _fail() async {
     final choice = await showModalBottomSheet<FailureChoice>(
         context: context,
         isScrollControlled: true,
@@ -706,29 +804,28 @@ class _ActionBar extends ConsumerWidget {
       : label;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final children = <Widget>[];
     if (order.status == 'PENDING') {
       children.addAll([
         Expanded(
             child: OutlinedButton(
                 key: const Key('dispatch-reject'),
-                onPressed: busy ? null : () => _reject(context),
+                onPressed: busy ? null : _reject,
                 child: const Text('Từ chối'))),
         const SizedBox(width: 12),
         Expanded(
             child: FilledButton(
                 key: const Key('dispatch-approve'),
-                onPressed: busy ? null : () => _approve(context, ref),
+                onPressed: busy ? null : _approve,
                 child: _busy(const Text('Duyệt đơn')))),
       ]);
     } else if (order.status == 'APPROVED') {
       children.add(Expanded(
           child: FilledButton.icon(
               key: const Key('dispatch-schedule'),
-              onPressed: busy
-                  ? null
-                  : () => _schedule(context, ref, title: 'Chọn khung giờ giao'),
+              onPressed:
+                  busy ? null : () => _schedule(title: 'Chọn khung giờ giao'),
               icon: const Icon(Icons.event_available_outlined),
               label: _busy(const Text('Lên lịch giao')))));
     } else if (order.status == 'FAILED') {
@@ -736,7 +833,7 @@ class _ActionBar extends ConsumerWidget {
         Expanded(
             child: OutlinedButton(
                 key: const Key('dispatch-return'),
-                onPressed: busy ? null : () => _return(context),
+                onPressed: busy ? null : _return,
                 child: const Text('Hoàn hàng'))),
         const SizedBox(width: 12),
         Expanded(
@@ -744,8 +841,7 @@ class _ActionBar extends ConsumerWidget {
                 key: const Key('dispatch-redeliver'),
                 onPressed: busy
                     ? null
-                    : () => _schedule(context, ref,
-                        title: 'Chọn khung giờ giao lại'),
+                    : () => _schedule(title: 'Chọn khung giờ giao lại'),
                 child: _busy(const Text('Giao lại')))),
       ]);
     } else if (_inFlight.contains(order.status)) {
@@ -754,7 +850,7 @@ class _ActionBar extends ConsumerWidget {
               key: const Key('dispatch-fail'),
               style:
                   OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
-              onPressed: busy ? null : () => _fail(context),
+              onPressed: busy ? null : _fail,
               icon: const Icon(Icons.report_gmailerrorred_outlined),
               label: const Text('Báo giao thất bại'))));
     }

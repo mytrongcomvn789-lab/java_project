@@ -123,7 +123,6 @@ export default function SettingsPage() {
         crumbs={["Trang chủ", "Cấu hình hệ thống"]}
         title="Cấu hình hệ thống"
         subtitle="Các thông số vận hành của hệ thống giao hàng bằng drone."
-        code="FR-02"
       />
 
       {loading && !settings ? (

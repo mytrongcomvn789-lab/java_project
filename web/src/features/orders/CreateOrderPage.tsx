@@ -14,7 +14,6 @@ export default function CreateOrderPage() {
       crumbs={['Trang chủ', 'Tạo yêu cầu giao hàng']}
       title="Tạo yêu cầu giao hàng"
       subtitle="Gửi yêu cầu giao hàng mới bằng drone."
-      code="FR-04"
     />
   );
   if (isDemo)
