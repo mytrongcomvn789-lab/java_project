@@ -229,6 +229,10 @@ class OrderDetail {
       updatedAt: _time(json['updatedAt']));
 }
 
+/// Số tiền VND có dấu chấm ngăn cách hàng nghìn, ví dụ 25.000 đ.
+String formatVnd(int amount) =>
+    '${amount.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')} đ';
+
 class PriceQuote {
   const PriceQuote(
       {required this.tier,
@@ -250,8 +254,7 @@ class PriceQuote {
         'MEDIUM' => 'Hàng trung',
         _ => 'Hàng cồng kềnh'
       };
-  String get totalLabel =>
-      '${totalFee.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')} đ';
+  String get totalLabel => formatVnd(totalFee);
   factory PriceQuote.fromJson(Map<String, dynamic> json) => PriceQuote(
       tier: json['tier'] as String? ?? 'SMALL',
       distanceKm: (json['distanceKm'] as num?)?.toDouble() ?? 0,
