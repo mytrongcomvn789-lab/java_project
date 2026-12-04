@@ -534,9 +534,10 @@ class _ActionBar extends ConsumerWidget {
     try {
       suggestions = await ref.read(dispatcherApiProvider).suggestions(order.id);
     } catch (e) {
-      if (context.mounted)
+      if (context.mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(toApiFailure(e).message)));
+      }
       return;
     }
     if (!context.mounted) return;
@@ -647,9 +648,10 @@ class _ActionBar extends ConsumerWidget {
         await controller.approve(chosen[0], chosen[1]);
       }
     } catch (e) {
-      if (context.mounted)
+      if (context.mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(toApiFailure(e).message)));
+      }
     }
   }
 

@@ -317,8 +317,9 @@ class OrderFormController extends AutoDisposeNotifier<OrderFormState> {
           submitting: false, created: CreatedOrder(order, replayed: false));
       return true;
     } catch (e) {
-      if (epoch == _epoch)
+      if (epoch == _epoch) {
         state = state.copyWith(submitting: false, error: toApiFailure(e));
+      }
       return false;
     }
   }
