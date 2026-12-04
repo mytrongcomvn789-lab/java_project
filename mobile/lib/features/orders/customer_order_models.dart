@@ -233,6 +233,8 @@ class PriceQuote {
   const PriceQuote(
       {required this.tier,
       required this.distanceKm,
+      this.pickupStationName,
+      this.dropoffStationName,
       required this.baseFee,
       required this.categoryFee,
       required this.distanceFee,
@@ -240,6 +242,7 @@ class PriceQuote {
       required this.approximate});
   final String tier;
   final double distanceKm;
+  final String? pickupStationName, dropoffStationName;
   final int baseFee, categoryFee, distanceFee, totalFee;
   final bool approximate;
   String get tierLabel => switch (tier) {
@@ -252,6 +255,8 @@ class PriceQuote {
   factory PriceQuote.fromJson(Map<String, dynamic> json) => PriceQuote(
       tier: json['tier'] as String? ?? 'SMALL',
       distanceKm: (json['distanceKm'] as num?)?.toDouble() ?? 0,
+      pickupStationName: json['pickupStationName'] as String?,
+      dropoffStationName: json['dropoffStationName'] as String?,
       baseFee: (json['baseFee'] as num?)?.toInt() ?? 0,
       categoryFee: (json['categoryFee'] as num?)?.toInt() ?? 0,
       distanceFee: (json['distanceFee'] as num?)?.toInt() ?? 0,
