@@ -167,8 +167,18 @@ class OrderIntegrationTest {
         var quoteResponse = call("POST", "/orders/quote", customer.token(), body);
         assertEquals(200, quoteResponse.statusCode(), quoteResponse.body());
         assertTrue(json(quoteResponse).get("totalFee").asLong() > 0);
+        assertTrue(!json(quoteResponse).get("pickupStationName").asText().isBlank());
+        assertTrue(!json(quoteResponse).get("dropoffStationName").asText().isBlank());
 
         UUID orderId = createOrder(customer, body, UUID.randomUUID().toString());
+        var pricedOrder = orders.findById(orderId).orElseThrow();
+        var quotePickup = stations.findById(pricedOrder.getSuggestedPickupStationId()).orElseThrow();
+        var quoteDropoff = stations.findById(pricedOrder.getSuggestedDropoffStationId()).orElseThrow();
+        double stationKm = com.smartdrone.application.eta.GeoDistance.haversineKm(
+                quotePickup.getLatitude(), quotePickup.getLongitude(),
+                quoteDropoff.getLatitude(), quoteDropoff.getLongitude());
+        assertEquals(Math.round(stationKm * 100.0) / 100.0,
+                json(quoteResponse).get("distanceKm").asDouble(), 0.001);
         UUID scopedStation = orders.findById(orderId).orElseThrow().getSuggestedPickupStationId();
         assignments.saveAndFlush(new StaffStationAssignment(
                 users.findById(dispatcher.id()).orElseThrow(),
