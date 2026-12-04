@@ -29,7 +29,6 @@ export interface NavItem {
   icon: LucideIcon;
   end?: boolean;
   roles: RoleName[] | "ALL";
-  code?: string; // mã yêu cầu trong SRS (FR-xx / NFR-xx)
   summary?: string; // mô tả ngắn của trang
   features?: string[]; // các use case của trang (theo sơ đồ use case)
 }
@@ -45,7 +44,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Tạo yêu cầu giao hàng",
     icon: PackagePlus,
     roles: ["CUSTOMER"],
-    code: "FR-04",
     summary: "Gửi yêu cầu giao hàng mới bằng drone.",
     features: [
       "Nhập thông tin kiện hàng (trọng lượng, kích thước, mô tả)",
@@ -59,7 +57,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Đơn giao hàng của tôi",
     icon: PackageSearch,
     roles: ["CUSTOMER"],
-    code: "FR-04",
     summary: "Xem, theo dõi và quản lý các đơn giao hàng của bạn.",
     features: [
       "Xem danh sách đơn và trạng thái",
@@ -73,7 +70,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Địa chỉ giao hàng",
     icon: MapPin,
     roles: ["CUSTOMER"],
-    code: "FR-03",
     summary: "Quản lý các địa chỉ giao hàng của bạn.",
     features: [
       "Thêm, sửa, xóa địa chỉ giao hàng",
@@ -85,7 +81,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Trợ lý AI",
     icon: Sparkles,
     roles: ["CUSTOMER"],
-    code: "FR-10",
     summary: "Được AI hỗ trợ về đơn hàng và quá trình giao hàng.",
     features: ["Chat với AI Assistant", "Tóm tắt thông tin giao hàng"],
   },
@@ -96,7 +91,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Yêu cầu chờ duyệt",
     icon: ClipboardCheck,
     roles: ["DISPATCHER"],
-    code: "FR-04",
     summary: "Kiểm tra và quyết định các yêu cầu giao hàng mới.",
     features: [
       "Xem các yêu cầu ở trạng thái Chờ xử lý",
@@ -109,7 +103,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Lịch giao hàng",
     icon: CalendarClock,
     roles: ["DISPATCHER"],
-    code: "FR-04",
     summary: "Lên lịch giao cho các yêu cầu đã phê duyệt.",
     features: ["Lên lịch giao hàng", "Thông báo lịch giao cho khách hàng"],
   },
@@ -118,7 +111,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Giao hàng thất bại",
     icon: TriangleAlert,
     roles: ["DISPATCHER"],
-    code: "FR-06",
     summary: "Theo dõi và xử lý các đơn giao thất bại.",
     features: [
       "Xem danh sách đơn giao thất bại",
@@ -130,7 +122,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Theo dõi giao hàng",
     icon: PackageSearch,
     roles: ["DISPATCHER"],
-    code: "FR-08",
     summary: "Theo dõi trạng thái của tất cả đơn giao hàng.",
     features: [
       "Xem danh sách và trạng thái đơn",
@@ -142,7 +133,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Khách hàng",
     icon: Users,
     roles: ["DISPATCHER"],
-    code: "FR-03",
     summary: "Quản lý thông tin khách hàng.",
     features: ["Xem và cập nhật thông tin khách hàng"],
   },
@@ -154,7 +144,6 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Warehouse,
     end: true,
     roles: "ALL",
-    code: "FR-07",
     summary: "Xem thông tin, vị trí, sức chứa và trạng thái các trạm.",
     features: ["Xem danh sách trạm", "Quản lý thông tin trạm theo quyền"],
   },
@@ -164,7 +153,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Giám sát trạm",
     icon: Radar,
     roles: ["DISPATCHER", "STATION_OPERATOR", "LOGISTICS_MANAGER"],
-    code: "FR-07",
     summary:
       "Theo dõi trạng thái vận hành, kết nối, chỗ đang giữ và số kiện của từng trạm.",
     features: [
@@ -178,7 +166,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Điều phối drone",
     icon: Plane,
     roles: ["DISPATCHER", "STATION_OPERATOR", "LOGISTICS_MANAGER"],
-    code: "FR-07",
     summary: "Drone dùng chung giữa các trạm: chọn drone, đặt trước chỗ sạc, tính thời gian chờ.",
     features: ["Xem đội drone", "Xem kế hoạch điều phối của từng đơn", "Phân công hoặc tính lại drone (nhân viên trạm)"],
   },
@@ -187,7 +174,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Tình trạng sẵn sàng",
     icon: Activity,
     roles: ["STATION_OPERATOR"],
-    code: "FR-07",
     summary: "Theo dõi trạng thái và khả năng sẵn sàng của trạm.",
     features: ["Theo dõi tình trạng sẵn sàng của trạm"],
   },
@@ -196,7 +182,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Tiếp nhận kiện hàng",
     icon: PackageCheck,
     roles: ["STATION_OPERATOR"],
-    code: "FR-07",
     summary: "Kiểm tra và tiếp nhận kiện hàng tại trạm.",
     features: [
       "Kiểm tra kiện hàng tại trạm",
@@ -208,7 +193,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Theo dõi giao hàng",
     icon: PackageSearch,
     roles: ["STATION_OPERATOR"],
-    code: "FR-08",
     summary: "Theo dõi và cập nhật trạng thái giao hàng liên quan đến trạm.",
     features: [
       "Theo dõi trạng thái giao hàng",
@@ -222,7 +206,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Dashboard",
     icon: LayoutDashboard,
     roles: ["LOGISTICS_MANAGER"],
-    code: "FR-09",
     summary: "Tổng quan hoạt động giao hàng với biểu đồ và bộ lọc thời gian.",
     features: [
       "Xem tổng quan số đơn theo thời gian",
@@ -236,7 +219,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Thống kê & báo cáo",
     icon: BarChart3,
     roles: ["LOGISTICS_MANAGER"],
-    code: "FR-09",
     summary: "Báo cáo và thống kê hoạt động giao hàng.",
     features: [
       "Thống kê số lượng đơn hàng",
@@ -249,7 +231,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Hiệu suất hoạt động",
     icon: TrendingUp,
     roles: ["LOGISTICS_MANAGER"],
-    code: "FR-09",
     summary: "Theo dõi hiệu suất hoạt động của các trạm.",
     features: ["Theo dõi hiệu suất hoạt động của các trạm"],
   },
@@ -258,7 +239,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Phân tích vận hành (AI)",
     icon: Sparkles,
     roles: ["LOGISTICS_MANAGER"],
-    code: "FR-10",
     summary: "Phân tích dữ liệu vận hành với sự hỗ trợ của AI.",
     features: ["Phân tích dữ liệu vận hành"],
   },
@@ -267,7 +247,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Theo dõi giao hàng",
     icon: PackageSearch,
     roles: ["LOGISTICS_MANAGER"],
-    code: "FR-08",
     summary: "Theo dõi trạng thái giao hàng trên toàn hệ thống.",
     features: ["Theo dõi trạng thái giao hàng"],
   },
@@ -278,7 +257,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Quản lý tài khoản",
     icon: Users,
     roles: ["SYSTEM_ADMIN"],
-    code: "FR-02",
     summary:
       "Tạo, cập nhật, phân vai trò và khóa / mở khóa tài khoản người dùng.",
     features: ["Xem, tạo, cập nhật tài khoản", "Khóa / mở khóa tài khoản"],
@@ -288,7 +266,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Vai trò & quyền",
     icon: ShieldCheck,
     roles: ["SYSTEM_ADMIN"],
-    code: "FR-02",
     summary: "Quản lý vai trò và quyền truy cập.",
     features: ["Quản lý vai trò", "Quản lý quyền truy cập theo vai trò"],
   },
@@ -297,7 +274,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Cấu hình hệ thống",
     icon: Settings,
     roles: ["SYSTEM_ADMIN"],
-    code: "FR-02",
     summary: "Cấu hình các thông số của hệ thống.",
     features: ["Quản lý cấu hình hệ thống"],
   },
@@ -307,7 +283,6 @@ export const NAV_ITEMS: NavItem[] = [
     icon: ScrollText,
     // Quản lý hậu cần chỉ xem (APDDMP-3); backend: GET /v1/audit-events
     roles: ["SYSTEM_ADMIN", "LOGISTICS_MANAGER"],
-    code: "NFR-07",
     summary: "Truy vết các thao tác quan trọng của người dùng và hệ thống.",
     features: ["Xem nhật ký hoạt động (Audit Log)"],
   },
@@ -318,7 +293,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Hồ sơ",
     icon: UserCircle,
     roles: "ALL",
-    code: "FR-02",
     summary: "Xem và cập nhật thông tin cá nhân.",
   },
 ];

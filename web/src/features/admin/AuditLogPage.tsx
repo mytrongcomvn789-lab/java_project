@@ -156,7 +156,6 @@ export default function AuditLogPage() {
         crumbs={["Trang chủ", "Audit Log"]}
         title="Audit Log"
         subtitle="Truy vết các thao tác quan trọng của người dùng và hệ thống."
-        code="NFR-07"
       />
 
       <div className="admin-toolbar">
