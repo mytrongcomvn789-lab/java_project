@@ -203,3 +203,27 @@
 .order-timeline-reason {
   margin: 4px 0 0;
 }
+
+/* Giá khi duyệt đơn và khi khách xác nhận giá mới: mỗi khoản một dòng, số căn phải */
+.review-price {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0;
+  max-width: 420px;
+}
+.review-price div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.review-price dt {
+  color: var(--muted);
+}
+.review-price dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+/* Việc người xem cần làm (đồng ý giá, duyệt đơn) đặt lên đầu và có viền nhấn */
+.order-action-needed {
+  border-left: 4px solid var(--primary);
+}
