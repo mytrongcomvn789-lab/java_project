@@ -7,12 +7,21 @@ import {
   STAGE_LABEL,
   dispatchService,
   type DispatchBoard,
+  type FleetDrone,
 } from "../../lib/dispatchService";
 import { useAuth } from "../auth/AuthContext";
 import "./stations.css";
 import "./chargers.css";
 
 const REFRESH_MS = 30000;
+type FleetFilter = "ALL" | FleetDrone["status"];
+const fleetFilters: { value: FleetFilter; label: string }[] = [
+  { value: "ALL", label: "Tất cả" },
+  { value: "IDLE", label: "Đang đỗ" },
+  { value: "CHARGING", label: "Đang sạc" },
+  { value: "IN_FLIGHT", label: "Đang vận chuyển" },
+  { value: "MAINTENANCE", label: "Bảo trì" },
+];
 const clock = (iso: string | null) =>
   iso ? new Date(iso).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", hour12: false }) : "—";
 const errorText = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
@@ -28,6 +37,7 @@ export default function DroneDispatchBoardPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const [fleetFilter, setFleetFilter] = useState<FleetFilter>("ALL");
   const controllerRef = useRef<AbortController | null>(null);
 
   const load = useCallback(() => {
@@ -122,17 +132,40 @@ export default function DroneDispatchBoardPage() {
         <>
           <section className="station-panel">
             <h3>Đội drone ({board.fleet.length})</h3>
+            <div className="fleet-filters" role="group" aria-label="Lọc drone theo trạng thái">
+              {fleetFilters.map(({ value, label }) => {
+                const count = value === "ALL" ? board.fleet.length : board.fleet.filter((drone) => drone.status === value).length;
+                return <button key={value} type="button" aria-pressed={fleetFilter === value}
+                  onClick={() => setFleetFilter(value)}>{label} <strong>{count}</strong></button>;
+              })}
+            </div>
             {board.fleet.length === 0 ? (
               <p className="station-hint">Hệ thống chưa có drone.</p>
+            ) : board.fleet.every((drone) => fleetFilter !== "ALL" && drone.status !== fleetFilter) ? (
+              <p className="station-hint">Không có drone ở trạng thái này.</p>
             ) : (
               <ul className="idle-drones">
-                {board.fleet.map((d) => (
-                  <li key={d.id}>
-                    <strong>{d.code}</strong> · {DRONE_STATUS_LABEL[d.status]} · pin {d.batteryPercent}%
-                    <br />
-                    <small className="muted">{d.stationName ?? "Đang bay"}</small>
-                  </li>
-                ))}
+                {board.fleet.filter((d) => fleetFilter === "ALL" || d.status === fleetFilter).map((d) => {
+                  const assigned = board.orders.find((row) => row.dispatch.droneCode === d.code &&
+                    (row.dispatch.stage === "ASSIGNED" || row.dispatch.stage === "IN_FLIGHT"));
+                  const label = d.status === "IDLE" ? (assigned ? "Đã phân công, chờ cất cánh" : "Rảnh tại trạm")
+                    : d.status === "IN_FLIGHT" ? "Đang vận chuyển" : DRONE_STATUS_LABEL[d.status];
+                  return <li key={d.id} className={`fleet-drone fleet-drone--${d.status.toLowerCase()}`}>
+                    <div className="fleet-drone-head"><strong>{d.code}</strong><span>{label}</span></div>
+                    <div className="fleet-battery" aria-label={`Pin ${d.batteryPercent}%`}>
+                      <span style={{ width: `${Math.max(0, Math.min(100, d.batteryPercent))}%` }} />
+                    </div>
+                    <small>🔋 {d.batteryPercent}% · {d.stationName ?? "Đang bay giữa các trạm"}</small>
+                    {assigned && <div className="fleet-mission">
+                      <Link to={`/deliveries/${assigned.orderId}`}>Đơn {assigned.orderId.slice(0, 8)}…</Link>
+                      <span>{assigned.pickupStationName} → {assigned.dropoffStationName}</span>
+                      {assigned.dispatch.plannedArrivalAt && <small>Đến dự kiến: {clock(assigned.dispatch.plannedArrivalAt)}</small>}
+                    </div>}
+                    {d.status === "IN_FLIGHT" && !assigned &&
+                      <small>Chuyến bay ngoài phạm vi đơn được xem của tài khoản này.</small>}
+                    {d.status === "MAINTENANCE" && <small>Không nhận nhiệm vụ mới.</small>}
+                  </li>;
+                })}
               </ul>
             )}
           </section>
