@@ -30,6 +30,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -83,6 +84,7 @@ class OrderIntegrationTest {
     @Autowired IdempotencyRecordRepository idempotency;
     @Autowired StationRepository stations;
     @Autowired StaffStationAssignmentRepository assignments;
+    @Autowired JdbcTemplate jdbc;
     @MockitoBean FileService files; // MinIO không thuộc phạm vi 3.6 (đã có MinioFileFlowTest của 3.3)
 
     record Actor(UUID id, String token) { }
@@ -214,6 +216,39 @@ class OrderIntegrationTest {
         assertEquals(200, approved.statusCode(), approved.body());
         assertEquals("APPROVED", json(approved).get("status").asString());
         assertTrue(json(approved).get("proposedPrice").isNull());
+    }
+
+    @Test
+    void approvalIsBlockedWhenFinalPriceExceedsTheAcceptedPrice() throws Exception {
+        Actor customer = actor(RoleName.CUSTOMER);
+        Actor dispatcher = actor(RoleName.DISPATCHER);
+        UUID orderId = createOrder(customer, orderBody(createAddress(customer), "Kiện giá đã đồng ý"),
+                UUID.randomUUID().toString());
+        UUID scopedStation = orders.findById(orderId).orElseThrow().getSuggestedPickupStationId();
+        assignments.saveAndFlush(new StaffStationAssignment(
+                users.findById(dispatcher.id()).orElseThrow(),
+                stations.findById(scopedStation).orElseThrow(), Instant.now()));
+        String path = "/orders/" + orderId;
+        String etag = call("GET", path, customer.token(), null).headers().firstValue("ETag").orElseThrow();
+
+        UUID distant = stations.saveAndFlush(new Station("Trạm xa đổi tọa độ " + UUID.randomUUID(),
+                12.0, 108.0, 2)).getId();
+        setStationStatus(distant, StationStatus.ACTIVE);
+        var chosen = Map.of("pickupStationId", pickupStationId, "dropoffStationId", distant);
+        var proposed = call("POST", path + "/price-proposal", dispatcher.token(), chosen, "If-Match", etag);
+        assertEquals(200, proposed.statusCode(), proposed.body());
+        var accepted = call("POST", path + "/accept-price", customer.token(), null,
+                "If-Match", proposed.headers().firstValue("ETag").orElseThrow());
+        assertEquals(200, accepted.statusCode(), accepted.body());
+
+        // Tọa độ trạm bị sửa trực tiếp trong CSDL sau khi khách đã đồng ý: quãng đường dài hơn.
+        jdbc.update("UPDATE stations SET latitude = ?, longitude = ? WHERE id = ?", 8.6, 104.7, distant);
+
+        var blocked = call("POST", path + "/approve", dispatcher.token(), chosen,
+                "If-Match", accepted.headers().firstValue("ETag").orElseThrow());
+        assertEquals(409, blocked.statusCode(), blocked.body());
+        assertEquals("PRICE_CONFIRMATION_REQUIRED", json(blocked).get("code").asString());
+        assertEquals(OrderStatus.PENDING, orders.findById(orderId).orElseThrow().getStatus());
     }
 
     private List<Long> counts() {

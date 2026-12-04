@@ -156,13 +156,20 @@ public class OrderReviewService {
         }
         validateStations(p, d);
         PriceQuote next = reprice(order, p, d);
-        if (next != null && next.totalFee() > order.getPrice().totalFee()
-                && !(p.equals(order.getProposedPickupStationId())
-                    && d.equals(order.getProposedDropoffStationId()) && order.isProposedPriceAccepted())) {
+        if (next != null && next.totalFee() > order.getPrice().totalFee() && !acceptedByCustomer(order, p, d, next)) {
             throw new ApiException(ErrorCode.PRICE_CONFIRMATION_REQUIRED);
         }
         if (next != null) order.setPrice(next, clock.instant());
         order.assignStations(p, d, clock.instant());
+    }
+
+    /** Khách đã đồng ý đúng cặp trạm này và giá chốt không vượt số tiền khách đã đồng ý. */
+    private static boolean acceptedByCustomer(Order order, UUID pickup, UUID dropoff, PriceQuote next) {
+        PriceQuote agreed = order.getProposedPrice();
+        return order.isProposedPriceAccepted() && agreed != null
+                && pickup.equals(order.getProposedPickupStationId())
+                && dropoff.equals(order.getProposedDropoffStationId())
+                && next.totalFee() <= agreed.totalFee();
     }
 
     private PriceQuote reprice(Order order, UUID pickup, UUID dropoff) {
