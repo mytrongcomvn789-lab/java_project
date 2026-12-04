@@ -224,7 +224,6 @@ export default function DashboardPage() {
         title="Dashboard"
         subtitle="Tổng quan đơn hàng và tải trạm; số liệu do backend tổng hợp (API 5.1)."
         crumbs={["Trang chủ", "Dashboard"]}
-        code="FR-09"
       />
 
       <section className="card dashboard-filters">

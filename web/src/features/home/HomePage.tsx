@@ -137,9 +137,6 @@ export default function HomePage() {
             <span className="feature-icon">
               <i.icon size={22} strokeWidth={1.8} />
             </span>
-            <span className="muted" style={{ fontSize: 11 }}>
-              {i.code}
-            </span>
             <h4>{i.label}</h4>
             <p className="muted">{i.summary}</p>
           </Link>

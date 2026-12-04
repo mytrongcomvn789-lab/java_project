@@ -20,6 +20,7 @@ import OrderDispatchPanel from "./OrderDispatchPanel";
 import OrderEtaPanel from "./OrderEtaPanel";
 import OrderSummaryPanel from "./OrderSummaryPanel";
 import PriceBreakdown from "./PriceBreakdown";
+import PriceProposalPanel from "./PriceProposalPanel";
 import OrderFailurePanel from "./OrderFailurePanel";
 import PickupCodePanel from "./PickupCodePanel";
 import ConfirmDeliveryPanel from "./ConfirmDeliveryPanel";
@@ -118,20 +119,18 @@ export default function OrderDetailPage() {
           <p role="status">Đang tải chi tiết đơn…</p>
         ) : (
           <>
-            {notice && <p role="status">{notice}</p>}
-            {order.price && <PriceBreakdown quote={order.price} title={order.status === 'PENDING' ? 'Phí đã báo khi tạo đơn' : 'Phí giao đã chốt'} />}
-            {order.proposedPrice && user?.role === 'CUSTOMER' && order.status === 'PENDING' && (
-              <section className="card customer-panel">
-                <PriceBreakdown quote={order.proposedPrice} title="Giá mới do thay đổi trạm" />
-                <p>Giá mới cao hơn giá đã báo. Đơn chỉ được duyệt theo trạm mới sau khi bạn đồng ý.</p>
-                {order.proposedPriceAccepted ? <p>Đã xác nhận giá mới, đang chờ điều phối duyệt.</p> :
-                  <button type="button" onClick={() => void orderService.acceptPrice(order.id, order.etag ?? `"${order.version}"`)
-                    .then(() => { setNotice('Đã xác nhận giá mới.'); setRetry((n) => n + 1); })
-                    .catch((err: unknown) => setNotice(err instanceof Error ? err.message : 'Không xác nhận được giá mới.'))}>
-                    Đồng ý giá mới
-                  </button>}
-              </section>
-            )}
+            {notice && <p role="status" className="customer-success">{notice}</p>}
+            {/* Việc cần làm đặt lên đầu; thông tin đơn, phí và theo dõi xếp phía dưới. */}
+            <PriceProposalPanel
+              key={`proposal:${order.id}:${order.version}`}
+              order={order}
+              isCustomer={user?.role === "CUSTOMER"}
+              stationName={(sid) => stationLabel(stations, sid)}
+              onAccepted={(message) => {
+                setNotice(message);
+                setRetry((n) => n + 1);
+              }}
+            />
             {user?.role === "DISPATCHER" && order.status === "PENDING" && (
               <OrderReviewActions
                 key={`review:${order.id}:${order.version}`}
@@ -166,7 +165,7 @@ export default function OrderDetailPage() {
                 onReload={() => setRetry((n) => n + 1)}
               />
             )}
-                        {user?.role === "CUSTOMER" && order.status === "AWAITING_PICKUP" && (
+            {user?.role === "CUSTOMER" && order.status === "AWAITING_PICKUP" && (
               <PickupCodePanel orderId={order.id} />
             )}
             {user?.role === "STATION_OPERATOR" &&
@@ -181,9 +180,6 @@ export default function OrderDetailPage() {
                   onReload={() => setRetry((n) => n + 1)}
                 />
               )}
-            {order.status === "DELIVERED" && (
-              <DeliveryEvidencePanel orderId={order.id} />
-            )}
             <OrderFailurePanel
               key={`failure:${order.id}:${order.version}`}
               order={order}
@@ -193,27 +189,6 @@ export default function OrderDetailPage() {
               }}
               onReload={() => setRetry((n) => n + 1)}
             />
-            <OrderTrackingPanel
-              orderId={order.id}
-              onVersionChange={() => setRetry((n) => n + 1)}
-            />
-            <OrderDispatchPanel orderId={order.id} status={order.status} version={order.version} />
-            {/* 7.6: backend chỉ cho CUSTOMER/DISPATCHER/STATION_OPERATOR dùng ETA và tóm tắt (vai trò khác nhận 403). */}
-            {user && AI_ORDER_ROLES.includes(user.role) && (
-              <>
-                <OrderEtaPanel
-                  orderId={order.id}
-                  status={order.status}
-                  version={order.version}
-                />
-                <OrderSummaryPanel
-                  orderId={order.id}
-                  status={order.status}
-                  version={order.version}
-                  pickupAddress={order.pickup?.addressLine ?? null}
-                />
-              </>
-            )}
             <section className="card customer-panel order-info">
               <header className="order-info-head">
                 <div>
@@ -309,6 +284,36 @@ export default function OrderDetailPage() {
                 )}
               </div>
             </section>
+            {order.price && (
+              <PriceBreakdown
+                quote={order.price}
+                title={order.status === "PENDING" ? "Phí đã báo khi tạo đơn" : "Phí giao đã chốt"}
+              />
+            )}
+            {order.status === "DELIVERED" && (
+              <DeliveryEvidencePanel orderId={order.id} />
+            )}
+            <OrderTrackingPanel
+              orderId={order.id}
+              onVersionChange={() => setRetry((n) => n + 1)}
+            />
+            <OrderDispatchPanel orderId={order.id} status={order.status} version={order.version} />
+            {/* 7.6: backend chỉ cho CUSTOMER/DISPATCHER/STATION_OPERATOR dùng ETA và tóm tắt (vai trò khác nhận 403). */}
+            {user && AI_ORDER_ROLES.includes(user.role) && (
+              <>
+                <OrderEtaPanel
+                  orderId={order.id}
+                  status={order.status}
+                  version={order.version}
+                />
+                <OrderSummaryPanel
+                  orderId={order.id}
+                  status={order.status}
+                  version={order.version}
+                  pickupAddress={order.pickup?.addressLine ?? null}
+                />
+              </>
+            )}
             <section className="card customer-panel">
               <h3>Lịch sử trạng thái</h3>
               <ol className="order-timeline">

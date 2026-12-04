@@ -126,7 +126,6 @@ export default function RolesPage() {
         crumbs={["Trang chủ", "Vai trò & quyền"]}
         title="Vai trò & quyền"
         subtitle="Chọn một vai trò để xem và chỉnh quyền chức năng của vai trò đó."
-        code="FR-02"
       />
 
       {loading && !catalog ? (

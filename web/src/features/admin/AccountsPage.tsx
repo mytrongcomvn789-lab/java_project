@@ -227,7 +227,6 @@ export default function AccountsPage() {
         crumbs={["Trang chủ", "Quản lý tài khoản"]}
         title="Quản lý tài khoản"
         subtitle="Tạo, cập nhật, phân vai trò và khóa / mở khóa tài khoản người dùng."
-        code="FR-02"
       />
 
       <div className="admin-toolbar">

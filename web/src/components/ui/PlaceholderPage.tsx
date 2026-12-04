@@ -16,7 +16,6 @@ export default function PlaceholderPage() {
         crumbs={["Trang chủ", item?.label ?? "Trang"]}
         title={item?.label ?? "Trang"}
         subtitle={item?.summary}
-        code={item?.code}
       />
       {pathname === "/deliveries/new" && <DeliveryAddressPreview />}
       <div className="card placeholder">

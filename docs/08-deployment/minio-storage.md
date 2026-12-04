@@ -10,9 +10,11 @@
 2. Chạy hạ tầng: `docker compose up -d`.
    - `minio`: API cổng 9000, Console cổng 9001 (http://localhost:9001, đăng nhập bằng tài khoản root).
    - `minio-init`: chạy một lần, tạo bucket **private** (`mc anonymous set none`) và tài khoản app.
-3. Đặt biến môi trường cho backend (Spring không tự đọc `.env`):
-   - PowerShell: `$env:MINIO_ACCESS_KEY="..."; $env:MINIO_SECRET_KEY="..."`
-   - bash: `export MINIO_ACCESS_KEY=... MINIO_SECRET_KEY=...`
+3. Khóa MinIO cho backend: backend tự đọc `.env` ở thư mục gốc (`spring.config.import` trong
+   `application.yml`), nên không phải đặt biến môi trường bằng tay.
+   - Có `MINIO_ACCESS_KEY`/`MINIO_SECRET_KEY` (trong `.env` hoặc biến môi trường) thì dùng khóa đó.
+   - Không có thì dùng `MINIO_ROOT_USER`/`MINIO_ROOT_PASSWORD` (chỉ nên dùng ở môi trường dev).
+   - Biến môi trường thật luôn ưu tiên hơn giá trị trong `.env`. Test không đọc `.env` của máy dev.
 4. Chạy backend: `mvn -f backend/pom.xml spring-boot:run`. Thiếu khóa MinIO thì app vẫn chạy nhưng API tệp trả `503 STORAGE_UNAVAILABLE`.
 
 ## 2. Biến cấu hình
@@ -75,7 +77,7 @@ Bản ghi metadata (`stored_files`) được giữ để truy vết, kể cả k
 
 | Triệu chứng                                            | Nguyên nhân thường gặp                                                        |
 | ------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| `503 STORAGE_UNAVAILABLE`                              | chưa đặt `MINIO_ACCESS_KEY/SECRET_KEY`, hoặc MinIO chưa chạy                  |
+| `503 STORAGE_UNAVAILABLE`                              | thiếu `.env` (hoặc thiếu khóa MinIO trong đó), hoặc Docker/MinIO chưa chạy    |
 | Upload từ web báo lỗi CORS                             | origin web chưa nằm trong `MINIO_API_CORS_ALLOW_ORIGIN`                       |
 | MinIO trả `AccessDenied`/`Invalid according to Policy` | sai thứ tự field, thiếu field, `Content-Type` khác khai báo, hoặc file quá cỡ |
 | `complete` trả `409 FILE_NOT_UPLOADED`                 | chưa upload xong hoặc ticket đã hết hạn; xin ticket mới                       |

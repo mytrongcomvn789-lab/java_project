@@ -27,6 +27,11 @@ export default function ConfirmDeliveryPanel({ order, onConfirmed, onReload }: P
 
   const credentialReady = mode === "otp" ? otp.trim().length >= 4 : qrToken.trim().length > 0;
   const canSubmit = credentialReady && !!photoFileId && !busy && !mustReload;
+  // Nút bị khóa thì nói rõ còn thiếu gì, thay vì chỉ làm mờ nút.
+  const missing = [
+    !credentialReady && (mode === "otp" ? "nhập mã OTP (ít nhất 4 số)" : "dán nội dung mã QR"),
+    !photoFileId && "tải ảnh xác nhận lên",
+  ].filter(Boolean);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -142,6 +147,11 @@ export default function ConfirmDeliveryPanel({ order, onConfirmed, onReload }: P
             />
           </label>
 
+          {!busy && missing.length > 0 && (
+            <p className="muted" role="status">
+              Để xác nhận, bạn cần {missing.join(" và ")}.
+            </p>
+          )}
           <div className="customer-actions">
             <button type="submit" className="customer-primary" disabled={!canSubmit}>
               {busy ? "Đang xác nhận…" : "Xác nhận đã giao"}

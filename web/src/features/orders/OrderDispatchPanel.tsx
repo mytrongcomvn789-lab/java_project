@@ -45,7 +45,6 @@ export default function OrderDispatchPanel({
     <section className="card customer-panel" aria-live="polite">
       <header className="ai-panel-head">
         <h3>Điều phối drone</h3>
-        {data && <span className="ai-source ai-source-mock" title="Không phải vị trí hay pin thật của drone">Ước tính theo công thức</span>}
       </header>
       {error ? (
         <p role="alert">{error}</p>
