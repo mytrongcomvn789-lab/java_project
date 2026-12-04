@@ -36,9 +36,10 @@ App hiện hiện **Demo** (tốc độ, độ cao, pin, tiến độ) khi tuy�
 Kèm STOMP `/topic/orders/{id}/telemetry` nếu muốn cập nhật liên tục (cần cho phép trong `StompSecurityInterceptor`).
 Khi có GPS thật, `tracking.map.liveGpsAvailable=true` và `tracking.position` nên mang toạ độ để app vẽ drone thật.
 
-### 2.2 Ước tính phí — `POST /v1/orders/estimate`
-Body như `POST /v1/orders` (không ảnh). Trả `{ "feeVnd": 23000, "currency": "VND", "breakdown": [...] }`. App đang
-tính phí **Demo** theo trọng lượng và không gửi giá lên server.
+### 2.2 Báo giá — đã có `POST /v1/orders/quote`
+Body như tạo đơn. Backend trả loại kiện, khoảng cách cặp trạm, các khoản phí và tổng dự kiến.
+Mobile hiển thị báo giá từ server trước khi gửi đơn; không tự tính giá. Chi tiết tại
+[quy tắc cước phí](pricing-and-package-tiers.md).
 
 ### 2.3 Loại kiện hàng — trường `packageType` trong `package`
 Ví dụ `DOCUMENT|FOOD|FRAGILE|OTHER`. Chưa có trong `PackageInput`/`PackageView`; app chưa hiện ô chọn.
