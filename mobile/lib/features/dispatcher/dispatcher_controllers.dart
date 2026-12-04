@@ -233,8 +233,9 @@ class DispatcherDetailController
       } else {
         // 400/422 sai dữ liệu, 409 khác (ví dụ khung giờ đã đầy), mất mạng, 403...: giữ nguyên đơn.
         state = state.copyWith(busy: false, actionError: failure);
-        if (failure.kind == FailureKind.dataConflict)
+        if (failure.kind == FailureKind.dataConflict) {
           await reload(silent: true);
+        }
       }
       return false;
     }

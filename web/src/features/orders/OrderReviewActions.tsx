@@ -62,6 +62,15 @@ export default function OrderReviewActions({ order, onReviewed, onReload }: Prop
     return () => { active = false; };
   }, [order.id, order.price, pickupStation, dropoffStation]);
 
+  // Giá tăng chỉ được duyệt khi khách đã đồng ý đúng cặp trạm này và giá không vượt mức đã đồng ý.
+  const acceptedForChosenStations = order.proposedPriceAccepted
+    && order.proposedPickupStationId === pickupStation
+    && order.proposedDropoffStationId === dropoffStation
+    && !!pricePreview && !!order.proposedPrice
+    && pricePreview.totalFee <= order.proposedPrice.totalFee;
+  const needsCustomerConsent = choice === 'approve' && !!order.price && !!pricePreview
+    && pricePreview.totalFee > order.price.totalFee && !acceptedForChosenStations;
+
   async function confirm() {
     if (!choice || inFlight.current || mustReload) return;
     if (choice === 'reject' && (!reason.trim() || reason.length > 500)) {
@@ -85,9 +94,7 @@ export default function OrderReviewActions({ order, onReviewed, onReload }: Prop
     setBusy(true);
     setError('');
     try {
-      if (choice === 'approve' && order.price && pricePreview && pricePreview.totalFee > order.price.totalFee
-          && !(order.proposedPriceAccepted && order.proposedPickupStationId === pickupStation
-            && order.proposedDropoffStationId === dropoffStation)) {
+      if (needsCustomerConsent) {
         const proposed = await orderService.proposePrice(order.id, order.etag, pickupStation, dropoffStation);
         onReviewed(proposed, 'Đã gửi giá mới cho khách xác nhận; đơn vẫn chờ duyệt.');
         return;
@@ -156,8 +163,7 @@ export default function OrderReviewActions({ order, onReviewed, onReload }: Prop
               Phí đã báo: {order.price.totalFee.toLocaleString('vi-VN')} ₫.
               {priceLoading ? ' Đang tính giá theo trạm đã chọn…' : pricePreview
                 ? ` Giá theo trạm đã chọn: ${pricePreview.totalFee.toLocaleString('vi-VN')} ₫.` : ''}
-              {pricePreview && pricePreview.totalFee > order.price.totalFee &&
-                !order.proposedPriceAccepted && ' Giá tăng: gửi khách xác nhận trước khi duyệt.'}
+              {needsCustomerConsent && ' Giá tăng: gửi khách xác nhận trước khi duyệt.'}
             </p>}
             {choice === 'reject' && (
               <label className="customer-field">
@@ -169,8 +175,7 @@ export default function OrderReviewActions({ order, onReviewed, onReload }: Prop
             )}
             <div className="customer-actions">
               <button type="submit" className="customer-primary" disabled={choice === 'approve' && !!order.price && (priceLoading || !pricePreview)}>
-                {busy ? 'Đang xử lý…' : choice === 'approve' && pricePreview && order.price &&
-                  pricePreview.totalFee > order.price.totalFee && !order.proposedPriceAccepted
+                {busy ? 'Đang xử lý…' : needsCustomerConsent
                   ? 'Gửi giá mới cho khách' : choice === 'approve' ? 'Xác nhận duyệt' : 'Xác nhận từ chối'}
               </button>
               <button type="button" onClick={() => { setChoice(null); setError(''); }}>Quay lại</button>

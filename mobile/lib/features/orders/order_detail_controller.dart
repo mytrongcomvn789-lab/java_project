@@ -126,8 +126,9 @@ class OrderDetailController
 
   Future<bool> acceptPrice() async {
     final order = state.order;
-    if (order == null || order.proposedPrice == null || state.cancelling)
+    if (order == null || order.proposedPrice == null || state.cancelling) {
       return false;
+    }
     state = state.copyWith(cancelling: true, clearActionError: true);
     try {
       await _api.acceptPrice(order.id, order.version);

@@ -156,9 +156,10 @@ void main() {
         store: store,
         auth: FakeAdapter((_) => jsonResponse({})),
         api: FakeAdapter((r) {
-          if (offline)
+          if (offline) {
             throw DioException(
                 requestOptions: r, type: DioExceptionType.connectionError);
+          }
           return jsonResponse(profile());
         }));
     addTearDown(session.dispose);
