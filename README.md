@@ -17,6 +17,11 @@ Set-Location ..\mobile; flutter pub get; flutter run
 `docker compose up -d` starts SQL Server, creates the `smartdrone` database, and starts MinIO.
 Replace the sample values in `.env` before using them.
 
+Backend tự đọc file `.env` ở thư mục gốc khi khởi động, nên không cần đặt biến môi trường bằng tay.
+Khóa MinIO lấy từ `MINIO_ROOT_USER`/`MINIO_ROOT_PASSWORD` nếu chưa đặt `MINIO_ACCESS_KEY`/`MINIO_SECRET_KEY`.
+Tải ảnh (gói hàng, xác nhận giao) cần MinIO đang chạy: mở Docker Desktop trước khi chạy backend.
+Máy đã cài sẵn SQL Server thì chỉ bật MinIO để tránh trùng cổng 1433: `docker compose up -d minio`.
+
 Chạy backend không cần SQL Server (dữ liệu thử trong RAM):
 `mvn spring-boot:run "-Dspring-boot.run.profiles=h2"` tại thư mục `backend`.
 

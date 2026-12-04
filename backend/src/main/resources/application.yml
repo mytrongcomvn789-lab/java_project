@@ -8,6 +8,13 @@ server:
 spring:
   application:
     name: smartdrone-backend
+  # Tự đọc file .env ở thư mục gốc dự án (chạy từ backend/ hoặc từ gốc), nên không phải đặt
+  # biến môi trường bằng tay. Biến môi trường thật vẫn ưu tiên hơn .env. Test đặt
+  # app.env-file trỏ tới file không tồn tại để không phụ thuộc .env của máy dev.
+  config:
+    import: >-
+      optional:file:${app.env-file:../.env}[.properties],
+      optional:file:${app.env-file:.env}[.properties]
   datasource:
     url: ${DB_URL:jdbc:sqlserver://localhost:1433;databaseName=smartdrone;encrypt=true;trustServerCertificate=true}
     username: ${DB_USERNAME:sa}
@@ -40,8 +47,10 @@ app:
   storage:
     endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
     public-endpoint: ${MINIO_PUBLIC_ENDPOINT:${MINIO_ENDPOINT:http://localhost:9000}} # host mà TRÌNH DUYỆT truy cập được
-    access-key: ${MINIO_ACCESS_KEY:} # không có giá trị mặc định: không commit secret
-    secret-key: ${MINIO_SECRET_KEY:}
+    # Không có giá trị mặc định trong repo (không commit secret). Thiếu khóa app riêng thì dùng
+    # tài khoản root của MinIO trong .env, đủ cho môi trường dev chạy docker compose.
+    access-key: ${MINIO_ACCESS_KEY:${MINIO_ROOT_USER:}}
+    secret-key: ${MINIO_SECRET_KEY:${MINIO_ROOT_PASSWORD:}}
     bucket: ${MINIO_BUCKET:smartdrone-files}
     region: us-east-1
     auto-create-bucket: true
