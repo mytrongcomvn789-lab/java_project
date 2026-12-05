@@ -277,12 +277,6 @@ export default function MainLayout() {
             </ul>
           </div>
         </div>
-        <div className="footer-bottom">
-          <div className="footer-bottom-inner">
-            <span>© {new Date().getFullYear()} SmartDroneDelivery</span>
-            <span>Đồ án SmartDroneDelivery</span>
-          </div>
-        </div>
       </footer>
     </div>
   );

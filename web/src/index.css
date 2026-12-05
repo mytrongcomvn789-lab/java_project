@@ -113,8 +113,7 @@ h3 {
 .topbar-inner,
 .site-header-inner,
 .container,
-.footer-inner,
-.footer-bottom-inner {
+.footer-inner {
   width: 100%;
   max-width: 1320px;
   margin: 0 auto;
@@ -356,19 +355,6 @@ h3 {
 .footer-col small {
   color: #8fc1c8;
 }
-.footer-bottom {
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-  font-size: 13px;
-  color: #8fc1c8;
-}
-.footer-bottom-inner {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding-top: 16px;
-  padding-bottom: 16px;
-}
 /* Nút liên hệ hỗ trợ dạng biểu tượng (điện thoại, Facebook) */
 .footer-social {
   display: grid;
@@ -459,8 +445,7 @@ h3 {
   .topbar-inner,
   .site-header-inner,
   .container,
-  .footer-inner,
-  .footer-bottom-inner {
+  .footer-inner {
     padding-left: 16px;
     padding-right: 16px;
   }
@@ -595,7 +580,16 @@ h3 {
   flex-direction: column;
   gap: 8px;
 }
-.stat strong {
+.stat-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.stat-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+.stat-value {
   font-size: 36px;
 }
 .api-status {
