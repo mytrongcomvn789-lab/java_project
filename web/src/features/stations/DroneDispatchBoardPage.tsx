@@ -4,9 +4,11 @@ import PageHeader from "../../components/ui/PageHeader";
 import { formatMinutes } from "../../lib/formatDuration";
 import {
   DRONE_STATUS_LABEL,
+  FLIGHT_STATUS_LABEL,
   STAGE_LABEL,
   dispatchService,
   type DispatchBoard,
+  type Flight,
   type FleetDrone,
 } from "../../lib/dispatchService";
 import { useAuth } from "../auth/AuthContext";
@@ -31,6 +33,7 @@ export default function DroneDispatchBoardPage() {
   const { user } = useAuth();
   const isOperator = user?.role === "STATION_OPERATOR";
   const [board, setBoard] = useState<DispatchBoard | null>(null);
+  const [flights, setFlights] = useState<Flight[]>([]);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
   const [message, setMessage] = useState("");
@@ -45,11 +48,11 @@ export default function DroneDispatchBoardPage() {
     const controller = new AbortController();
     controllerRef.current = controller;
     setLoading(true);
-    dispatchService
-      .board(controller.signal)
-      .then((value) => {
+    Promise.all([dispatchService.board(controller.signal), dispatchService.flights(controller.signal)])
+      .then(([value, flightList]) => {
         if (controllerRef.current !== controller) return;
         setBoard(value);
+        setFlights(flightList);
         setError("");
         setUpdatedAt(new Date());
       })
@@ -82,6 +85,27 @@ export default function DroneDispatchBoardPage() {
       load();
     } catch (e) {
       setActionError(errorText(e, "Không phân công được drone cho đơn."));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function flightAction(flight: Flight, action: "depart" | "arrive") {
+    if (busy) return;
+    setBusy(flight.flightId);
+    setActionError("");
+    setMessage("");
+    try {
+      if (action === "depart") {
+        await dispatchService.departFlight(flight.flightId);
+        setMessage(`Chuyến ${flight.droneCode ?? ""} đã khởi hành cùng ${flight.orders.length} đơn.`);
+      } else {
+        await dispatchService.arriveFlight(flight.flightId);
+        setMessage(`Chuyến ${flight.droneCode ?? ""} đã đến trạm nhận.`);
+      }
+      load();
+    } catch (e) {
+      setActionError(errorText(e, action === "depart" ? "Không xác nhận được khởi hành chuyến." : "Không xác nhận được chuyến đã đến."));
     } finally {
       setBusy(null);
     }
@@ -130,6 +154,64 @@ export default function DroneDispatchBoardPage() {
         <p role="status">Đang tải bảng điều phối…</p>
       ) : (
         <>
+          <section className="station-panel">
+            <h3>Chuyến bay ({flights.length})</h3>
+            <p className="station-hint">
+              Các đơn cùng tuyến được hệ thống tự ghép vào một chuyến (tối đa {flights[0]?.maxPayloadGrams ?? 5000} g mỗi
+              drone). Nhân viên trạm (hoặc điều phối viên của trạm đó) chỉ cần xếp hàng lên drone rồi xác nhận một lần cho cả chuyến.
+            </p>
+            {flights.length === 0 ? (
+              <p className="station-hint">Chưa có chuyến nào đang chờ khởi hành hoặc đang bay.</p>
+            ) : (
+              <div className="charger-grid">
+                {flights.map((f) => {
+                  const percent = Math.min(100, Math.round((f.totalGrams / f.maxPayloadGrams) * 100));
+                  return (
+                    <article key={f.flightId} className="charger-card">
+                      <header>
+                        <div>
+                          <h4>Drone {f.droneCode ?? "—"}</h4>
+                          <small className="muted">{f.pickupStationName} → {f.dropoffStationName}</small>
+                        </div>
+                      </header>
+                      <p><strong>{FLIGHT_STATUS_LABEL[f.status]}</strong> · {f.orders.length} đơn</p>
+                      <div className="fleet-battery" aria-label={`Tải ${percent}%`}>
+                        <span style={{ width: `${percent}%` }} />
+                      </div>
+                      <small>Tải {(f.totalGrams / 1000).toFixed(1)} / {(f.maxPayloadGrams / 1000).toFixed(1)} kg</small>
+                      <ul>
+                        {f.orders.map((o) => (
+                          <li key={o.orderId}>
+                            <Link to={`/deliveries/${o.orderId}`}>Đơn {o.orderId.slice(0, 8)}…</Link>
+                            {" · "}{o.weightGrams == null ? "chưa rõ khối lượng" : `${(o.weightGrams / 1000).toFixed(1)} kg`}
+                          </li>
+                        ))}
+                      </ul>
+                      <dl>
+                        {f.plannedDepartureAt && (<><dt>Khởi hành</dt><dd>{clock(f.plannedDepartureAt)}</dd></>)}
+                        {f.plannedArrivalAt && (<><dt>Đến trạm nhận</dt><dd>{clock(f.plannedArrivalAt)}</dd></>)}
+                        {f.status === "ASSIGNED" && f.waitMinutes > 0 && (
+                          <><dt>Thời gian chờ</dt><dd>{formatMinutes(f.waitMinutes)}</dd></>
+                        )}
+                      </dl>
+                      {f.blockReason && <p className="station-hint">{f.blockReason}</p>}
+                      {(f.canDepart || f.canArrive) && (
+                        <div className="station-actions">
+                          <button type="button" className="station-primary" disabled={busy !== null}
+                            onClick={() => void flightAction(f, f.canDepart ? "depart" : "arrive")}>
+                            {busy === f.flightId ? "Đang xử lý…"
+                              : f.canDepart ? `Xác nhận khởi hành chuyến (${f.orders.length} đơn)`
+                              : "Xác nhận chuyến đã đến trạm"}
+                          </button>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
           <section className="station-panel">
             <h3>Đội drone ({board.fleet.length})</h3>
             <div className="fleet-filters" role="group" aria-label="Lọc drone theo trạng thái">
@@ -210,6 +292,23 @@ export default function DroneDispatchBoardPage() {
                             <dd>{d.repositionKm.toFixed(1)} km</dd>
                           </>
                         ) : null}
+                        {d.waitReason === "BATCHING" && d.waitMinutes != null && (
+                          <>
+                            <dt>Chờ ghép đơn</dt>
+                            <dd>tối đa {formatMinutes(d.waitMinutes)}</dd>
+                          </>
+                        )}
+                        {d.batchOrderCount != null && d.batchOrderCount > 1 && (
+                          <>
+                            <dt>Đi chung chuyến</dt>
+                            <dd>
+                              {d.batchOrderCount} đơn
+                              {d.batchPayloadGrams != null && d.maxPayloadGrams != null
+                                ? ` (${(d.batchPayloadGrams / 1000).toFixed(1)}/${(d.maxPayloadGrams / 1000).toFixed(1)} kg)`
+                                : ""}
+                            </dd>
+                          </>
+                        )}
                         {d.reservedChargerCode && (
                           <>
                             <dt>Chỗ sạc đặt trước</dt>
