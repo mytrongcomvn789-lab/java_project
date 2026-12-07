@@ -441,8 +441,10 @@ class FleetScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final board = ref.watch(dispatchBoardProvider);
+    final flights = ref.watch(dispatchFlightsProvider).valueOrNull ?? const <Flight>[];
     Future<void> refresh() async {
       ref.invalidate(dispatchBoardProvider);
+      ref.invalidate(dispatchFlightsProvider);
       try {
         await ref.read(dispatchBoardProvider.future);
       } catch (_) {}
@@ -471,6 +473,13 @@ class FleetScreen extends ConsumerWidget {
                           child: Text('Mốc thời gian là ước tính theo công thức, không phải theo dõi thật.',
                               key: Key('fleet-note'),
                               style: TextStyle(color: AppColors.textMuted, fontSize: 13))),
+                      InfoCard('Chuyến bay (${flights.length})', [
+                        if (flights.isEmpty)
+                          const Text('Chưa có chuyến nào chờ khởi hành hoặc đang bay.',
+                              key: Key('no-flights'), style: TextStyle(color: AppColors.textMuted))
+                        else
+                          for (final f in flights) _FlightTile(f),
+                      ]),
                       InfoCard('Đơn cần drone', [
                         if (b.orders.isEmpty)
                           const Text('Không có đơn nào cần hoặc đang dùng drone.',
@@ -493,6 +502,73 @@ class FleetScreen extends ConsumerWidget {
                                 trailing: Text('${d.batteryPercent}%', style: const TextStyle(fontWeight: FontWeight.w800))),
                       ]),
                     ]))));
+  }
+}
+
+String _kg(int grams) => (grams / 1000).toStringAsFixed(1);
+
+String flightStatusLabel(String s) => switch (s) {
+      'ASSIGNED' => 'Chờ khởi hành',
+      'IN_FLIGHT' => 'Đang bay',
+      'COMPLETED' => 'Đã đến trạm nhận',
+      'CANCELLED' => 'Đã hủy',
+      _ => s,
+    };
+
+/// Thẻ chuyến bay: một nút xác nhận khởi hành hoặc đến nơi cho cả chuyến. Server quyết định ai được bấm.
+class _FlightTile extends ConsumerWidget {
+  const _FlightTile(this.flight);
+  final Flight flight;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final f = flight;
+    final busy = ref.watch(chargingActionsProvider).contains('flight-${f.flightId}');
+    final actionable = f.canDepart || f.canArrive;
+    return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text('Drone ${f.droneCode}', style: const TextStyle(fontWeight: FontWeight.w800))),
+            Text(flightStatusLabel(f.status),
+                key: Key('flight-status-${f.droneCode}'),
+                style: const TextStyle(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.w700)),
+          ]),
+          Text('${f.pickupStationName} → ${f.dropoffStationName}', style: const TextStyle(color: AppColors.textMuted)),
+          Text('${f.orders.length} đơn · tải ${_kg(f.totalGrams)}/${_kg(f.maxPayloadGrams)} kg',
+              key: Key('flight-load-${f.droneCode}')),
+          for (final o in f.orders)
+            Text('• Đơn ${o.shortCode} · ${o.weightGrams == null ? 'chưa rõ khối lượng' : '${_kg(o.weightGrams!)} kg'}',
+                style: const TextStyle(fontSize: 13)),
+          if (f.plannedDepartureAt != null)
+            Text('Khởi hành dự kiến ${hm(f.plannedDepartureAt)}, đến ${hm(f.plannedArrivalAt)}'),
+          if ((f.blockReason ?? '').isNotEmpty)
+            Text(f.blockReason!,
+                key: Key('flight-block-${f.droneCode}'), style: TextStyle(color: StatusPalette.pending.foreground)),
+          if (actionable)
+            Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton(
+                    key: Key('flight-action-${f.droneCode}'),
+                    onPressed: busy
+                        ? null
+                        : () async {
+                            final actions = ref.read(chargingActionsProvider.notifier);
+                            final r = f.canDepart
+                                ? await actions.departFlight(f.flightId, f.orders.length)
+                                : await actions.arriveFlight(f.flightId);
+                            if (!context.mounted || r.message.isEmpty) return;
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(SnackBar(content: Text(r.message)));
+                          },
+                    child: Text(busy
+                        ? 'Đang xử lý…'
+                        : f.canDepart
+                            ? 'Xác nhận khởi hành chuyến (${f.orders.length} đơn)'
+                            : 'Xác nhận chuyến đã đến trạm'))),
+          const Divider(height: 16),
+        ]));
   }
 }
 
@@ -529,6 +605,9 @@ class _DispatchTile extends ConsumerWidget {
           if ((p.waitMinutes ?? 0) > 0)
             Text('Chờ ${minutesLabel(p.waitMinutes)}${(p.waitReason ?? '').isEmpty ? '' : ': ${p.waitReason}'}',
                 style: TextStyle(color: StatusPalette.pending.foreground)),
+          if ((p.batchOrderCount ?? 0) > 1)
+            Text('Đi chung chuyến với ${p.batchOrderCount! - 1} đơn khác',
+                key: Key('batch-${row.shortCode}'), style: const TextStyle(fontWeight: FontWeight.w600)),
           if ((p.message ?? '').isNotEmpty)
             Text(p.message!, style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
           if (canAssign)

@@ -134,8 +134,47 @@ class FakeChargingApi extends ChargingApi {
     return StationChargers.fromJson(station);
   }
 
+  /// Chuyến bay mặc định: hai đơn 3kg + 2kg chung một drone, nhân viên trạm gửi khởi hành được.
+  List<Map<String, dynamic>> flightsJson = [
+    {
+      'flightId': 'f-1',
+      'status': 'ASSIGNED',
+      'droneCode': 'DR-A1',
+      'pickupStationName': 'Trạm Bến Thành',
+      'dropoffStationName': 'Trạm Chợ Lớn',
+      'orders': [
+        {'orderId': 'aaaaaaaa-0000-0000-0000-000000000001', 'orderStatus': 'PREPARING', 'weightGrams': 3000},
+        {'orderId': 'dddddddd-0000-0000-0000-000000000004', 'orderStatus': 'PREPARING', 'weightGrams': 2000},
+      ],
+      'totalGrams': 5000,
+      'maxPayloadGrams': 5000,
+      'plannedDepartureAt': '2026-11-28T03:00:00Z',
+      'plannedArrivalAt': '2026-11-28T03:20:00Z',
+      'waitMinutes': 0,
+      'canDepart': true,
+      'canArrive': false,
+    }
+  ];
+
   @override
   Future<DispatchBoard> board() async => DispatchBoard.fromJson(boardJson);
+
+  @override
+  Future<List<Flight>> flights() async => [for (final j in flightsJson) Flight.fromJson(j)];
+
+  @override
+  Future<Flight> departFlight(String flightId) async {
+    calls.add('depart $flightId');
+    if (actionFailure != null) throw actionFailure!;
+    return Flight.fromJson({...flightsJson.first, 'status': 'IN_FLIGHT', 'canDepart': false});
+  }
+
+  @override
+  Future<Flight> arriveFlight(String flightId) async {
+    calls.add('arrive $flightId');
+    if (actionFailure != null) throw actionFailure!;
+    return Flight.fromJson({...flightsJson.first, 'status': 'COMPLETED', 'canArrive': false});
+  }
 
   @override
   Future<DispatchPlan> assign(String orderId) async {
@@ -207,6 +246,29 @@ void main() {
     });
   });
 
+  group('chuyến bay', () {
+    test('đọc các đơn ghép chung drone, tải và quyền thao tác', () {
+      final f = Flight.fromJson(FakeChargingApi().flightsJson.first);
+      expect(f.orders.length, 2);
+      expect(f.totalGrams, 5000);
+      expect(f.orders.first.shortCode, 'AAAAAAAA');
+      expect(f.canDepart, isTrue);
+      expect(f.canArrive, isFalse);
+      expect(f.blockReason, isNull);
+    });
+    test('thiếu khối lượng hoặc trường lạ không làm hỏng', () {
+      final f = Flight.fromJson({
+        'flightId': 'x',
+        'orders': [
+          {'orderId': 'o1', 'orderStatus': 'PREPARING'}
+        ]
+      });
+      expect(f.orders.single.weightGrams, isNull);
+      expect(f.canDepart, isFalse);
+      expect(f.droneCode, '');
+    });
+  });
+
   group('ChargingApi gửi đúng yêu cầu', () {
     test('đường dẫn và nội dung', () async {
       final seen = <RequestOptions>[];
@@ -215,6 +277,8 @@ void main() {
           seen.add(o);
           if (o.path.endsWith('/board')) return jsonResponse({'fleet': <dynamic>[], 'orders': <dynamic>[]});
           if (o.path.endsWith('/dispatch-plan')) return jsonResponse({'orderId': 'o', 'stage': 'ASSIGNED'});
+          if (o.path.endsWith('/flights')) return jsonResponse(<dynamic>[]);
+          if (o.path.contains('/flights/')) return jsonResponse({'flightId': 'f1', 'status': 'IN_FLIGHT'});
           return jsonResponse(stationJson());
         });
       final api = ChargingApi(dio);
@@ -223,6 +287,12 @@ void main() {
       await api.setMaintenance('s1', 'c1', true);
       await api.board();
       await api.assign('o1');
+      await api.flights();
+      await api.departFlight('f1');
+      await api.arriveFlight('f1');
+      expect(seen[5].path, '/v1/dispatch/flights');
+      expect((seen[6].method, seen[6].path), ('POST', '/v1/dispatch/flights/f1/depart'));
+      expect((seen[7].method, seen[7].path), ('POST', '/v1/dispatch/flights/f1/arrive'));
       expect(seen[0].path, '/v1/stations/s1/chargers');
       expect((seen[1].method, seen[1].path), ('POST', '/v1/stations/s1/chargers/c1/release'));
       expect((seen[2].method, seen[2].path), ('PATCH', '/v1/stations/s1/chargers/c1/maintenance'));
@@ -236,7 +306,7 @@ void main() {
     late FakeChargingApi api;
 
     Future<void> mount(WidgetTester tester, {String initial = '/operator/stations/s1'}) async {
-      tester.view.physicalSize = const Size(1170, 3000);
+      tester.view.physicalSize = const Size(1170, 4800);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
       final router = GoRouter(initialLocation: initial, routes: [
@@ -372,6 +442,54 @@ void main() {
       await tester.tap(find.byKey(const Key('assign-AAAAAAAA')));
       await tester.pumpAndSettle();
       expect(api.calls, contains('assign aaaaaaaa-0000-0000-0000-000000000001'));
+    });
+
+    testWidgets('chuyến bay: thẻ hiện các đơn và tải, một nút khởi hành cho cả chuyến', (tester) async {
+      await mount(tester, initial: '/operator/fleet');
+      expect(find.text('Chuyến bay (1)'), findsOneWidget);
+      expect(find.byKey(const Key('flight-status-DR-A1')), findsOneWidget);
+      expect(find.text('Chờ khởi hành'), findsOneWidget);
+      expect(find.textContaining('2 đơn · tải 5.0/5.0 kg'), findsOneWidget);
+      expect(find.textContaining('Đơn DDDDDDDD · 2.0 kg'), findsOneWidget);
+      expect(find.text('Xác nhận khởi hành chuyến (2 đơn)'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('flight-action-DR-A1')));
+      await tester.pumpAndSettle();
+      expect(api.calls, contains('depart f-1'));
+      expect(find.text('Chuyến đã khởi hành cùng 2 đơn.'), findsOneWidget);
+    });
+
+    testWidgets('chuyến bay: chưa sẵn sàng thì hiện lý do và không có nút', (tester) async {
+      api.flightsJson = [
+        {...api.flightsJson.first, 'canDepart': false, 'blockReason': 'Drone chưa sẵn sàng khởi hành, còn khoảng 12 phút'}
+      ];
+      await mount(tester, initial: '/operator/fleet');
+      expect(find.byKey(const Key('flight-block-DR-A1')), findsOneWidget);
+      expect(find.byKey(const Key('flight-action-DR-A1')), findsNothing);
+    });
+
+    testWidgets('chuyến đang bay: trạm nhận xác nhận cả chuyến đã đến', (tester) async {
+      api.flightsJson = [
+        {...api.flightsJson.first, 'status': 'IN_FLIGHT', 'canDepart': false, 'canArrive': true}
+      ];
+      await mount(tester, initial: '/operator/fleet');
+      expect(find.text('Xác nhận chuyến đã đến trạm'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('flight-action-DR-A1')));
+      await tester.pumpAndSettle();
+      expect(api.calls, contains('arrive f-1'));
+    });
+
+    testWidgets('chuyến bay: server từ chối thì hiện đúng lời giải thích', (tester) async {
+      api.actionFailure = const ApiFailure(FailureKind.validation, 'Drone chưa sẵn sàng khởi hành, còn khoảng 5 phút');
+      await mount(tester, initial: '/operator/fleet');
+      await tester.tap(find.byKey(const Key('flight-action-DR-A1')));
+      await tester.pumpAndSettle();
+      expect(find.text('Drone chưa sẵn sàng khởi hành, còn khoảng 5 phút'), findsOneWidget);
+    });
+
+    testWidgets('không có chuyến nào: báo rõ', (tester) async {
+      api.flightsJson = [];
+      await mount(tester, initial: '/operator/fleet');
+      expect(find.byKey(const Key('no-flights')), findsOneWidget);
     });
   });
 }

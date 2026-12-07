@@ -143,12 +143,16 @@ class DispatchPlan {
       this.plannedArrivalAt,
       this.droneCode,
       this.originStationName,
-      this.reservedChargerCode});
+      this.reservedChargerCode,
+      this.batchOrderCount});
   final String orderId, stage;
   final bool assigned;
   final int? waitMinutes;
   final String? waitReason, message, droneCode, originStationName, reservedChargerCode;
   final DateTime? plannedDepartureAt, plannedArrivalAt;
+
+  /// Số đơn đi chung drone (kể cả đơn này); null nếu chưa phân công.
+  final int? batchOrderCount;
 
   factory DispatchPlan.fromJson(Map<String, dynamic> j) => DispatchPlan(
       orderId: j['orderId'] as String,
@@ -161,7 +165,62 @@ class DispatchPlan {
       plannedArrivalAt: _time(j['plannedArrivalAt']),
       droneCode: j['droneCode'] as String?,
       originStationName: j['originStationName'] as String?,
-      reservedChargerCode: j['reservedChargerCode'] as String?);
+      reservedChargerCode: j['reservedChargerCode'] as String?,
+      batchOrderCount: (j['batchOrderCount'] as num?)?.toInt());
+}
+
+/// Một đơn trong chuyến bay. weightGrams null nếu chưa có thông tin khối lượng.
+class FlightOrder {
+  const FlightOrder(this.orderId, this.orderStatus, this.weightGrams);
+  final String orderId, orderStatus;
+  final int? weightGrams;
+  String get shortCode => orderId.length >= 8 ? orderId.substring(0, 8).toUpperCase() : orderId;
+}
+
+/// Chuyến bay: các đơn cùng tuyến dùng chung một drone. canDepart/canArrive do server quyết định theo
+/// trạm của người xem; blockReason giải thích khi chưa khởi hành được. Mốc thời gian là ước tính.
+class Flight {
+  const Flight(
+      {required this.flightId,
+      required this.status,
+      required this.droneCode,
+      required this.pickupStationName,
+      required this.dropoffStationName,
+      required this.orders,
+      required this.totalGrams,
+      required this.maxPayloadGrams,
+      this.plannedDepartureAt,
+      this.plannedArrivalAt,
+      this.waitMinutes = 0,
+      this.canDepart = false,
+      this.canArrive = false,
+      this.blockReason});
+  final String flightId, status, droneCode, pickupStationName, dropoffStationName;
+  final List<FlightOrder> orders;
+  final int totalGrams, maxPayloadGrams, waitMinutes;
+  final DateTime? plannedDepartureAt, plannedArrivalAt;
+  final bool canDepart, canArrive;
+  final String? blockReason;
+
+  factory Flight.fromJson(Map<String, dynamic> j) => Flight(
+      flightId: j['flightId'] as String,
+      status: j['status'] as String? ?? '',
+      droneCode: j['droneCode'] as String? ?? '',
+      pickupStationName: j['pickupStationName'] as String? ?? '',
+      dropoffStationName: j['dropoffStationName'] as String? ?? '',
+      orders: [
+        for (final e in (j['orders'] as List<dynamic>? ?? const []))
+          FlightOrder((e as Map<String, dynamic>)['orderId'] as String, e['orderStatus'] as String? ?? '',
+              (e['weightGrams'] as num?)?.toInt())
+      ],
+      totalGrams: (j['totalGrams'] as num?)?.toInt() ?? 0,
+      maxPayloadGrams: (j['maxPayloadGrams'] as num?)?.toInt() ?? 0,
+      plannedDepartureAt: _time(j['plannedDepartureAt']),
+      plannedArrivalAt: _time(j['plannedArrivalAt']),
+      waitMinutes: (j['waitMinutes'] as num?)?.toInt() ?? 0,
+      canDepart: j['canDepart'] == true,
+      canArrive: j['canArrive'] == true,
+      blockReason: j['blockReason'] as String?);
 }
 
 class FleetDrone {
@@ -239,6 +298,24 @@ class ChargingApi {
   Future<DispatchBoard> board() => guardApi(() async {
         final res = await _dio.get<Map<String, dynamic>>('/v1/dispatch/board');
         return DispatchBoard.fromJson(res.data!);
+      });
+
+  /// Các chuyến đang chờ khởi hành hoặc đang bay trong phạm vi trạm của nhân viên.
+  Future<List<Flight>> flights() => guardApi(() async {
+        final res = await _dio.get<List<dynamic>>('/v1/dispatch/flights');
+        return [for (final e in res.data ?? const []) Flight.fromJson(e as Map<String, dynamic>)];
+      });
+
+  /// Xác nhận khởi hành cả chuyến (nhân viên trạm gửi): mọi đơn trong chuyến cùng chuyển sang đang giao.
+  Future<Flight> departFlight(String flightId) => guardApi(() async {
+        final res = await _dio.post<Map<String, dynamic>>('/v1/dispatch/flights/$flightId/depart');
+        return Flight.fromJson(res.data!);
+      });
+
+  /// Xác nhận cả chuyến đã đến trạm nhận (nhân viên trạm nhận).
+  Future<Flight> arriveFlight(String flightId) => guardApi(() async {
+        final res = await _dio.post<Map<String, dynamic>>('/v1/dispatch/flights/$flightId/arrive');
+        return Flight.fromJson(res.data!);
       });
 
   /// Phân công hoặc tính lại drone cho đơn đã nhận kiện tại trạm gửi.

@@ -16,6 +16,11 @@ final dispatchBoardProvider = FutureProvider.autoDispose<DispatchBoard>((ref) {
   return ref.read(chargingApiProvider).board();
 });
 
+final dispatchFlightsProvider = FutureProvider.autoDispose<List<Flight>>((ref) {
+  ref.watch(operatorUserProvider);
+  return ref.read(chargingApiProvider).flights();
+});
+
 /// Kết quả một thao tác (cho drone rời, bảo trì, phân công).
 class ChargingActionResult {
   const ChargingActionResult(this.ok, this.message);
@@ -39,6 +44,7 @@ class ChargingActions extends AutoDisposeNotifier<Set<String>> {
       await call();
       if (stationId != null) ref.invalidate(stationChargersProvider(stationId));
       ref.invalidate(dispatchBoardProvider);
+      ref.invalidate(dispatchFlightsProvider);
       return ChargingActionResult(true, done);
     } catch (e) {
       final f = toApiFailure(e);
@@ -61,6 +67,12 @@ class ChargingActions extends AutoDisposeNotifier<Set<String>> {
       _run('maint-$chargerId', () => _api.setMaintenance(stationId, chargerId, maintenance),
           maintenance ? 'Thiết bị $code đã chuyển sang bảo trì.' : 'Thiết bị $code hoạt động trở lại.',
           stationId: stationId);
+
+  Future<ChargingActionResult> departFlight(String flightId, int orderCount) => _run('flight-$flightId',
+      () => _api.departFlight(flightId), 'Chuyến đã khởi hành cùng $orderCount đơn.');
+
+  Future<ChargingActionResult> arriveFlight(String flightId) =>
+      _run('flight-$flightId', () => _api.arriveFlight(flightId), 'Chuyến đã đến trạm nhận.');
 
   Future<ChargingActionResult> assign(String orderId) =>
       _run('assign-$orderId', () => _api.assign(orderId), 'Đã tính lại kế hoạch drone cho đơn.');
