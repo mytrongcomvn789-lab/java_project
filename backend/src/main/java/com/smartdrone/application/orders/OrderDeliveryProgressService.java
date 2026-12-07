@@ -35,7 +35,9 @@ import com.smartdrone.infrastructure.persistence.OrderStatusHistoryRepository;
  * bằng publisher sẵn có (cùng nguồn với 4.1/4.3), không tạo publisher thứ hai.
  */
 @Service
-@PreAuthorize("hasRole('STATION_OPERATOR')")
+// Endpoint từng đơn chỉ dành cho nhân viên trạm (chặn ở controller và RbacPolicy); điều phối viên chỉ vào được
+// qua FlightService (khởi hành/đến cho cả chuyến), nên service cho phép cả hai vai trò.
+@PreAuthorize("hasAnyRole('STATION_OPERATOR','DISPATCHER')")
 public class OrderDeliveryProgressService {
     private final OrderRepository orders;
     private final DeliveryAttemptRepository attempts;
@@ -57,19 +59,31 @@ public class OrderDeliveryProgressService {
 
     @Transactional
     public OrderDetail dispatch(UUID actor, UUID orderId, long version, DeliveryProgressRequest request) {
-        return advance(actor, orderId, version, request, OrderAction.DISPATCH, OrderStatus.PREPARING, true);
+        return dispatchAs(actor, RoleName.STATION_OPERATOR, orderId, version, request);
     }
 
     @Transactional
     public OrderDetail arrive(UUID actor, UUID orderId, long version, DeliveryProgressRequest request) {
-        return advance(actor, orderId, version, request, OrderAction.ARRIVE, OrderStatus.IN_TRANSIT, false);
+        return arriveAs(actor, RoleName.STATION_OPERATOR, orderId, version, request);
     }
 
-    private OrderDetail advance(UUID actor, UUID orderId, long version, DeliveryProgressRequest request,
+    /** Khởi hành với vai trò cho trước (nhân viên trạm, hoặc điều phối viên làm thay trong trạm được phân công). */
+    @Transactional
+    public OrderDetail dispatchAs(UUID actor, RoleName role, UUID orderId, long version, DeliveryProgressRequest request) {
+        return advance(actor, role, orderId, version, request, OrderAction.DISPATCH, OrderStatus.PREPARING, true);
+    }
+
+    @Transactional
+    public OrderDetail arriveAs(UUID actor, RoleName role, UUID orderId, long version, DeliveryProgressRequest request) {
+        return advance(actor, role, orderId, version, request, OrderAction.ARRIVE, OrderStatus.IN_TRANSIT, false);
+    }
+
+    private OrderDetail advance(UUID actor, RoleName role, UUID orderId, long version, DeliveryProgressRequest request,
             OrderAction action, OrderStatus expected, boolean pickupEnd) {
+        if (role != RoleName.STATION_OPERATOR && role != RoleName.DISPATCHER) throw new ApiException(ErrorCode.FORBIDDEN);
         String note = note(request);
         // Phạm vi theo đúng đầu: ngoài trạm được gán (hoặc không tồn tại) đều là 404, không lộ gì.
-        Order order = orders.findOne(atEnd(actor, pickupEnd).and(OrderSpecs.hasId(orderId)))
+        Order order = orders.findOne(atEnd(actor, role, pickupEnd).and(OrderSpecs.hasId(orderId)))
                 .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND));
         if (version != order.getVersion()) throw new ApiException(ErrorCode.VERSION_CONFLICT);
         if (order.getStatus() != expected) {
@@ -78,7 +92,7 @@ public class OrderDeliveryProgressService {
         }
         DeliveryAttempt attempt = currentAttempt(order);
         var result = transitions.transition(order, new TransitionCommand(action, actor,
-                RoleName.STATION_OPERATOR, version, note, attempt.getId(), null));
+                role, version, note, attempt.getId(), null));
         // Drone cất cánh khi đơn khởi hành, hạ cánh và cắm sạc khi đơn đến trạm nhận.
         if (action == OrderAction.DISPATCH) droneDispatch.onDispatched(order);
         else droneDispatch.onArrived(order);
@@ -88,13 +102,13 @@ public class OrderDeliveryProgressService {
         events.afterCommit(new OrderReviewedEvent(entry.getId(), orderId, order.getCustomerId(),
                 order.getPickupStationId(), order.getDropoffStationId(), result.newVersion(),
                 entry.getFromStatus(), entry.getToStatus(), action, result.event(),
-                actor, RoleName.STATION_OPERATOR, entry.getReason(), entry.getOccurredAt()));
+                actor, role, entry.getReason(), entry.getOccurredAt()));
         return OrderDetail.from(order, packages.findByOrderId(orderId).orElse(null),
                 entries.stream().map(StatusHistoryView::from).toList());
     }
 
-    private Specification<Order> atEnd(UUID actor, boolean pickupEnd) {
-        var ids = stations.stationIdsFor(actor, RoleName.STATION_OPERATOR);
+    private Specification<Order> atEnd(UUID actor, RoleName role, boolean pickupEnd) {
+        var ids = stations.stationIdsFor(actor, role);
         String column = pickupEnd ? "pickupStationId" : "dropoffStationId";
         return (root, query, cb) -> ids.isEmpty() ? cb.disjunction() : root.get(column).in(ids);
     }

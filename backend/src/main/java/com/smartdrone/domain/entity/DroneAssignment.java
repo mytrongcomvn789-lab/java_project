@@ -49,6 +49,10 @@ public class DroneAssignment {
     @Column(name = "reserved_charger_id")
     private UUID reservedChargerId;
 
+    /** Chuyến bay: các đơn ghép chung một drone có cùng flightId. Null ở dữ liệu cũ (coi mỗi đơn là một chuyến). */
+    @Column(name = "flight_id")
+    private UUID flightId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private AssignmentStatus status = AssignmentStatus.ASSIGNED;
@@ -113,6 +117,11 @@ public class DroneAssignment {
         this.updatedAt = now;
     }
 
+    public void joinFlight(UUID flightId) { this.flightId = flightId; }
+
+    /** Khóa nhóm chuyến: flightId, hoặc id của chính phân công với dữ liệu cũ chưa có chuyến. */
+    public UUID flightKey() { return flightId != null ? flightId : id; }
+
     public void markInFlight(Instant now) { this.status = AssignmentStatus.IN_FLIGHT; this.updatedAt = now; }
     public void complete(Instant now) { this.status = AssignmentStatus.COMPLETED; this.updatedAt = now; }
     public void cancel(Instant now) { this.status = AssignmentStatus.CANCELLED; this.updatedAt = now; }
@@ -123,6 +132,7 @@ public class DroneAssignment {
 
     public UUID getId() { return id; }
     public UUID getOrderId() { return orderId; }
+    public UUID getFlightId() { return flightId; }
     public UUID getDroneId() { return droneId; }
     public UUID getOriginStationId() { return originStationId; }
     public UUID getPickupStationId() { return pickupStationId; }

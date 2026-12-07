@@ -16,4 +16,6 @@ public interface DroneAssignmentRepository extends JpaRepository<DroneAssignment
     List<DroneAssignment> findByStatusIn(Collection<AssignmentStatus> statuses);
 
     List<DroneAssignment> findByOrderIdIn(Collection<UUID> orderIds);
+
+    List<DroneAssignment> findByFlightId(UUID flightId);
 }

@@ -10,3 +10,7 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
+
+smartdrone:
+  dispatch:
+    auto-sweep: true # định kỳ 30 giây ghép đơn cùng tuyến và gán drone cho đơn đang chờ (cần cho tính năng ghép đơn)

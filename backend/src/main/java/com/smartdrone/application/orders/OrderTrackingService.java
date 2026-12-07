@@ -117,7 +117,9 @@ public class OrderTrackingService {
      */
     private List<OrderAction> allowedActions(UUID actorId, RoleName role, Order order, int attemptCount) {
         if (role == RoleName.DISPATCHER) {
+            // DISPATCH/ARRIVE của điều phối viên chỉ làm qua chuyến bay, không có nút từng đơn.
             return TransitionRules.allowedActions(order.getStatus(), RoleName.DISPATCHER).stream()
+                    .filter(a -> a != OrderAction.DISPATCH && a != OrderAction.ARRIVE)
                     .filter(a -> !(a == OrderAction.SCHEDULE && order.getStatus() == OrderStatus.FAILED
                             && attemptCount >= props.maxAttempts()))
                     .toList();

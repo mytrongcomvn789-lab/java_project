@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.smartdrone.application.dispatch.DroneDispatchService;
+import com.smartdrone.application.dispatch.FlightService;
+import com.smartdrone.application.dispatch.dto.FlightView;
 import com.smartdrone.application.dispatch.dto.DispatchBoardView;
 import com.smartdrone.application.dispatch.dto.DispatchView;
 import com.smartdrone.domain.enums.RoleName;
@@ -29,9 +31,11 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 @SecurityRequirement(name = "bearerAuth")
 public class DroneDispatchController {
     private final DroneDispatchService service;
+    private final FlightService flights;
 
-    public DroneDispatchController(DroneDispatchService service) {
+    public DroneDispatchController(DroneDispatchService service, FlightService flights) {
         this.service = service;
+        this.flights = flights;
     }
 
     @GetMapping("/orders/{id}/dispatch")
@@ -53,6 +57,27 @@ public class DroneDispatchController {
     @Operation(summary = "Phân công hoặc tính lại drone cho đơn đã nhận kiện tại trạm gửi")
     public ResponseEntity<DispatchView> assign(JwtAuthenticationToken auth, @PathVariable UUID id) {
         return noStore(service.assignManually(UUID.fromString(auth.getName()), id));
+    }
+
+    @GetMapping("/dispatch/flights")
+    @PreAuthorize("hasAnyRole('DISPATCHER','STATION_OPERATOR','LOGISTICS_MANAGER')")
+    @Operation(summary = "Các chuyến bay (đơn ghép chung drone) đang chờ khởi hành hoặc đang bay, trong phạm vi trạm được phân công")
+    public ResponseEntity<List<FlightView>> flights(JwtAuthenticationToken auth) {
+        return noStore(flights.list(UUID.fromString(auth.getName()), role(auth)));
+    }
+
+    @PostMapping("/dispatch/flights/{id}/depart")
+    @PreAuthorize("hasAnyRole('STATION_OPERATOR','DISPATCHER')")
+    @Operation(summary = "Xác nhận khởi hành cả chuyến: mọi đơn trong chuyến chuyển sang IN_TRANSIT cùng lúc (nhân viên trạm gửi, hoặc điều phối viên làm thay trong trạm được phân công)")
+    public ResponseEntity<FlightView> depart(JwtAuthenticationToken auth, @PathVariable UUID id) {
+        return noStore(flights.depart(UUID.fromString(auth.getName()), role(auth), id));
+    }
+
+    @PostMapping("/dispatch/flights/{id}/arrive")
+    @PreAuthorize("hasAnyRole('STATION_OPERATOR','DISPATCHER')")
+    @Operation(summary = "Xác nhận cả chuyến đã đến trạm nhận: mọi đơn đang bay chuyển sang AWAITING_PICKUP (nhân viên trạm nhận, hoặc điều phối viên làm thay trong trạm được phân công)")
+    public ResponseEntity<FlightView> arrive(JwtAuthenticationToken auth, @PathVariable UUID id) {
+        return noStore(flights.arrive(UUID.fromString(auth.getName()), role(auth), id));
     }
 
     private static <T> ResponseEntity<T> noStore(T body) {

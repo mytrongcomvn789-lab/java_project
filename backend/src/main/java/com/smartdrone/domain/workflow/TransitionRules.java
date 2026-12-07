@@ -22,6 +22,9 @@ public final class TransitionRules {
     private static final Set<RoleName> CUSTOMER = EnumSet.of(RoleName.CUSTOMER);
     private static final Set<RoleName> DISPATCHER = EnumSet.of(RoleName.DISPATCHER);
     private static final Set<RoleName> OPERATOR = EnumSet.of(RoleName.STATION_OPERATOR);
+    // Khởi hành và đến trạm: nhân viên trạm, hoặc điều phối viên làm thay trong trạm được phân công (qua chuyến bay).
+    private static final Set<RoleName> OPERATOR_OR_DISPATCHER =
+            EnumSet.of(RoleName.STATION_OPERATOR, RoleName.DISPATCHER);
     private static final Set<RequiredField> NONE = EnumSet.noneOf(RequiredField.class);
     private static final Set<RequiredField> REASON = EnumSet.of(RequiredField.REASON);
 
@@ -42,8 +45,8 @@ public final class TransitionRules {
         r.add(new TransitionRule(FAILED, SCHEDULE, SCHEDULED, DISPATCHER, attempt, ORDER_SCHEDULED));
 
         r.add(new TransitionRule(SCHEDULED, RECEIVE, PREPARING, OPERATOR, NONE, ORDER_PREPARING));
-        r.add(new TransitionRule(PREPARING, DISPATCH, IN_TRANSIT, OPERATOR, NONE, ORDER_DISPATCHED));
-        r.add(new TransitionRule(IN_TRANSIT, ARRIVE, AWAITING_PICKUP, OPERATOR, NONE, ORDER_ARRIVED));
+        r.add(new TransitionRule(PREPARING, DISPATCH, IN_TRANSIT, OPERATOR_OR_DISPATCHER, NONE, ORDER_DISPATCHED));
+        r.add(new TransitionRule(IN_TRANSIT, ARRIVE, AWAITING_PICKUP, OPERATOR_OR_DISPATCHER, NONE, ORDER_ARRIVED));
         r.add(new TransitionRule(AWAITING_PICKUP, CONFIRM, DELIVERED, OPERATOR,
                 EnumSet.of(RequiredField.CONFIRMATION_PHOTO), ORDER_DELIVERED));
 

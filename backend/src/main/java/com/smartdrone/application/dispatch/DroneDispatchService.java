@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -39,6 +40,7 @@ import com.smartdrone.domain.entity.ChargingDevice;
 import com.smartdrone.domain.entity.Drone;
 import com.smartdrone.domain.entity.DroneAssignment;
 import com.smartdrone.domain.entity.Order;
+import com.smartdrone.domain.entity.OrderPackage;
 import com.smartdrone.domain.entity.Station;
 import com.smartdrone.domain.enums.AssignmentStatus;
 import com.smartdrone.domain.enums.ChargerState;
@@ -48,6 +50,7 @@ import com.smartdrone.domain.enums.RoleName;
 import com.smartdrone.infrastructure.persistence.ChargingDeviceRepository;
 import com.smartdrone.infrastructure.persistence.DroneAssignmentRepository;
 import com.smartdrone.infrastructure.persistence.DroneRepository;
+import com.smartdrone.infrastructure.persistence.OrderPackageRepository;
 import com.smartdrone.infrastructure.persistence.OrderRepository;
 import com.smartdrone.infrastructure.persistence.StationRepository;
 
@@ -67,6 +70,8 @@ public class DroneDispatchService {
     private final ChargingDeviceRepository devices;
     private final DroneAssignmentRepository assignments;
     private final OrderRepository orders;
+    private final OrderPackageRepository packages;
+    private final DispatchProperties props;
     private final StationRepository stations;
     private final OrderScopeResolver scopes;
     private final StaffStationScope staffScope;
@@ -75,13 +80,15 @@ public class DroneDispatchService {
     private final Clock clock;
 
     public DroneDispatchService(DroneRepository drones, ChargingDeviceRepository devices,
-            DroneAssignmentRepository assignments, OrderRepository orders, StationRepository stations,
-            OrderScopeResolver scopes, StaffStationScope staffScope, EtaProperties eta, AuditService audit,
-            Clock clock) {
+            DroneAssignmentRepository assignments, OrderRepository orders, OrderPackageRepository packages,
+            DispatchProperties props, StationRepository stations, OrderScopeResolver scopes,
+            StaffStationScope staffScope, EtaProperties eta, AuditService audit, Clock clock) {
         this.drones = drones;
         this.devices = devices;
         this.assignments = assignments;
         this.orders = orders;
+        this.packages = packages;
+        this.props = props;
         this.stations = stations;
         this.scopes = scopes;
         this.staffScope = staffScope;
@@ -139,7 +146,9 @@ public class DroneDispatchService {
             throw new ApiException(ErrorCode.REQUEST_ERROR, "Chỉ điều phối drone cho đơn đã nhận kiện tại trạm gửi");
         }
         Instant now = Instant.now(clock);
-        Optional<DroneAssignment> saved = assign(order, now);
+        // Điều phối thủ công là đơn gấp: đi ngay, không chờ ghép (vẫn ghép được với đơn cùng tuyến đang có sẵn).
+        dispatchRoute(order.getPickupStationId(), order.getDropoffStationId(), now, Set.of(order.getId()));
+        Optional<DroneAssignment> saved = assignments.findFirstByOrderIdAndStatusIn(order.getId(), ACTIVE);
         saved.ifPresent(a -> audit.record(actorId, "DRONE_ASSIGNED", "ORDER", orderId.toString(),
                 "Điều phối drone cho đơn (chờ " + a.getWaitMinutes() + " phút)"));
         return viewOf(order, true, now, stationNames(List.of(order)));
@@ -152,7 +161,7 @@ public class DroneDispatchService {
     public void onReceived(Order order) {
         if (drones.count() == 0) return;
         try {
-            assign(order, Instant.now(clock));
+            dispatchRoute(order.getPickupStationId(), order.getDropoffStationId(), Instant.now(clock), Set.of());
         } catch (RuntimeException e) {
             log.warn("Không tự phân công được drone cho đơn {}: {}", order.getId(), e.toString());
         }
@@ -167,6 +176,10 @@ public class DroneDispatchService {
         var a = assignment.get();
         var drone = drones.findById(a.getDroneId()).orElse(null);
         if (drone == null) return;
+        if (drone.getStatus() == DroneStatus.IN_FLIGHT) { // đơn ghép cùng chuyến: drone đã cất cánh cùng đơn trước
+            a.markInFlight(now);
+            return;
+        }
         int battery = currentBattery(drone, now);
         devices.findByDroneId(drone.getId()).ifPresent(ChargingDevice::unplug);
         drone.takeOff(battery);
@@ -182,6 +195,10 @@ public class DroneDispatchService {
         var a = assignment.get();
         var drone = drones.findById(a.getDroneId()).orElse(null);
         if (drone == null) return;
+        if (drone.getStatus() != DroneStatus.IN_FLIGHT) { // đơn ghép cùng chuyến: drone đã hạ cánh cùng đơn trước
+            a.complete(now);
+            return;
+        }
         int landed = Math.max(0, drone.getBatteryPercent() - a.getConsumptionPercent());
         var atStation = devices.findByStationIdOrderByCode(order.getDropoffStationId());
         Optional<ChargingDevice> target = atStation.stream()
@@ -197,7 +214,10 @@ public class DroneDispatchService {
 
     // ---------------------------------------------------------------- tự động (định kỳ)
 
-    /** Gán drone cho đơn PREPARING chưa có, tính lại kế hoạch của đơn đã gán, hủy kế hoạch của đơn không còn chờ. */
+    /**
+     * Gom và gán drone cho các đơn PREPARING theo từng tuyến, tính lại kế hoạch của chuyến đã gán,
+     * hủy kế hoạch của đơn không còn chờ.
+     */
     @Transactional
     public void sweep() {
         if (drones.count() == 0) return;
@@ -208,36 +228,127 @@ public class DroneDispatchService {
         }
         assignments.flush();
         var waiting = orders.findAll((root, q, cb) -> cb.equal(root.get("status"), OrderStatus.PREPARING));
-        for (var order : waiting) {
+        var routes = new java.util.LinkedHashSet<List<UUID>>();
+        waiting.forEach(o -> routes.add(List.of(o.getPickupStationId(), o.getDropoffStationId())));
+        for (var route : routes) {
             try {
-                assign(order, now);
+                dispatchRoute(route.get(0), route.get(1), now, Set.of());
             } catch (RuntimeException e) {
-                log.warn("Sweep điều phối lỗi với đơn {}: {}", order.getId(), e.toString());
+                log.warn("Sweep điều phối lỗi với tuyến {} -> {}: {}", route.get(0), route.get(1), e.toString());
             }
         }
     }
 
     // ---------------------------------------------------------------- nội bộ
 
-    /** Tính kế hoạch và lưu. Đơn đã cất cánh thì giữ nguyên. Trả rỗng nếu chưa phân công được. */
-    private Optional<DroneAssignment> assign(Order order, Instant now) {
-        var existing = assignments.findFirstByOrderIdAndStatusIn(order.getId(), ACTIVE);
-        if (existing.isPresent() && existing.get().getStatus() == AssignmentStatus.IN_FLIGHT) return existing;
-        Plan plan = computePlan(order, now, existing.map(DroneAssignment::getId).orElse(null));
-        if (plan == null || !plan.assignable()) {
-            existing.ifPresent(a -> a.cancel(now)); // kế hoạch cũ không còn hợp lệ
-            return Optional.empty();
+    /**
+     * Ghép và phân công cho các đơn PREPARING cùng một tuyến (cùng trạm gửi và trạm nhận):
+     *  1. Chuyến đã gán nhưng drone đã bay đi cùng đơn khác thì hủy, đơn đó được xếp lại.
+     *  2. Đơn chưa có chuyến được "đi nhờ" ngay vào chuyến đã gán còn đủ tải (không phải chờ).
+     *  3. Đơn còn lại được xếp thành các chuyến (BatchPlanner); chuyến nào đến hạn (đủ cửa sổ chờ, đủ tải
+     *     hoặc có đơn gấp trong forceDue) thì chọn drone, chuyến chưa đến hạn thì chờ thêm đơn.
+     *  4. Tính lại kế hoạch của mọi chuyến đã gán. Đơn đã cất cánh được giữ nguyên.
+     */
+    private void dispatchRoute(UUID pickupId, UUID dropoffId, Instant now, Set<UUID> forceDue) {
+        var waiting = orders.findAll((root, q, cb) -> cb.and(cb.equal(root.get("status"), OrderStatus.PREPARING),
+                cb.equal(root.get("pickupStationId"), pickupId), cb.equal(root.get("dropoffStationId"), dropoffId)));
+        if (waiting.isEmpty()) return;
+        int max = props.maxPayloadGrams();
+        Map<UUID, Order> byId = waiting.stream().collect(Collectors.toMap(Order::getId, Function.identity()));
+        Map<UUID, Integer> weights = weightsOf(byId.keySet());
+
+        // Nhóm các đơn đã gán (chưa bay) theo chuyến (flightId).
+        var flights = new java.util.LinkedHashMap<UUID, List<DroneAssignment>>();
+        var assigned = new java.util.HashSet<UUID>();
+        for (var a : assignments.findByOrderIdIn(byId.keySet())) {
+            if (!a.isActive()) continue;
+            assigned.add(a.getOrderId());
+            if (a.getStatus() == AssignmentStatus.ASSIGNED) {
+                flights.computeIfAbsent(a.flightKey(), k -> new ArrayList<>()).add(a);
+            }
         }
-        var a = existing.orElseGet(() -> new DroneAssignment(order.getId(), order.getPickupStationId(),
-                order.getDropoffStationId(), now));
-        a.applyPlan(plan.drone().droneId(), plan.drone().stationId(), plan.chargerId(), plan.repositionKm(),
-                plan.flightKm(), plan.consumptionPercent(), plan.batteryAtDeparture(), plan.departureAt(),
-                plan.arrivalAt(), plan.waitMinutes(), plan.waitReason(), now);
-        return Optional.of(assignments.save(a));
+        for (var it = flights.entrySet().iterator(); it.hasNext(); ) {
+            var e = it.next();
+            var drone = drones.findById(e.getValue().getFirst().getDroneId()).orElse(null);
+            if (drone == null || drone.getStatus() == DroneStatus.IN_FLIGHT) { // drone đã bay đi, đơn này bị bỏ lại
+                e.getValue().forEach(a -> { a.cancel(now); assigned.remove(a.getOrderId()); });
+                it.remove();
+            }
+        }
+        var members = new java.util.LinkedHashMap<UUID, List<Order>>();
+        var used = new HashMap<UUID, Integer>();
+        flights.forEach((droneId, list) -> {
+            members.put(droneId, new ArrayList<>(list.stream().map(a -> byId.get(a.getOrderId())).toList()));
+            used.put(droneId, list.stream().mapToInt(a -> weightOrMax(weights, a.getOrderId())).sum());
+        });
+
+        var free = waiting.stream().filter(o -> !assigned.contains(o.getId()))
+                .sorted(java.util.Comparator.comparing((Order o) -> weightOrMax(weights, o.getId())).reversed()
+                        .thenComparing(Order::getUpdatedAt)).toList();
+        var unplaced = new ArrayList<Order>();
+        for (Order o : free) {
+            Integer w = weights.get(o.getId());
+            UUID best = null;
+            if (w != null && w < max) {
+                for (var e : members.keySet()) {
+                    int left = max - used.get(e) - w;
+                    if (left >= 0 && (best == null || left < max - used.get(best) - w)) best = e;
+                }
+            }
+            if (best == null) { unplaced.add(o); continue; }
+            members.get(best).add(o);
+            used.merge(best, w, Integer::sum);
+        }
+
+        var loads = unplaced.stream().map(o -> new BatchPlanner.Load(o.getId(), weights.get(o.getId()), o.getUpdatedAt())).toList();
+        var newFlights = new ArrayList<List<Order>>();
+        for (var f : BatchPlanner.pack(loads, max, Duration.ofMinutes(props.batchWindowMinutes()), now, forceDue)) {
+            if (f.due()) newFlights.add(f.loads().stream().map(l -> byId.get(l.orderId())).toList());
+        }
+
+        var existingByOrder = new HashMap<UUID, DroneAssignment>();
+        flights.values().forEach(list -> list.forEach(a -> existingByOrder.put(a.getOrderId(), a)));
+        for (var list : members.values()) planFlight(list, existingByOrder, now);
+        for (var list : newFlights) planFlight(list, existingByOrder, now);
     }
 
-    /** null nếu trạm chưa có tọa độ hợp lệ (không tính được khoảng cách). exceptAssignment: kế hoạch của chính đơn này không chiếm chỗ. */
-    private Plan computePlan(Order order, Instant now, UUID exceptAssignment) {
+    /** Chọn drone cho cả chuyến và ghi cùng một kế hoạch cho mọi đơn trong chuyến. Không gán được thì hủy kế hoạch cũ. */
+    private void planFlight(List<Order> flight, Map<UUID, DroneAssignment> existing, Instant now) {
+        if (flight.isEmpty()) return;
+        Order head = flight.getFirst();
+        Set<UUID> except = flight.stream().map(o -> existing.get(o.getId())).filter(java.util.Objects::nonNull)
+                .map(DroneAssignment::getId).collect(Collectors.toSet());
+        Plan plan = computePlan(head, now, except);
+        if (plan == null || !plan.assignable()) {
+            flight.forEach(o -> { var a = existing.get(o.getId()); if (a != null) a.cancel(now); });
+            return;
+        }
+        UUID flightId = flight.stream().map(o -> existing.get(o.getId())).filter(java.util.Objects::nonNull)
+                .map(DroneAssignment::getFlightId).filter(java.util.Objects::nonNull).findFirst()
+                .orElseGet(UUID::randomUUID);
+        for (Order o : flight) {
+            var a = existing.get(o.getId());
+            if (a == null) a = new DroneAssignment(o.getId(), o.getPickupStationId(), o.getDropoffStationId(), now);
+            a.applyPlan(plan.drone().droneId(), plan.drone().stationId(), plan.chargerId(), plan.repositionKm(),
+                    plan.flightKm(), plan.consumptionPercent(), plan.batteryAtDeparture(), plan.departureAt(),
+                    plan.arrivalAt(), plan.waitMinutes(), plan.waitReason(), now);
+            a.joinFlight(flightId);
+            assignments.save(a);
+        }
+    }
+
+    private Map<UUID, Integer> weightsOf(Collection<UUID> orderIds) {
+        return packages.findByOrderIdIn(orderIds).stream().collect(
+                Collectors.toMap(OrderPackage::getOrderId, OrderPackage::getWeightGrams, (x, y) -> x));
+    }
+
+    /** Đơn chưa biết khối lượng được coi là đầy tải: không ghép với ai. */
+    private int weightOrMax(Map<UUID, Integer> weights, UUID orderId) {
+        return weights.getOrDefault(orderId, props.maxPayloadGrams());
+    }
+
+    /** null nếu trạm chưa có tọa độ hợp lệ (không tính được khoảng cách). exceptAssignments: kế hoạch của chính chuyến này không chiếm chỗ. */
+    private Plan computePlan(Order order, Instant now, Set<UUID> exceptAssignments) {
         var byId = stations.findAllById(java.util.Set.of(order.getPickupStationId(), order.getDropoffStationId())).stream()
                 .collect(Collectors.toMap(Station::getId, Function.identity()));
         Station pickup = byId.get(order.getPickupStationId());
@@ -247,7 +358,7 @@ public class DroneDispatchService {
             return null;
         }
         var active = assignments.findByStatusIn(ACTIVE).stream()
-                .filter(a -> exceptAssignment == null || !a.getId().equals(exceptAssignment)).toList();
+                .filter(a -> !exceptAssignments.contains(a.getId())).toList();
         Set<UUID> busyDrones = active.stream().map(DroneAssignment::getDroneId).collect(Collectors.toSet());
         Set<UUID> reservedChargers = active.stream().map(DroneAssignment::getReservedChargerId)
                 .filter(java.util.Objects::nonNull).collect(Collectors.toSet());
@@ -316,35 +427,62 @@ public class DroneDispatchService {
             String charger = staff && a.getReservedChargerId() != null
                     ? devices.findById(a.getReservedChargerId()).map(ChargingDevice::getCode).orElse(null) : null;
             boolean flying = a.getStatus() != AssignmentStatus.ASSIGNED;
+            var batch = batchOf(a);
             return new DispatchView(order.getId(), status, a.getStatus().name(), true, flying ? 0L : a.getWaitMinutes(),
                     flying ? DispatchPlanner.WAIT_NONE : a.getWaitReason(),
                     flying ? (a.getStatus() == AssignmentStatus.COMPLETED ? "Drone đã đến trạm nhận." : "Drone đang bay tới trạm nhận.")
                             : message(a.getWaitReason()),
                     a.getPlannedDepartureAt(), a.getPlannedArrivalAt(), drone,
                     staff ? names.get(a.getOriginStationId()) : null, staff ? a.getRepositionKm() : null, charger,
-                    SOURCE, now);
+                    SOURCE, now, batch.orders(), staff ? batch.grams() : null, staff ? props.maxPayloadGrams() : null);
         }
         if (!PLANNABLE.contains(order.getStatus())) {
             return new DispatchView(order.getId(), status, "NONE", false, null, null, null, null, null, null, null,
-                    null, null, SOURCE, now);
+                    null, null, SOURCE, now, null, null, null);
         }
         // Chưa phân công: xem trước để biết dự kiến (không lưu gì).
-        Plan plan = drones.count() == 0 ? null : computePlan(order, now, null);
+        Plan plan = drones.count() == 0 ? null : computePlan(order, now, Set.of());
         if (plan == null) {
             return new DispatchView(order.getId(), status, "NONE", false, null, null,
                     drones.count() == 0 ? "Hệ thống chưa có drone." : "Trạm chưa có tọa độ để tính điều phối.",
-                    null, null, null, null, null, null, SOURCE, now);
+                    null, null, null, null, null, null, SOURCE, now, null, null, null);
         }
         if (!plan.assignable()) {
             String key = plan.outcome() == Outcome.NO_CHARGER ? "NO_CHARGER" : "NO_DRONE";
             return new DispatchView(order.getId(), status, key, false, null, key, message(key), null, null, null, null,
-                    null, null, SOURCE, now);
+                    null, null, SOURCE, now, null, null, null);
+        }
+        long batchLeft = batchWaitLeftMinutes(order, now);
+        if (batchLeft > 0) { // đang chờ ghép đơn cùng tuyến: chưa phân công drone
+            return new DispatchView(order.getId(), status, "PLANNED", false, batchLeft, DispatchPlanner.WAIT_BATCHING,
+                    message(DispatchPlanner.WAIT_BATCHING), null, null, null, null, null, null, SOURCE, now,
+                    null, null, staff ? props.maxPayloadGrams() : null);
         }
         return new DispatchView(order.getId(), status, "PLANNED", false, plan.waitMinutes(), plan.waitReason(),
                 message(plan.waitReason()), plan.departureAt(), plan.arrivalAt(),
                 staff ? plan.drone().code() : null,
                 staff ? names.get(plan.drone().stationId()) : null, staff ? plan.repositionKm() : null,
-                staff ? plan.chargerCode() : null, SOURCE, now);
+                staff ? plan.chargerCode() : null, SOURCE, now, null, null, staff ? props.maxPayloadGrams() : null);
+    }
+
+    private record Batch(int orders, int grams) { }
+
+    /** Các đơn đang đi chung drone với đơn này (kể cả chính nó). Chuyến đã hoàn tất không truy lại được: coi là một đơn. */
+    private Batch batchOf(DroneAssignment a) {
+        if (!a.isActive()) return new Batch(1, 0);
+        var mates = assignments.findByStatusIn(ACTIVE).stream()
+                .filter(m -> m.flightKey().equals(a.flightKey())).toList();
+        var weights = weightsOf(mates.stream().map(DroneAssignment::getOrderId).toList());
+        int grams = mates.stream().mapToInt(m -> weightOrMax(weights, m.getOrderId())).sum();
+        return new Batch(mates.size(), grams);
+    }
+
+    /** Số phút còn lại của cửa sổ chờ ghép (0 nếu hết hạn hoặc không dùng cửa sổ chờ). Chỉ tính cho đơn đã nhận kiện. */
+    private long batchWaitLeftMinutes(Order order, Instant now) {
+        if (order.getStatus() != OrderStatus.PREPARING || props.batchWindowMinutes() == 0) return 0;
+        Instant due = order.getUpdatedAt().plus(Duration.ofMinutes(props.batchWindowMinutes()));
+        long seconds = Duration.between(now, due).getSeconds();
+        return seconds <= 0 ? 0 : (seconds + 59) / 60;
     }
 
     static String message(String reason) {
@@ -354,6 +492,8 @@ public class DroneDispatchService {
             case DispatchPlanner.WAIT_DRONE_REPOSITION -> "Drone từ trạm lân cận đang bay tới trạm gửi.";
             case DispatchPlanner.WAIT_DESTINATION_FULL ->
                     "Trạm nhận đang hết chỗ sạc; drone sẽ khởi hành để đến đúng lúc có chỗ.";
+            case DispatchPlanner.WAIT_BATCHING ->
+                    "Đang chờ ghép với các đơn cùng tuyến để drone bay đủ tải; sẽ khởi hành khi đủ tải hoặc hết thời gian chờ.";
             case "NO_CHARGER" -> "Trạm nhận chưa có thiết bị sạc nào nhận được drone.";
             case "NO_DRONE" -> "Hiện chưa có drone đủ pin hoặc khả dụng.";
             default -> "";

@@ -79,6 +79,10 @@ app:
     speed-kmh: 40 # vận tốc bay trung bình (km/h)
     station-wait-minutes: 5 # thời gian chờ trạm cố định (phút), chưa tính theo tải trạm
     
+  dispatch: # Ghép đơn cùng tuyến (cùng trạm gửi và trạm nhận) vào chung một chuyến drone. GIÁ TRỊ DEMO, chờ nhóm chốt.
+    batch-window-minutes: 10 # đơn đã nhận kiện chờ tối đa ngần này phút để ghép; 0 = không chờ. Cần smartdrone.dispatch.auto-sweep=true
+    max-payload-grams: 5000 # tổng khối lượng tối đa các đơn trên một chuyến drone
+
   pickup: # 4.7: mã nhận hàng OTP/QR
     secret: ${APP_PICKUP_SECRET:CHANGE_ME_PICKUP_SECRET_AT_LEAST_32_CHARS} # chạy thật: đặt biến APP_PICKUP_SECRET
     challenge-ttl: PT30M

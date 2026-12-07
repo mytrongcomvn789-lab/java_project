@@ -35,6 +35,8 @@ public final class DispatchPlanner {
     public static final String WAIT_DRONE_CHARGING = "DRONE_CHARGING";
     public static final String WAIT_DRONE_REPOSITION = "DRONE_REPOSITION";
     public static final String WAIT_DESTINATION_FULL = "DESTINATION_FULL";
+    /** Đơn đang chờ ghép với đơn cùng tuyến (chưa phân công drone). */
+    public static final String WAIT_BATCHING = "BATCHING";
 
     private DispatchPlanner() { }
 

@@ -9,8 +9,12 @@ import java.util.UUID;
  *
  * stage: NONE (chưa tới bước điều phối), PLANNED (xem trước, chưa phân công), ASSIGNED, IN_FLIGHT,
  * COMPLETED, NO_DRONE (chưa có drone phù hợp), NO_CHARGER (trạm đích chưa có chỗ sạc nhận được).
+ *
+ * Ghép đơn: batchOrderCount = số đơn đi chung drone (kể cả đơn này, null nếu chưa phân công); batchPayloadGrams
+ * và maxPayloadGrams chỉ nhân viên thấy. waitReason BATCHING = đang chờ ghép đơn cùng tuyến.
  */
 public record DispatchView(UUID orderId, String orderStatus, String stage, boolean assigned, Long waitMinutes,
                            String waitReason, String message, Instant plannedDepartureAt, Instant plannedArrivalAt,
                            String droneCode, String originStationName, Double repositionKm,
-                           String reservedChargerCode, String source, Instant generatedAt) { }
+                           String reservedChargerCode, String source, Instant generatedAt,
+                           Integer batchOrderCount, Integer batchPayloadGrams, Integer maxPayloadGrams) { }
