@@ -80,6 +80,7 @@ public final class RbacPolicy {
             rule(GET, "/v1/orders/{id}/price-preview", DISPATCHER),
             rule(POST, "/v1/orders/{id}/price-proposal", DISPATCHER),
             rule(GET, "/v1/pricing/policy", CUSTOMER, DISPATCHER, STATION_OPERATOR, LOGISTICS_MANAGER, SYSTEM_ADMIN),
+            rule(GET, "/v1/pricing/station-distances", DISPATCHER, LOGISTICS_MANAGER, SYSTEM_ADMIN),
             rule(PUT, "/v1/pricing/policy", SYSTEM_ADMIN),
             rule(GET, "/v1/orders", CUSTOMER, DISPATCHER, STATION_OPERATOR, LOGISTICS_MANAGER),
             rule(GET, "/v1/orders/{id}", CUSTOMER, DISPATCHER, STATION_OPERATOR, LOGISTICS_MANAGER),

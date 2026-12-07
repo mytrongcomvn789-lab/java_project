@@ -222,7 +222,6 @@ export default function OperationsAnalyticsPage() {
         title="Phân tích vận hành bằng AI"
         subtitle="Số liệu lấy từ thống kê chính thức; AI chỉ chọn nhận định có căn cứ, không tự tạo số."
         crumbs={["Trang chủ", "Phân tích vận hành (AI)"]}
-        code="FR-09"
       />
       <p>
         <Link to="/reports">← Về thống kê & báo cáo</Link>

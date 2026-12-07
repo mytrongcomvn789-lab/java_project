@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import type { ReactNode } from "react";
@@ -35,9 +36,56 @@ const restoreSession = (): AuthUser | null => {
   return saved;
 };
 
+// Thông báo giữ qua lần tải lại trang (chỉ trong tab này).
+const SWITCH_NOTICE_KEY = "sd_session_switch_notice";
+
+const takeSwitchNotice = (): string => {
+  try {
+    const notice = sessionStorage.getItem(SWITCH_NOTICE_KEY) ?? "";
+    sessionStorage.removeItem(SWITCH_NOTICE_KEY);
+    return notice;
+  } catch {
+    return "";
+  }
+};
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(restoreSession);
   const [loading] = useState(false);
+  const [switchNotice, setSwitchNotice] = useState(takeSwitchNotice);
+
+  // Các tab dùng chung token trong localStorage. Tab khác đăng nhập tài khoản khác hoặc đăng xuất
+  // thì tab này phải theo ngay, không được tiếp tục gửi yêu cầu bằng token của người khác.
+  const userRef = useRef(user);
+  userRef.current = user;
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.storageArea !== localStorage || (e.key !== userStorage.key && e.key !== null)) return;
+      const current = userRef.current;
+      const next = e.key === null ? null : userStorage.parse(e.newValue);
+      if (current && next && current.id === next.id) {
+        setUser(next); // cùng người, chỉ cập nhật hồ sơ
+        return;
+      }
+      if (!current && !next) return;
+      realtime.disconnect();
+      if (!next) {
+        setUser(null);
+        setSwitchNotice("Bạn đã đăng xuất ở một tab khác.");
+        return;
+      }
+      // Đổi sang người khác: tải lại trang để không còn form hay dữ liệu của tài khoản trước.
+      try {
+        sessionStorage.setItem(SWITCH_NOTICE_KEY,
+          `Tab này đã chuyển sang tài khoản ${next.email} vì bạn vừa đăng nhập ở một tab khác.`);
+      } catch {
+        // Không lưu được thông báo thì vẫn tải lại để dùng đúng tài khoản.
+      }
+      window.location.assign(import.meta.env.BASE_URL);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   // apiClient báo 401 (token hết hạn/không hợp lệ) → đăng xuất
   useEffect(() => {
@@ -102,7 +150,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [user, loading, login, demoLogin, logout, updateProfile],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {switchNotice && (
+        <div role="alert" className="session-switch-notice">
+          <span>{switchNotice}</span>
+          <button type="button" onClick={() => setSwitchNotice("")}>
+            Đóng
+          </button>
+        </div>
+      )}
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth(): AuthContextValue {

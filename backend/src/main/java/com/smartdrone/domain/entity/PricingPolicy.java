@@ -12,9 +12,9 @@ public class PricingPolicy {
     @Id private Integer id = 1;
     @Column(nullable = false) private long revision = 1;
     @Column(nullable = false) private long baseFee = 15000;
-    @Column(nullable = false) private long mediumFee = 5000;
-    @Column(nullable = false) private long bulkyFee = 10000;
-    @Column(nullable = false) private long perKmFee = 3000;
+    @Column(nullable = false) private long mediumFee = 10000;
+    @Column(nullable = false) private long bulkyFee = 25000;
+    @Column(nullable = false) private long perKmFee = 4000;
 
     protected PricingPolicy() { }
     public static PricingPolicy demoDefault() { return new PricingPolicy(); }

@@ -63,6 +63,8 @@ export interface StationSuggestions {
 export interface PriceQuote {
   tier: 'SMALL' | 'MEDIUM' | 'BULKY';
   distanceKm: number;
+  pickupStationName: string | null;
+  dropoffStationName: string | null;
   baseFee: number;
   categoryFee: number;
   distanceFee: number;

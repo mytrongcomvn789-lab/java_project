@@ -1,4 +1,4 @@
-import { ChevronDown, LogOut, Menu, X } from "lucide-react";
+import { ChevronDown, LogOut, Menu, Phone, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import NotificationBell from "../features/notifications/NotificationBell";
@@ -31,6 +31,15 @@ const avatarColor = (seed: string) => {
   const [bg, fg] = AVATAR_COLORS[h % AVATAR_COLORS.length];
   return { background: bg, color: fg };
 };
+
+// Logo Facebook (hình theo Simple Icons, giấy phép CC0); lucide-react không còn icon thương hiệu.
+function FacebookLogo() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z" />
+    </svg>
+  );
+}
 
 // Khung trang gồm: thanh trên cùng, header (logo + menu theo vai trò + tài khoản), thân trang, footer.
 export default function MainLayout() {
@@ -226,6 +235,28 @@ export default function MainLayout() {
             </ul>
           </div>
           <div className="footer-col">
+            <h4>Hỗ trợ khách hàng</h4>
+            <div className="footer-social">
+              <a href="tel:0899989650" title="Gọi hỗ trợ">
+                <span className="footer-social-icon">
+                  <Phone size={22} strokeWidth={1.8} aria-hidden="true" />
+                </span>
+                <span>0899.989.650</span>
+              </a>
+              <a
+                href="https://www.facebook.com/le.hoang.luan.485471"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Mở Facebook trong tab mới"
+              >
+                <span className="footer-social-icon">
+                  <FacebookLogo />
+                </span>
+                <span>Lê Hoàng Luân</span>
+              </a>
+            </div>
+          </div>
+          <div className="footer-col">
             <h4>Tài khoản</h4>
             <ul>
               <li>
@@ -244,12 +275,6 @@ export default function MainLayout() {
                 </button>
               </li>
             </ul>
-          </div>
-        </div>
-        <div className="footer-bottom">
-          <div className="footer-bottom-inner">
-            <span>© {new Date().getFullYear()} SmartDroneDelivery</span>
-            <span>Đồ án SmartDroneDelivery</span>
           </div>
         </div>
       </footer>

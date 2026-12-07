@@ -269,6 +269,28 @@ class AiApiIntegrationTest {
     }
 
     @Test
+    void chatSendsConfiguredRulesAndOrderDetailsWithoutRecipientData() throws Exception {
+        var owner = who(RoleName.CUSTOMER);
+        startChat(owner, null);
+        String general = String.join("\n", provider.lastRequest.contentParts());
+        assertTrue(general.contains("Cân nặng tối đa 5 kg (5000 gram)"), general);
+        assertTrue(general.contains("dài 50 cm x rộng 50 cm x cao 50 cm"), general);
+        assertTrue(general.contains("tối đa 3 lần"), general);
+
+        startChat(owner, orderOf(owner));
+        String parts = String.join("\n", provider.lastRequest.contentParts());
+        assertTrue(parts.contains("pickupStation: AI-A"), parts);
+        assertTrue(parts.contains("dropoffStation: AI-B"), parts);
+        assertTrue(parts.contains("deliveryAttemptsUsed: 0 / tối đa 3"), parts);
+        assertTrue(parts.contains("currentAttempt: chưa xếp lịch giao"), parts);
+        assertTrue(parts.contains("eta: không áp dụng"), parts);
+        assertTrue(parts.contains("(giờ Việt Nam)"), parts);
+        assertFalse(parts.contains("Nguyễn Văn A"));
+        assertFalse(parts.contains("0900000000"));
+        assertFalse(parts.contains("Lê Lợi"));
+    }
+
+    @Test
     void continuingChatUsesCurrentOrderAndCannotSwitchOrders() throws Exception {
         var owner = who(RoleName.CUSTOMER);
         UUID order = orderOf(owner);
@@ -297,7 +319,7 @@ class AiApiIntegrationTest {
         assertEquals(200, response.statusCode(), response.body());
         var result = JSON.readTree(response.body()).path("result");
         assertTrue(result.path("readOnly").asBoolean());
-        assertEquals("functional-rules-2026-11-25-v1", result.path("knowledgeVersion").asString());
+        assertEquals("functional-rules-2026-12-04-v2", result.path("knowledgeVersion").asString());
         assertFalse(provider.lastRequest.systemInstruction().contains("private@example.com"));
         String parts = String.join("\n", provider.lastRequest.contentParts());
         assertFalse(parts.contains("private@example.com"));

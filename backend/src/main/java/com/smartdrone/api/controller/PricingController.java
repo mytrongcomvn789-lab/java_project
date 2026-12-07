@@ -8,13 +8,14 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import java.util.List;
 import com.smartdrone.application.pricing.PricingService;
 import com.smartdrone.domain.entity.PricingPolicy;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 
 @RestController
-@RequestMapping("/v1/pricing/policy")
+@RequestMapping("/v1/pricing")
 public class PricingController {
     private final PricingService pricing;
     public PricingController(PricingService pricing) { this.pricing = pricing; }
@@ -26,13 +27,19 @@ public class PricingController {
     }
     public record UpdatePolicy(@Min(0) long baseFee, @Min(0) long mediumFee,
                                @Min(0) long bulkyFee, @Min(0) long perKmFee) { }
-    @GetMapping
+    @GetMapping("/policy")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<PolicyView> current() {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(PolicyView.from(pricing.currentPolicy()));
     }
-    @PutMapping
+    @GetMapping("/station-distances")
+    @PreAuthorize("hasAnyRole('DISPATCHER','LOGISTICS_MANAGER','SYSTEM_ADMIN')")
+    public ResponseEntity<List<PricingService.StationDistance>> stationDistances() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(pricing.stationDistances());
+    }
+
+    @PutMapping("/policy")
     @PreAuthorize("hasRole('SYSTEM_ADMIN')")
     public ResponseEntity<PolicyView> update(@Valid @RequestBody UpdatePolicy request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())

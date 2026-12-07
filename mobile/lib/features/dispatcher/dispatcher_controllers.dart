@@ -3,8 +3,31 @@ import '../../core/network/api_failure.dart';
 import '../auth/session.dart';
 import '../operator/operator_controllers.dart'
     show OperatorListState, operatorPageSize;
-import '../orders/customer_order_models.dart' show OrderDetail;
+import '../orders/customer_order_models.dart' show OrderDetail, PriceQuote;
 import 'dispatcher_api.dart';
+
+/// Giá tăng chỉ được duyệt khi khách đã đồng ý đúng cặp trạm này và giá chốt
+/// không vượt số tiền khách đã đồng ý (cùng quy tắc với backend).
+bool needsCustomerConsent(
+    OrderDetail order, PriceQuote quote, String pickup, String dropoff) {
+  final current = order.price;
+  if (current == null || quote.totalFee <= current.totalFee) return false;
+  final agreed = order.proposedPrice;
+  final accepted = order.proposedPriceAccepted &&
+      agreed != null &&
+      order.proposedPickupStationId == pickup &&
+      order.proposedDropoffStationId == dropoff &&
+      quote.totalFee <= agreed.totalFee;
+  return !accepted;
+}
+
+/// Đã gửi đúng giá này cho đúng cặp trạm này và khách chưa trả lời.
+bool isProposalPending(
+        OrderDetail order, PriceQuote quote, String pickup, String dropoff) =>
+    !order.proposedPriceAccepted &&
+    order.proposedPrice?.totalFee == quote.totalFee &&
+    order.proposedPickupStationId == pickup &&
+    order.proposedDropoffStationId == dropoff;
 
 /// Ba nhóm đơn điều phối viên xử lý, đúng ba trang của web: chờ duyệt, chờ lên lịch, thất bại.
 const dispatcherStatuses = ['PENDING', 'APPROVED', 'FAILED'];
@@ -233,8 +256,9 @@ class DispatcherDetailController
       } else {
         // 400/422 sai dữ liệu, 409 khác (ví dụ khung giờ đã đầy), mất mạng, 403...: giữ nguyên đơn.
         state = state.copyWith(busy: false, actionError: failure);
-        if (failure.kind == FailureKind.dataConflict)
+        if (failure.kind == FailureKind.dataConflict) {
           await reload(silent: true);
+        }
       }
       return false;
     }

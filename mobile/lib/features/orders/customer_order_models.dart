@@ -229,10 +229,16 @@ class OrderDetail {
       updatedAt: _time(json['updatedAt']));
 }
 
+/// Số tiền VND có dấu chấm ngăn cách hàng nghìn, ví dụ 25.000 đ.
+String formatVnd(int amount) =>
+    '${amount.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')} đ';
+
 class PriceQuote {
   const PriceQuote(
       {required this.tier,
       required this.distanceKm,
+      this.pickupStationName,
+      this.dropoffStationName,
       required this.baseFee,
       required this.categoryFee,
       required this.distanceFee,
@@ -240,6 +246,7 @@ class PriceQuote {
       required this.approximate});
   final String tier;
   final double distanceKm;
+  final String? pickupStationName, dropoffStationName;
   final int baseFee, categoryFee, distanceFee, totalFee;
   final bool approximate;
   String get tierLabel => switch (tier) {
@@ -247,11 +254,12 @@ class PriceQuote {
         'MEDIUM' => 'Hàng trung',
         _ => 'Hàng cồng kềnh'
       };
-  String get totalLabel =>
-      '${totalFee.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')} đ';
+  String get totalLabel => formatVnd(totalFee);
   factory PriceQuote.fromJson(Map<String, dynamic> json) => PriceQuote(
       tier: json['tier'] as String? ?? 'SMALL',
       distanceKm: (json['distanceKm'] as num?)?.toDouble() ?? 0,
+      pickupStationName: json['pickupStationName'] as String?,
+      dropoffStationName: json['dropoffStationName'] as String?,
       baseFee: (json['baseFee'] as num?)?.toInt() ?? 0,
       categoryFee: (json['categoryFee'] as num?)?.toInt() ?? 0,
       distanceFee: (json['distanceFee'] as num?)?.toInt() ?? 0,

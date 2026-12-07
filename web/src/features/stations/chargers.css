@@ -252,6 +252,19 @@
   padding: 8px 12px;
   background: var(--surface);
 }
+.fleet-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.fleet-filters button { border: 1px solid var(--border); border-radius: 20px; background: var(--surface); padding: 7px 12px; cursor: pointer; }
+.fleet-filters button[aria-pressed="true"] { border-color: #087e8b; background: #e7f6f5; color: #075e67; }
+.fleet-filters strong { margin-left: 5px; }
+.idle-drones .fleet-drone { flex: 1 1 220px; max-width: 300px; display: grid; gap: 7px; padding: 12px; }
+.fleet-drone-head { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+.fleet-drone-head span { font-size: 12px; font-weight: 700; color: #496044; text-align: right; }
+.fleet-drone--charging .fleet-drone-head span { color: #a15a12; }
+.fleet-drone--in_flight .fleet-drone-head span { color: #087e8b; }
+.fleet-drone--maintenance .fleet-drone-head span { color: #a13d3d; }
+.fleet-battery { height: 6px; border-radius: 6px; background: #e6e9e5; overflow: hidden; }
+.fleet-battery > span { display: block; height: 100%; background: #5f9c56; }
+.fleet-mission { display: grid; gap: 3px; padding-top: 6px; border-top: 1px solid var(--border); font-size: 12px; }
 
 /* Tình trạng sẵn sàng: nhóm khung giờ */
 .slot-legend {

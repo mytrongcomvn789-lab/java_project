@@ -318,7 +318,7 @@ export default function AssistantPage() {
   if (isDemo) {
     return (
       <>
-        <PageHeader title="Trợ lý AI" crumbs={["Trang chủ", "Trợ lý AI"]} code="FR-10" />
+        <PageHeader title="Trợ lý AI" crumbs={["Trang chủ", "Trợ lý AI"]} />
         <div className="customer-area">
           <div className="card customer-notice">Hãy đăng nhập bằng tài khoản thật để dùng trợ lý AI.</div>
         </div>
@@ -335,7 +335,6 @@ export default function AssistantPage() {
         title="Trợ lý AI"
         subtitle="Hỏi đáp chỉ đọc. Trợ lý không thể hủy, sửa hay xác nhận đơn."
         crumbs={["Trang chủ", "Trợ lý AI"]}
-        code="FR-10"
       />
       <div className="assistant-shell">
         <aside className={`assistant-side${showHistory ? " is-open" : ""}`} aria-label="Lịch sử hỏi đáp">

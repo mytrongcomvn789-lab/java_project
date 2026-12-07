@@ -108,11 +108,13 @@ export default function HomePage() {
           <div className="stats">
             {STATS.map(({ label, key, icon: Icon }) => (
               <div className="card stat" key={label}>
-                <span className="stat-icon">
-                  <Icon size={20} strokeWidth={2} />
-                </span>
-                <span className="muted">{label}</span>
-                <strong>{stats ? stats[key] : "—"}</strong>
+                <div className="stat-heading">
+                  <span className="stat-icon">
+                    <Icon size={20} strokeWidth={2} />
+                  </span>
+                  <strong className="stat-label">{label}</strong>
+                </div>
+                <strong className="stat-value">{stats ? stats[key] : "—"}</strong>
               </div>
             ))}
           </div>
@@ -136,9 +138,6 @@ export default function HomePage() {
           >
             <span className="feature-icon">
               <i.icon size={22} strokeWidth={1.8} />
-            </span>
-            <span className="muted" style={{ fontSize: 11 }}>
-              {i.code}
             </span>
             <h4>{i.label}</h4>
             <p className="muted">{i.summary}</p>

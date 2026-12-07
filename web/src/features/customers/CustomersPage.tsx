@@ -70,7 +70,7 @@ export default function CustomersPage() {
 
   const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE));
   return <div className="customers-page">
-    <PageHeader title="Khách hàng" subtitle="Tra cứu và cập nhật thông tin liên hệ của khách hàng." crumbs={["Trang chủ", "Khách hàng"]} code="FR-03" />
+    <PageHeader title="Khách hàng" subtitle="Tra cứu và cập nhật thông tin liên hệ của khách hàng." crumbs={["Trang chủ", "Khách hàng"]} />
     <section className="card customers-toolbar">
       <label htmlFor="customer-search">Tìm theo tên, email hoặc số điện thoại</label>
       <div><input id="customer-search" type="search" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder="Nhập thông tin khách hàng" />

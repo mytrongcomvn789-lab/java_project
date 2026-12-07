@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { orderService, type PriceQuote } from '../../lib/orderService';
 import PriceBreakdown from './PriceBreakdown';
 import AddressPicker from '../addresses/AddressPicker';
@@ -62,6 +62,17 @@ export default function OrderForm({
   const [quote, setQuote] = useState<PriceQuote | null>(null);
 
   const values = { pickupAddressId: pickupAddress?.id ?? null, addressId: address?.id ?? null, pkg };
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Đưa người dùng tới mục lỗi đầu tiên thay vì chỉ báo chung ở cuối trang.
+  function focusFirstError() {
+    requestAnimationFrame(() => {
+      const first = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [role="alert"]');
+      if (!first) return;
+      first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (first.matches('input, select, textarea')) first.focus({ preventScroll: true });
+    });
+  }
 
   async function goReview(e: FormEvent) {
     e.preventDefault();
@@ -70,6 +81,7 @@ export default function OrderForm({
     setFormError('');
     if (hasOrderErrors(found)) {
       setFormError('Vui lòng kiểm tra lại các mục báo lỗi.');
+      focusFirstError();
       return;
     }
     setQuoting(true);
@@ -106,7 +118,10 @@ export default function OrderForm({
             (api?.status ? '' : ' Bạn có thể gửi lại, hệ thống sẽ không tạo đơn trùng.'),
         );
       }
-      if (hasOrderErrors(fieldErrors)) setStep('edit');
+      if (hasOrderErrors(fieldErrors)) {
+        setStep('edit');
+        focusFirstError();
+      }
     } finally {
       setSubmitting(false);
     }
@@ -167,7 +182,7 @@ export default function OrderForm({
     );
   }
     return (
-    <form className="customer-area" onSubmit={(event) => { void goReview(event); }} noValidate>
+    <form ref={formRef} className="customer-area" onSubmit={(event) => { void goReview(event); }} noValidate>
       <AddressPicker
         value={pickupAddress?.id ?? null}
         onChange={setPickupAddress}
@@ -175,22 +190,22 @@ export default function OrderForm({
         description="Nơi nhân viên sẽ đến lấy kiện hàng. Chọn từ sổ địa chỉ của bạn."
         inputName="pickupAddress"
       />
-      {errors.pickup && (
-        <p role="alert" className="customer-error">
-          {errors.pickup}
-        </p>
-      )}
       {currentPickup && (
         <p className="muted">
           Nơi lấy hàng hiện tại của đơn: {currentPickup.name} · {currentPickup.phone} ·{' '}
           {currentPickup.addressLine}. Hãy chọn lại địa chỉ để lưu thay đổi.
         </p>
       )}
+      {errors.pickup && (
+        <p role="alert" className="customer-error">
+          {errors.pickup}
+        </p>
+      )}
 
       <AddressPicker
         value={address?.id ?? null}
         onChange={setAddress}
-        title="Địa chỉ giao hàng"
+        title="Thông tin người nhận"
         description="Thông tin người nhận và nơi giao kiện hàng. Chọn từ sổ địa chỉ của bạn."
         inputName="deliveryAddress"
       />
@@ -215,6 +230,9 @@ export default function OrderForm({
           {formError}
         </div>
       )}
+      <p className="muted">
+        Bước tiếp theo: hệ thống tính phí giao dự kiến để bạn xem lại trước khi gửi. Đơn chưa được gửi ở bước này.
+      </p>
       <div className="customer-actions">
         <button type="submit" className="customer-primary" disabled={quoting}>
           {quoting ? 'Đang tính phí…' : 'Xem giá và kiểm tra đơn'}

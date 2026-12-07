@@ -556,6 +556,21 @@ const _png = <int>[
 
 void feeTests() {
   group('Báo giá từ server', () {
+    test('đọc cặp trạm dự kiến trong báo giá', () {
+      final quote = PriceQuote.fromJson({
+        'tier': 'SMALL',
+        'distanceKm': 12,
+        'baseFee': 15000,
+        'categoryFee': 0,
+        'distanceFee': 41000,
+        'totalFee': 56000,
+        'pickupStationName': 'Trạm Bến Thành',
+        'dropoffStationName': 'Trạm Thủ Đức',
+      });
+      expect(quote.pickupStationName, 'Trạm Bến Thành');
+      expect(quote.dropoffStationName, 'Trạm Thủ Đức');
+      expect(quote.totalFee, 56000);
+    });
     test('hiển thị loại kiện và định dạng tổng tiền', () {
       const price = PriceQuote(
           tier: 'MEDIUM',

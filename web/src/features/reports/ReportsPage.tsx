@@ -63,7 +63,7 @@ export default function ReportsPage() {
 
   return (
     <div>
-      <PageHeader title="Thống kê & báo cáo" subtitle="Báo cáo theo bộ lọc chung của thống kê; dữ liệu do backend tổng hợp." crumbs={["Trang chủ", "Thống kê & báo cáo"]} code="FR-09" />
+      <PageHeader title="Thống kê & báo cáo" subtitle="Báo cáo theo bộ lọc chung của thống kê; dữ liệu do backend tổng hợp." crumbs={["Trang chủ", "Thống kê & báo cáo"]} />
       <p><Link to="/ai-analytics">Phân tích vận hành bằng AI →</Link></p>
       <section className="card report-filters">
         <div className="report-filter-grid">

@@ -3,6 +3,8 @@ import { ApiRequestError } from '../../lib/apiClient';
 import { orderService, type OrderDetail, type StationCandidate, type StationSuggestions } from '../../lib/orderService';
 import type { PriceQuote } from '../../lib/orderService';
 
+const money = (value: number) => `${value.toLocaleString('vi-VN')} ₫`;
+
 const optionLabel = (c: StationCandidate) =>
   `${c.name}${c.distanceKm != null ? ` · cách ${c.distanceKm.toFixed(1)} km` : ' · chưa có tọa độ'}`;
 
@@ -25,6 +27,7 @@ export default function OrderReviewActions({ order, onReviewed, onReload }: Prop
   const [dropoffStation, setDropoffStation] = useState('');
   const [pricePreview, setPricePreview] = useState<PriceQuote | null>(null);
   const [priceLoading, setPriceLoading] = useState(false);
+  const [priceError, setPriceError] = useState('');
 
   // Nạp trạm gợi ý; mặc định chọn sẵn trạm hệ thống đã gợi ý lúc tạo đơn.
   useEffect(() => {
@@ -50,17 +53,40 @@ export default function OrderReviewActions({ order, onReviewed, onReload }: Prop
     };
   }, [order.id, order.version]);
 
+  // Mỗi lần đổi trạm: bỏ giá, lỗi và trạng thái chờ của cặp trạm trước rồi tính lại.
   useEffect(() => {
     setPricePreview(null);
+    setPriceError('');
+    setPriceLoading(false);
     if (!pickupStation || !dropoffStation || pickupStation === dropoffStation || !order.price) return;
     let active = true;
     setPriceLoading(true);
     orderService.pricePreview(order.id, pickupStation, dropoffStation)
       .then((price) => { if (active) setPricePreview(price); })
-      .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : 'Không tính được giá mới.'); })
+      .catch((e: unknown) => { if (active) setPriceError(e instanceof Error ? e.message : 'Không tính được giá theo trạm đã chọn.'); })
       .finally(() => { if (active) setPriceLoading(false); });
     return () => { active = false; };
   }, [order.id, order.price, pickupStation, dropoffStation]);
+
+  const sameProposedStations = order.proposedPickupStationId === pickupStation
+    && order.proposedDropoffStationId === dropoffStation;
+  // Giá tăng chỉ được duyệt khi khách đã đồng ý đúng cặp trạm này và giá không vượt mức đã đồng ý.
+  const acceptedForChosenStations = order.proposedPriceAccepted && sameProposedStations
+    && !!pricePreview && !!order.proposedPrice
+    && pricePreview.totalFee <= order.proposedPrice.totalFee;
+  const priceIncrease = order.price && pricePreview ? pricePreview.totalFee - order.price.totalFee : 0;
+  // Đã gửi đúng giá này cho đúng cặp trạm này, khách chưa trả lời: không gửi lại.
+  const proposalPending = !order.proposedPriceAccepted && sameProposedStations
+    && !!pricePreview && order.proposedPrice?.totalFee === pricePreview.totalFee;
+  const needsCustomerConsent = choice === 'approve' && priceIncrease > 0
+    && !acceptedForChosenStations && !proposalPending;
+
+  // Lý do chưa bấm được nút duyệt, hiện ngay dưới ô chọn trạm.
+  const stationHint = !pickupStation || !dropoffStation
+    ? 'Chọn đủ trạm gửi và trạm nhận.'
+    : pickupStation === dropoffStation ? 'Trạm gửi và trạm nhận phải khác nhau.' : '';
+  const approveBlocked = !!stationHint || proposalPending
+    || (!!order.price && (priceLoading || !pricePreview));
 
   async function confirm() {
     if (!choice || inFlight.current || mustReload) return;
@@ -76,6 +102,7 @@ export default function OrderReviewActions({ order, onReviewed, onReload }: Prop
       setError('Trạm gửi và trạm nhận phải khác nhau.');
       return;
     }
+    if (choice === 'approve' && approveBlocked) return;
     if (!order.etag) {
       setError('Chưa lấy được phiên bản đơn. Hãy tải lại trước khi xử lý.');
       setMustReload(true);
@@ -85,9 +112,7 @@ export default function OrderReviewActions({ order, onReviewed, onReload }: Prop
     setBusy(true);
     setError('');
     try {
-      if (choice === 'approve' && order.price && pricePreview && pricePreview.totalFee > order.price.totalFee
-          && !(order.proposedPriceAccepted && order.proposedPickupStationId === pickupStation
-            && order.proposedDropoffStationId === dropoffStation)) {
+      if (needsCustomerConsent) {
         const proposed = await orderService.proposePrice(order.id, order.etag, pickupStation, dropoffStation);
         onReviewed(proposed, 'Đã gửi giá mới cho khách xác nhận; đơn vẫn chờ duyệt.');
         return;
@@ -152,13 +177,35 @@ export default function OrderReviewActions({ order, onReviewed, onReload }: Prop
                 ))}
               </div>
             )}
-            {choice === 'approve' && order.price && <p>
-              Phí đã báo: {order.price.totalFee.toLocaleString('vi-VN')} ₫.
-              {priceLoading ? ' Đang tính giá theo trạm đã chọn…' : pricePreview
-                ? ` Giá theo trạm đã chọn: ${pricePreview.totalFee.toLocaleString('vi-VN')} ₫.` : ''}
-              {pricePreview && pricePreview.totalFee > order.price.totalFee &&
-                !order.proposedPriceAccepted && ' Giá tăng: gửi khách xác nhận trước khi duyệt.'}
-            </p>}
+            {choice === 'approve' && stationHint && <p className="muted" role="status">{stationHint}</p>}
+            {choice === 'approve' && order.price && !stationHint && (
+              <dl className="review-price" aria-live="polite">
+                <div><dt>Phí đã báo</dt><dd>{money(order.price.totalFee)}</dd></div>
+                <div>
+                  <dt>Giá theo trạm đã chọn</dt>
+                  <dd>{priceLoading ? 'Đang tính…' : pricePreview ? money(pricePreview.totalFee) : '—'}</dd>
+                </div>
+                {pricePreview && priceIncrease !== 0 && (
+                  <div>
+                    <dt>Chênh lệch</dt>
+                    <dd><strong>{priceIncrease > 0 ? '+' : '−'}{money(Math.abs(priceIncrease))}</strong></dd>
+                  </div>
+                )}
+              </dl>
+            )}
+            {choice === 'approve' && priceError && <p role="alert">{priceError}</p>}
+            {choice === 'approve' && proposalPending && order.proposedPrice && (
+              <p role="status">
+                Đã gửi giá {money(order.proposedPrice.totalFee)} cho cặp trạm này, đang chờ khách đồng ý.
+                Bạn có thể chọn cặp trạm khác hoặc từ chối đơn.
+              </p>
+            )}
+            {choice === 'approve' && acceptedForChosenStations && priceIncrease > 0 && (
+              <p role="status">Khách đã đồng ý giá mới cho cặp trạm này. Có thể duyệt.</p>
+            )}
+            {choice === 'approve' && needsCustomerConsent && (
+              <p role="status">Giá tăng so với phí đã báo: cần gửi cho khách đồng ý trước khi duyệt.</p>
+            )}
             {choice === 'reject' && (
               <label className="customer-field">
                 <span>Lý do từ chối (bắt buộc, tối đa 500 ký tự)</span>
@@ -168,9 +215,8 @@ export default function OrderReviewActions({ order, onReviewed, onReload }: Prop
               </label>
             )}
             <div className="customer-actions">
-              <button type="submit" className="customer-primary" disabled={choice === 'approve' && !!order.price && (priceLoading || !pricePreview)}>
-                {busy ? 'Đang xử lý…' : choice === 'approve' && pricePreview && order.price &&
-                  pricePreview.totalFee > order.price.totalFee && !order.proposedPriceAccepted
+              <button type="submit" className="customer-primary" disabled={choice === 'approve' && approveBlocked}>
+                {busy ? 'Đang xử lý…' : needsCustomerConsent
                   ? 'Gửi giá mới cho khách' : choice === 'approve' ? 'Xác nhận duyệt' : 'Xác nhận từ chối'}
               </button>
               <button type="button" onClick={() => { setChoice(null); setError(''); }}>Quay lại</button>

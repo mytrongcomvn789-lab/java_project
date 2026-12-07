@@ -113,8 +113,7 @@ h3 {
 .topbar-inner,
 .site-header-inner,
 .container,
-.footer-inner,
-.footer-bottom-inner {
+.footer-inner {
   width: 100%;
   max-width: 1320px;
   margin: 0 auto;
@@ -310,7 +309,7 @@ h3 {
 }
 .footer-inner {
   display: grid;
-  grid-template-columns: 1.4fr 1fr 1fr;
+  grid-template-columns: 1.4fr 1fr 1fr 1fr;
   gap: 40px;
   padding-top: 48px;
   padding-bottom: 40px;
@@ -356,18 +355,42 @@ h3 {
 .footer-col small {
   color: #8fc1c8;
 }
-.footer-bottom {
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-  font-size: 13px;
-  color: #8fc1c8;
-}
-.footer-bottom-inner {
-  display: flex;
-  justify-content: space-between;
+/* Nút liên hệ hỗ trợ dạng biểu tượng (điện thoại, Facebook) */
+.footer-social {
+  display: grid;
   gap: 12px;
-  flex-wrap: wrap;
-  padding-top: 16px;
-  padding-bottom: 16px;
+}
+.footer-social a {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: #cfe7ea;
+  width: fit-content;
+}
+.footer-social-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  transition: background 0.15s, color 0.15s;
+}
+.footer-social a:hover,
+.footer-social a:focus-visible {
+  color: var(--teal-bright);
+}
+.footer-social a:hover .footer-social-icon,
+.footer-social a:focus-visible .footer-social-icon {
+  background: rgba(255, 255, 255, 0.18);
+}
+/* Bốn cột footer: màn vừa thì xếp hai cột, màn nhỏ (≤700px) một cột */
+@media (max-width: 1000px) {
+  .footer-inner {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 1180px) {
@@ -422,8 +445,7 @@ h3 {
   .topbar-inner,
   .site-header-inner,
   .container,
-  .footer-inner,
-  .footer-bottom-inner {
+  .footer-inner {
     padding-left: 16px;
     padding-right: 16px;
   }
@@ -558,7 +580,16 @@ h3 {
   flex-direction: column;
   gap: 8px;
 }
-.stat strong {
+.stat-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.stat-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+.stat-value {
   font-size: 36px;
 }
 .api-status {
@@ -992,3 +1023,29 @@ main button:not([class]):disabled { opacity: .55; cursor: not-allowed; }
 .badge, .status-badge, [class*="badge"] { white-space: nowrap; }
 /* Dòng chú thích dưới bộ lọc cách đều với thẻ KPI */
 main > p.muted, main section > p.muted { margin: 12px 0; }
+
+/* Thông báo khi tab khác đổi tài khoản hoặc đăng xuất */
+.session-switch-notice {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  background: #fff4d6;
+  color: #5c4200;
+  border-bottom: 1px solid #f0d58a;
+  font-size: 14px;
+}
+.session-switch-notice button {
+  background: none;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  padding: 2px 10px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}

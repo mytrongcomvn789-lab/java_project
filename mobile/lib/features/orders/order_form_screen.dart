@@ -122,16 +122,17 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (quote.pickupStationName != null && quote.dropoffStationName != null)
+                      Text('Trạm dự kiến: ${quote.pickupStationName} → ${quote.dropoffStationName}'),
                     Text('Loại kiện: ${quote.tierLabel}'),
-                    Text('Quãng đường dự kiến: ${quote.distanceKm} km'),
+                    Text('Giữa trạm gửi và trạm nhận: ${quote.distanceKm} km'),
                     Text('Phí cơ bản: ${quote.baseFee} đ'),
                     Text('Phụ phí loại kiện: ${quote.categoryFee} đ'),
                     Text('Phí quãng đường: ${quote.distanceFee} đ'),
                     const SizedBox(height: 8),
                     Text('Tổng dự kiến: ${quote.totalLabel}',
                         style: const TextStyle(fontWeight: FontWeight.bold)),
-                    if (quote.approximate)
-                      const Text('Khoảng cách tạm tính do thiếu tọa độ trạm.'),
+                    const Text('Đơn giá mỗi km giảm sau mốc 5 và 15 km; tổng cước vẫn tăng theo quãng đường.'),
                   ]),
               actions: [
                 TextButton(

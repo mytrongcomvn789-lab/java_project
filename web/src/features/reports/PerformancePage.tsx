@@ -59,7 +59,7 @@ export default function PerformancePage() {
 
   return (
     <div className="performance-page">
-      <PageHeader title="Hiệu suất hoạt động" subtitle="Tải và số kiện đang xử lý tại từng trạm trong khung giờ hiện tại." crumbs={["Trang chủ", "Hiệu suất hoạt động"]} code="FR-09" />
+      <PageHeader title="Hiệu suất hoạt động" subtitle="Tải và số kiện đang xử lý tại từng trạm trong khung giờ hiện tại." crumbs={["Trang chủ", "Hiệu suất hoạt động"]} />
       <section className="card performance-toolbar">
         <label>Trạng thái trạm
           <select value={status} onChange={(event) => setStatus(event.target.value as StationStatus | "")}>
