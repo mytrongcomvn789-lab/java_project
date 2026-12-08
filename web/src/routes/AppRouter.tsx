@@ -1,4 +1,4 @@
-import { Routes, Route } from "react-router-dom";
+import { Navigate, Routes, Route } from "react-router-dom";
 import AuthLayout from "../layouts/AuthLayout";
 import DroneDispatchBoardPage from "../features/stations/DroneDispatchBoardPage";
 import StationChargersPage from "../features/stations/StationChargersPage";
@@ -7,9 +7,6 @@ import MainLayout from "../layouts/MainLayout";
 import StationParcelsPage from "../features/orders/StationParcelsPage";
 import StationReceiptPage from "../features/orders/StationReceiptPage";
 import OrdersPage from "../features/orders/OrdersPage";
-import DispatchRequestsPage from "../features/orders/DispatchRequestsPage";
-import DispatchSchedulePage from "../features/orders/DispatchSchedulePage";
-import DispatchFailuresPage from "../features/orders/DispatchFailuresPage";
 import StationAvailabilityPage from "../features/stations/StationAvailabilityPage";
 import OrderDetailPage from "../features/orders/OrderDetailPage";
 import CreateOrderPage from "../features/orders/CreateOrderPage";
@@ -29,12 +26,14 @@ import PlaceholderPage from "../components/ui/PlaceholderPage";
 import { PLACEHOLDER_PATHS } from "../lib/navigation";
 import AddressesPage from "../features/addresses/AddressesPage";
 import "../features/addresses/customer.css";
+// Bộ giao diện chung (tiêu đề trang, thẻ, chip lọc, dòng danh sách, cửa sổ) cho cả 5 vai trò.
+import "../features/home/customer-home.css";
+import "../features/customer/customer-pages.css";
 import PackageFormPreviewPage from "../features/packages/PackageFormPreviewPage";
 import StationsPage from "../features/stations/StationsPage";
 import ReportsPage from "../features/reports/ReportsPage";
 import DashboardPage from "../features/dashboard/DashboardPage";
 import PerformancePage from "../features/reports/PerformancePage";
-import CustomersPage from "../features/customers/CustomersPage";
 import AssistantPage from "../features/assistant/AssistantPage";
 import OperationsAnalyticsPage from "../features/reports/OperationsAnalyticsPage";
 // Task 2.6 sẽ bọc thêm RoleRoute (chặn theo vai trò) bên trong nhóm RequireAuth.
@@ -51,9 +50,10 @@ export default function AppRouter() {
           <Route path="/" element={<HomePage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/deliveries" element={<OrdersPage key="all-orders" />} />
-          <Route path="/dispatch/requests" element={<DispatchRequestsPage />} />
-          <Route path="/dispatch/schedule" element={<DispatchSchedulePage />} />
-          <Route path="/dispatch/failures" element={<DispatchFailuresPage />} />
+          {/* Đường dẫn cũ của điều phối: nay là chip trạng thái trên trang Đơn hàng. */}
+          <Route path="/dispatch/requests" element={<Navigate to="/deliveries?status=PENDING" replace />} />
+          <Route path="/dispatch/schedule" element={<Navigate to="/deliveries?status=APPROVED" replace />} />
+          <Route path="/dispatch/failures" element={<Navigate to="/deliveries?status=FAILED" replace />} />
           <Route path="/station/availability" element={<StationAvailabilityPage />} />
           <Route path="/deliveries/new" element={<CreateOrderPage />} />
           <Route path="/deliveries/:id" element={<OrderDetailPage />} />
@@ -77,9 +77,6 @@ export default function AppRouter() {
           <Route element={<RequireRole roles={["CUSTOMER"]} />}>
             <Route path="/assistant" element={<AssistantPage />} />
           </Route>
-          <Route element={<RequireRole roles={["DISPATCHER"]} />}>
-            <Route path="/customers" element={<CustomersPage />} />
-          </Route>
           <Route element={<RequireRole roles={["LOGISTICS_MANAGER"]} />}>
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/reports" element={<ReportsPage />} />
@@ -102,7 +99,7 @@ export default function AppRouter() {
               element={<PackageFormPreviewPage />}
             />
           )}
-          {PLACEHOLDER_PATHS.filter((p) => p !== "/deliveries/new" && p !== "/performance" && p !== "/customers").map((p) => (
+          {PLACEHOLDER_PATHS.filter((p) => p !== "/deliveries/new" && p !== "/performance").map((p) => (
             <Route key={p} path={p} element={<PlaceholderPage />} />
           ))}
         </Route>

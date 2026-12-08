@@ -22,6 +22,18 @@ interface SlotChoice {
   free: number;
 }
 
+// Gom khung giờ theo buổi cho dễ chọn (giờ Việt Nam lấy từ nhãn "HH:MM – HH:MM").
+const PARTS = [
+  { key: 'night', label: 'Rạng sáng', from: 0 },
+  { key: 'morning', label: 'Sáng', from: 6 },
+  { key: 'afternoon', label: 'Chiều', from: 12 },
+  { key: 'evening', label: 'Tối', from: 18 },
+] as const;
+const partOf = (label: string) => {
+  const h = Number(label.slice(0, 2));
+  return [...PARTS].reverse().find((p) => h >= p.from)?.key ?? 'night';
+};
+
 export default function OrderScheduleActions({ order, onScheduled, onReload }: Props) {
   const today = useMemo(() => todayInVietnam(), []);
   const [date, setDate] = useState(today);
@@ -180,30 +192,26 @@ export default function OrderScheduleActions({ order, onScheduled, onReload }: P
               {choices.length === 0 ? (
                 <p>Không còn khung giờ trống trong ngày này. Hãy chọn ngày khác.</p>
               ) : (
-                <div
-                  role="group"
-                  aria-label="Khung giờ còn chỗ"
-                  style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '8px 0' }}
-                >
-                  {choices.map((c) => (
-                    <button
-                      key={c.iso}
-                      type="button"
-                      aria-pressed={c.iso === selected}
-                      disabled={busy}
-                      onClick={() => setSelected(c.iso)}
-                      style={{
-                        padding: '8px 12px',
-                        borderRadius: 8,
-                        border: c.iso === selected ? '2px solid currentColor' : '1px solid #999',
-                        fontWeight: c.iso === selected ? 600 : 400,
-                      }}
-                    >
-                      {c.label}
-                      <br />
-                      <small>còn {c.free} chỗ</small>
-                    </button>
-                  ))}
+                <div className="slot-groups">
+                  {PARTS.map((part) => {
+                    const list = choices.filter((c) => partOf(c.label) === part.key);
+                    if (!list.length) return null;
+                    return (
+                      <div key={part.key} className="slot-group" role="group" aria-label={`Khung giờ ${part.label}`}>
+                        <span className="slot-part">{part.label}</span>
+                        <div className="slot-list">
+                          {list.map((c) => (
+                            <button key={c.iso} type="button" aria-pressed={c.iso === selected} disabled={busy}
+                              className={`slot ${c.iso === selected ? 'on' : ''}`} title={`${c.label} · còn ${c.free} chỗ`}
+                              onClick={() => setSelected(c.iso)}>
+                              {c.label.split(' – ')[0]}
+                              <small>{c.free} chỗ</small>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
               <div className="customer-actions">

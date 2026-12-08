@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import PageHeader from '../../components/ui/PageHeader';
+import { OrderViewLink } from './OrderQuickViewDialog';
 import PackageSummary from '../packages/PackageSummary';
 import { useAuth } from '../auth/AuthContext';
 import { ApiRequestError } from '../../lib/apiClient';
@@ -72,7 +73,7 @@ export default function StationReceiptPage() {
             <p>Mã kiện: {data.packageId ?? 'Chưa có kiện'}</p>
             {data.attempt && <p>Lần giao {data.attempt.attemptNo} · {data.attempt.id}<br />
               Khung giao: {when(data.attempt.slotStart)} – {when(data.attempt.slotEnd)}</p>}
-            <Link to={`/deliveries/${data.order.id}`}>Xem đầy đủ thông tin đơn</Link>
+            <OrderViewLink orderId={data.order.id}>Xem đầy đủ thông tin đơn</OrderViewLink>
           </section>
           {data.order.package && <PackageSummary value={data.order.package} />}
           {data.order.status === 'SCHEDULED' ? !data.attempt || !data.packageId ?

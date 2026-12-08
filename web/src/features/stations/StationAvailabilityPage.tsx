@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import PageHeader from "../../components/ui/PageHeader";
 import {
   stationService,
   type Station,
@@ -17,7 +16,6 @@ import {
 } from "../../lib/scheduleService";
 import { useAuth } from "../auth/AuthContext";
 import ChargerIcon from "./ChargerIcon";
-import "./stations.css";
 import "./chargers.css";
 
 const STATUS_LABELS: Record<StationStatus, string> = {
@@ -109,179 +107,124 @@ export default function StationAvailabilityPage() {
   const slotsOf = data?.slots ?? [];
   const current = slotsOf.find((s) => kindOf(s) === "now");
   const upcoming = slotsOf.filter((s) => ["open", "full"].includes(kindOf(s)));
-  const others = slotsOf.filter((s) => ["past", "closed"].includes(kindOf(s)));
   const fullCount = upcoming.filter((s) => kindOf(s) === "full").length;
-  const renderSlot = (slot: AvailabilitySlot) => {
-    const kind = kindOf(slot);
-    return (
-      <div
-        key={String(slot.slotStart)}
-        className={`slot ${kind === "now" ? (slot.free === 0 ? "full" : "open") : kind} ${kind === "now" ? "now" : ""}`}
-      >
-        <strong>
-          {formatSlotTime(slot.slotStart)} – {formatSlotTime(slot.slotEnd)}
-        </strong>
-        <span>
-          Đã giữ {slot.used} / {data?.capacity}
-        </span>
-        <small>
-          {kind === "now"
-            ? "Đang diễn ra"
-            : kind === "past"
-              ? "Đã qua"
-              : kind === "closed"
-                ? "Ngoài thời gian đặt lịch"
-                : kind === "full"
-                  ? "Đã đầy"
-                  : `Còn ${slot.free} chỗ`}
-        </small>
-      </div>
-    );
-  };
+  // 48 khung giờ gom theo buổi (giờ Việt Nam lấy từ nhãn HH:MM).
+  const PARTS = [
+    { label: "Rạng sáng", from: 0, to: 6 },
+    { label: "Sáng", from: 6, to: 12 },
+    { label: "Chiều", from: 12, to: 18 },
+    { label: "Tối", from: 18, to: 24 },
+  ];
+  const hourOf = (slot: AvailabilitySlot) => Number(formatSlotTime(slot.slotStart).slice(0, 2));
+  const KIND_TEXT = { now: "Đang diễn ra", past: "Đã qua", closed: "Ngoài thời gian đặt lịch", full: "Đã đầy", open: "Còn chỗ" };
 
   return (
-    <div className="stations-page">
-      <PageHeader
-        title="Tình trạng sẵn sàng"
-        subtitle="Chỗ còn trống của trạm theo từng khung giờ trong ngày."
-        crumbs={["Trang chủ", "Tình trạng sẵn sàng"]}
-      />
+    <div className="ch cx">
+      <header className="cx-head">
+        <div>
+          <h1>Tình trạng sẵn sàng</h1>
+          <p>Chỗ còn trống của trạm theo từng khung giờ trong ngày (giờ Việt Nam)</p>
+        </div>
+      </header>
 
-      <div className="station-toolbar">
-        <label className="station-filter" htmlFor="availability-station">
-          <span>Trạm</span>
-          <select
-            id="availability-station"
-            value={stationId}
-            onChange={(event) => setStationId(event.target.value)}
-          >
-            {(stations ?? []).map((station) => (
-              <option key={station.id} value={station.id}>
-                {station.name}
-              </option>
-            ))}
+      <section className="ch-card av-toolbar" aria-label="Chọn trạm và ngày">
+        <div className="ch-field">
+          <label htmlFor="availability-station">Trạm</label>
+          <select id="availability-station" value={stationId} onChange={(event) => setStationId(event.target.value)}>
+            {(stations ?? []).map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}
           </select>
-        </label>
-        <label className="station-filter" htmlFor="availability-date">
-          <span>Ngày (giờ Việt Nam)</span>
-          <input
-            id="availability-date"
-            type="date"
-            value={date}
-            onChange={(event) => setDate(event.target.value)}
-          />
-        </label>
-        <button
-          type="button"
-          className="station-reload"
-          disabled={loading}
-          onClick={() => setRevision((value) => value + 1)}
-        >
+        </div>
+        <div className="ch-field">
+          <label htmlFor="availability-date">Ngày</label>
+          <input id="availability-date" type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+        </div>
+        <button type="button" className="ch-btn ghost" disabled={loading} onClick={() => setRevision((value) => value + 1)}>
           {loading ? "Đang tải…" : "Tải lại"}
         </button>
-      </div>
+      </section>
 
       {loadError ? (
-        <div className="station-panel" role="alert">
-          <p className="station-error">{loadError}</p>
-          <p className="station-hint">
-            Bạn chỉ xem được trạm đã được phân công. Nếu danh sách trống, hãy nhờ quản trị viên
-            gán trạm cho tài khoản của bạn.
-          </p>
+        <div className="ch-alert" role="alert">
+          {loadError} Bạn chỉ xem được trạm đã được phân công; nếu danh sách trống, hãy nhờ quản trị viên gán trạm.
         </div>
       ) : stations !== null && stations.length === 0 ? (
-        <div className="station-panel">
-          <h3>Chưa có trạm</h3>
-          <p>Hệ thống chưa có trạm nào.</p>
-        </div>
+        <p className="ch-muted">Hệ thống chưa có trạm nào.</p>
       ) : !data ? (
-        <p role="status">Đang tải tình trạng sẵn sàng…</p>
+        <p className="ch-muted ch-pad">Đang tải tình trạng sẵn sàng…</p>
       ) : (
         <>
-          <article className="station-panel">
-            <div className="station-heading">
-              <h3>{data.stationName}</h3>
-              <span className={`station-status ${data.stationStatus.toLowerCase()}`}>
-                {STATUS_LABELS[data.stationStatus as StationStatus] ?? data.stationStatus}
-              </span>
+          <div className="sm-stats">
+            <div className={`sm-stat ${data.stationStatus === "ACTIVE" ? "ok" : "bad"}`}>
+              <strong>{STATUS_LABELS[data.stationStatus as StationStatus] ?? data.stationStatus}</strong>
+              <span>{data.stationName}{selected?.address ? ` · ${selected.address}` : ""}</span>
             </div>
-            {selected?.address && <p className="station-address">{selected.address}</p>}
-            <p>
-              Sức chứa mỗi khung giờ: <strong>{data.capacity}</strong> · Mỗi khung{" "}
-              <strong>{data.slotMinutes}</strong> phút · Còn <strong>{bookable}</strong> /{" "}
-              {data.slots.length} khung có thể đặt lịch
-            </p>
-            {data.stationStatus !== "ACTIVE" && (
-              <p className="station-error" role="alert">
-                Trạm không ở trạng thái hoạt động nên không nhận lịch giao mới.
-              </p>
+            <div className="sm-stat"><strong>{data.capacity}</strong><span>chỗ mỗi khung {data.slotMinutes} phút</span></div>
+            <div className="sm-stat ok"><strong>{bookable} / {data.slots.length}</strong><span>khung còn đặt lịch được</span></div>
+            <div className={`sm-stat ${fullCount ? "bad" : ""}`}><strong>{fullCount}</strong><span>khung đã đầy</span></div>
+            {current && (
+              <div className="sm-stat"><strong>{current.used} / {data.capacity}</strong><span>khung hiện tại {formatSlotTime(current.slotStart)} – {formatSlotTime(current.slotEnd)}</span></div>
             )}
-          </article>
+          </div>
+          {data.stationStatus !== "ACTIVE" && (
+            <div className="ch-alert" role="alert">Trạm không ở trạng thái hoạt động nên không nhận lịch giao mới.</div>
+          )}
 
           {isOperator && chargers && (
-            <article className="station-panel">
-              <div className="station-heading">
-                <h3>Thiết bị sạc</h3>
-                <Link className="station-link" to={`/stations/${stationId}/chargers`}>
-                  Chi tiết sạc và drone
-                </Link>
+            <section className="ch-card av-chargers">
+              <div>
+                <h2>Thiết bị sạc</h2>
+                <p className="ch-muted">
+                  {chargers.summary.full} đầy · {chargers.summary.charging} đang sạc · {chargers.summary.empty} trống · {chargers.summary.maintenance} bảo trì.
+                  Số thiết bị sạc quyết định trạm nhận được bao nhiêu drone cùng lúc.
+                </p>
               </div>
-              <p>
-                <strong>{chargers.summary.empty}</strong> trống · <strong>{chargers.summary.charging}</strong> đang
-                sạc · <strong>{chargers.summary.full}</strong> đã đầy · <strong>{chargers.summary.maintenance}</strong>{" "}
-                bảo trì. Số khung giờ ở trên là chỗ để đặt lịch giao; số thiết bị sạc quyết định trạm nhận được bao
-                nhiêu drone cùng lúc.
-              </p>
               <div className="charger-mini">
-                {chargers.chargers.map((c) => (
-                  <ChargerIcon key={c.id} code={c.code} state={c.state} percent={c.batteryPercent} size={34} />
-                ))}
+                {chargers.chargers.map((c) => <ChargerIcon key={c.id} code={c.code} state={c.state} percent={c.batteryPercent} size={34} />)}
               </div>
-            </article>
+              <Link className="ch-btn ghost" to={`/stations/${stationId}/chargers`}>Chi tiết sạc và drone</Link>
+            </section>
           )}
 
-          {data.slots.length === 0 ? (
-            <div className="station-panel">
-              <p>Không có khung giờ nào trong ngày này.</p>
-            </div>
-          ) : (
-            <>
-              <ul className="slot-legend" aria-label="Chú giải khung giờ">
-                <li>Xanh: còn chỗ</li>
-                <li>Đỏ: đã đầy</li>
-                <li>Viền đậm: đang diễn ra</li>
-                <li>Mờ: đã qua hoặc ngoài thời gian đặt lịch</li>
+          <section className="ch-card" aria-label="Khung giờ trong ngày">
+            <div className="av-head">
+              <h2>Khung giờ trong ngày</h2>
+              <ul className="av-legend" aria-label="Chú giải">
+                <li><i className="open" /> Còn chỗ</li>
+                <li><i className="full" /> Đã đầy</li>
+                <li><i className="now" /> Đang diễn ra</li>
+                <li><i className="past" /> Đã qua / ngoài giờ đặt</li>
               </ul>
-
-              {current && (
-                <section className="slot-section">
-                  <h4>Khung giờ hiện tại</h4>
-                  <div className="slot-grid">{renderSlot(current)}</div>
-                </section>
-              )}
-
-              <section className="slot-section">
-                <h4>
-                  Có thể đặt lịch ({upcoming.length - fullCount} còn chỗ
-                  {fullCount > 0 ? `, ${fullCount} đã đầy` : ""})
-                </h4>
-                {upcoming.length === 0 ? (
-                  <p className="station-hint">
-                    Không còn khung giờ nào trong thời gian đặt lịch của ngày này.
-                  </p>
-                ) : (
-                  <div className="slot-grid">{upcoming.map(renderSlot)}</div>
-                )}
-              </section>
-
-              {others.length > 0 && (
-                <details className="slot-collapsed">
-                  <summary>Khung giờ đã qua hoặc ngoài thời gian đặt lịch ({others.length})</summary>
-                  <div className="slot-grid">{others.map(renderSlot)}</div>
-                </details>
-              )}
-            </>
-          )}
+            </div>
+            {data.slots.length === 0 ? (
+              <p className="ch-muted">Không có khung giờ nào trong ngày này.</p>
+            ) : (
+              <div className="av-parts">
+                {PARTS.map((part) => {
+                  const list = slotsOf.filter((s) => hourOf(s) >= part.from && hourOf(s) < part.to);
+                  if (!list.length) return null;
+                  return (
+                    <div key={part.label} className="av-part">
+                      <span className="slot-part">{part.label}</span>
+                      <div className="av-cells">
+                        {list.map((slot) => {
+                          const kind = kindOf(slot);
+                          const pct = data.capacity ? Math.round((slot.used / data.capacity) * 100) : 0;
+                          return (
+                            <div key={String(slot.slotStart)} className={`av-cell ${kind}`}
+                              title={`${formatSlotTime(slot.slotStart)} – ${formatSlotTime(slot.slotEnd)} · đã giữ ${slot.used}/${data.capacity} · ${KIND_TEXT[kind]}`}>
+                              <strong>{formatSlotTime(slot.slotStart)}</strong>
+                              <span className="av-fill"><span style={{ width: `${pct}%` }} /></span>
+                              <small>{kind === "open" || kind === "now" ? `trống ${slot.free}` : kind === "full" ? "đầy" : "—"}</small>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         </>
       )}
     </div>

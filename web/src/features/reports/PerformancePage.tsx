@@ -21,6 +21,9 @@ function time(value: string) {
 export default function PerformancePage() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [status, setStatus] = useState<StationStatus | "">("");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<"use" | "processing" | "name">("use");
+  const [limit, setLimit] = useState(25);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const requestId = useRef(0);
@@ -51,7 +54,13 @@ export default function PerformancePage() {
     return () => { requestId.current += 1; };
   }, [load]);
 
+  const fold = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").toLowerCase();
   const visible = (rows ?? []).filter((row) => !status || row.status === status);
+  const listed = visible
+    .filter((row) => !query.trim() || fold(`${row.name} ${row.monitoring?.address ?? ""}`).includes(fold(query.trim())))
+    .sort((a, b) => sort === "name" ? a.name.localeCompare(b.name, "vi")
+      : sort === "processing" ? b.processing - a.processing || a.name.localeCompare(b.name, "vi")
+      : (b.utilization ?? -1) - (a.utilization ?? -1) || b.processing - a.processing || a.name.localeCompare(b.name, "vi"));
   const capacity = visible.reduce((sum, row) => sum + row.capacity, 0);
   const booked = visible.reduce((sum, row) => sum + row.booked, 0);
   const processing = visible.reduce((sum, row) => sum + row.processing, 0);
@@ -81,11 +90,21 @@ export default function PerformancePage() {
         </section>
         {visible.length === 0 ? <div className="card performance-empty">Không có trạm phù hợp với bộ lọc.</div> :
           <section className="card performance-table-wrap">
-            <h2>So sánh các trạm</h2>
+            <div className="perf-head">
+              <h2>So sánh các trạm</h2>
+              <div className="so-filters">
+                <input aria-label="Tìm trạm" placeholder="Tìm trạm…" value={query} onChange={(e) => { setQuery(e.target.value); setLimit(25); }} />
+                <select aria-label="Sắp xếp" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
+                  <option value="use">Tỷ lệ sử dụng cao nhất</option>
+                  <option value="processing">Nhiều kiện nhất</option>
+                  <option value="name">Tên A → Z</option>
+                </select>
+              </div>
+            </div>
             <p className="performance-note">Khung giờ: {time(visible[0].slotStart)} – {time(visible[0].slotEnd)} ({ZONE})</p>
             <div className="performance-scroll"><table>
               <thead><tr><th>Trạm</th><th>Trạng thái</th><th>Đã đặt / sức chứa</th><th>Còn trống</th><th>Đang xử lý</th><th>Tỷ lệ sử dụng</th></tr></thead>
-              <tbody>{visible.map((row) => <tr key={row.stationId}>
+              <tbody>{listed.slice(0, limit).map((row) => <tr key={row.stationId}>
                 <th scope="row">{row.name}<small>{row.monitoring?.address || "Chưa có địa chỉ"}</small></th>
                 <td>{STATUS[row.status]}</td>
                 <td>{number(row.booked)} / {number(row.capacity)}</td>
@@ -94,6 +113,9 @@ export default function PerformancePage() {
                 <td><div className="performance-meter"><span style={{ width: `${Math.min(100, Math.max(0, (row.utilization ?? 0) * 100))}%` }} /></div><strong>{row.utilization == null ? "Chưa có dữ liệu" : `${(row.utilization * 100).toFixed(1)}%`}</strong></td>
               </tr>)}</tbody>
             </table></div>
+            {listed.length > limit && <button type="button" className="perf-more" onClick={() => setLimit((n) => n + 50)}>
+              Xem thêm ({listed.length - limit} trạm)
+            </button>}
           </section>}
       </>}
     </div>

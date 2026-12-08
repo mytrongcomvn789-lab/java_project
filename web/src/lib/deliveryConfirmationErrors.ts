@@ -17,7 +17,7 @@ export function explainConfirmError(e: unknown): ConfirmErrorInfo {
     case "PICKUP_CODE_INVALID":
       return {
         message:
-          err?.message || "Mã nhận hàng không đúng. Hãy nhập lại mã khách đưa.",
+          err?.message || "Mã nhận hàng không đúng. Hãy nhập lại mã hoặc số khách đưa.",
         mustReload: false,
         clearCode: true,
       };
@@ -73,7 +73,7 @@ export function explainConfirmError(e: unknown): ConfirmErrorInfo {
       };
     case "VALIDATION_ERROR":
       return {
-        message: err?.message || "Dữ liệu chưa hợp lệ. Kiểm tra mã và ảnh.",
+        message: err?.message || "Dữ liệu chưa hợp lệ. Kiểm tra 4 số / mã và ảnh.",
         mustReload: false,
         clearCode: false,
       };
