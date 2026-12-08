@@ -44,6 +44,7 @@ public class AuditLog {
     @Column(name = "target_id", length = 100, updatable = false)
     private String targetId;
 
+    @org.hibernate.annotations.Nationalized // mô tả có tên trạm, lý do bằng tiếng Việt
     @Column(length = 1000, updatable = false)
     private String detail;
 

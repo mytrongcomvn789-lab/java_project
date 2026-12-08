@@ -49,7 +49,7 @@ Khách chỉ nhập địa chỉ lấy hàng và địa chỉ giao hàng. Lúc t
 
 OrderDetail tiếp tục có id, version, status, statusLabel, hai stationId, `pickup` (nơi lấy hàng, có thể null với đơn cũ), recipient, package, history, createdAt, updatedAt. Lịch sử bổ sung `actorId` bên cạnh actorRole, source, reason và occurredAt để truy vết người thao tác. Giá trị thời gian theo ISO-8601.
 
-Với SQL Server đã có dữ liệu, chạy một lần `backend/scripts/2026-12-pending-station-suggestions.sql` trước khi khởi động backend mới. Script thêm cột gợi ý và địa chỉ lấy hàng, sao chép trạm hiện có của đơn cũ vào cột gợi ý, sau đó cho phép hai cột trạm chính thức rỗng. Môi trường H2 mới được Hibernate tạo schema tự động.
+Với SQL Server đã có dữ liệu, chạy một lần `backend/scripts/4.1-pending-station-suggestions.sql` trước khi khởi động backend mới. Script thêm cột gợi ý và địa chỉ lấy hàng, sao chép trạm hiện có của đơn cũ vào cột gợi ý, sau đó cho phép hai cột trạm chính thức rỗng. Môi trường H2 mới được Hibernate tạo schema tự động.
 
 | HTTP | Ý nghĩa / cách UI xử lý |
 |---|---|

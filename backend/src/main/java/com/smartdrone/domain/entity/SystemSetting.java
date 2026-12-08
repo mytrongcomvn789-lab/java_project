@@ -23,6 +23,7 @@ public class SystemSetting {
     @Column(name = "value_type", nullable = false, length = 20)
     private String type;
 
+    @org.hibernate.annotations.Nationalized // mô tả tiếng Việt: cần nvarchar trên SQL Server
     @Column(length = 500)
     private String description;
 
@@ -48,6 +49,13 @@ public class SystemSetting {
     public String getValue() { return value; }
     public String getType() { return type; }
     public String getDescription() { return description; }
+
+    /** Cập nhật mô tả theo định nghĩa cấu hình; trả true nếu có thay đổi. Không đụng tới giá trị admin đã lưu. */
+    public boolean redescribe(String description) {
+        if (java.util.Objects.equals(description, this.description)) return false;
+        this.description = description;
+        return true;
+    }
     public String getUpdatedBy() { return updatedBy; }
     public Instant getUpdatedAt() { return updatedAt; }
 

@@ -14,9 +14,11 @@ public class Permission {
     @Column(length = 60)
     private String code;
 
+    @org.hibernate.annotations.Nationalized // tên nhóm và nhãn là tiếng Việt: cần nvarchar trên SQL Server
     @Column(name = "group_name", nullable = false, length = 80)
     private String groupName;
 
+    @org.hibernate.annotations.Nationalized
     @Column(nullable = false, length = 150)
     private String label;
 
@@ -31,6 +33,14 @@ public class Permission {
     public String getCode() { return code; }
     public String getGroupName() { return groupName; }
     public String getLabel() { return label; }
+
+    /** Cập nhật tên nhóm và nhãn theo danh mục quyền; trả true nếu có thay đổi. */
+    public boolean relabel(String groupName, String label) {
+        if (groupName.equals(this.groupName) && label.equals(this.label)) return false;
+        this.groupName = groupName;
+        this.label = label;
+        return true;
+    }
 
     /** Hai quyền bằng nhau khi cùng mã quyền. */
     @Override

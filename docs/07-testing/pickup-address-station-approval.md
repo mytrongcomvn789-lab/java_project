@@ -22,4 +22,4 @@ Ngày kiểm tra: 02/12/2026. Môi trường: backend H2 với dữ liệu demo;
 | Web demo: mở form duyệt | Qua; hai trạm gợi ý được chọn sẵn, danh sách có khoảng cách. |
 | Web demo: xác nhận duyệt một đơn H2 | Qua; trạng thái thành APPROVED, hai trạm chính thức và lịch sử được cập nhật. |
 
-Kiểm thử web dùng dữ liệu H2 tạm thời, không thay đổi đơn trên cơ sở dữ liệu thật. Trước khi dùng SQL Server đã có dữ liệu, chạy `backend/scripts/2026-12-pending-station-suggestions.sql` theo quy trình nâng cấp cơ sở dữ liệu của nhóm.
+Kiểm thử web dùng dữ liệu H2 tạm thời, không thay đổi đơn trên cơ sở dữ liệu thật. Trước khi dùng SQL Server đã có dữ liệu, chạy `backend/scripts/4.1-pending-station-suggestions.sql` theo quy trình nâng cấp cơ sở dữ liệu của nhóm.
