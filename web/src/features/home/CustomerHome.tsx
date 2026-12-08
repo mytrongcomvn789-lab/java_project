@@ -4,13 +4,12 @@ import {
   CalendarClock,
   Drone,
   Inbox,
-  Map as MapIcon,
   PackagePlus,
   PencilLine,
   QrCode,
   Search,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { ApiRequestError } from "../../lib/apiClient";
@@ -29,8 +28,11 @@ import { trackingService, type Tracking } from "../../lib/trackingService";
 import { useOrderRealtime } from "../../lib/useOrderRealtime";
 import "./customer-home.css";
 
+// Thư viện bản đồ khá nặng: chỉ tải khi trang có bản đồ.
+const DroneRouteMap = lazy(() => import("../../components/map/DroneRouteMap"));
+
 // Trang chủ của khách hàng: theo dõi đơn đang giao, tạo đơn nhanh, đơn gần đây.
-// Chỉ dùng API sẵn có; khu bản đồ để trống chờ chốt giải pháp bản đồ.
+// Chỉ dùng API sẵn có; bản đồ dùng chung component DroneRouteMap (vị trí drone mô phỏng).
 
 const NO_FILTERS: OrderFilters = { code: "", status: "", from: "", to: "", stationId: "", sort: "" };
 const MAX_WEIGHT_KG = 5; // khớp app.order-package.max-weight-grams của backend
@@ -277,14 +279,20 @@ function ActiveOrder({ orderId, onChanged }: { orderId: string; onChanged: () =>
         <StatusPill status={order.status} label={order.statusLabel} />
       </div>
 
-      <div className="ch-map" aria-label="Khu vực bản đồ hành trình (đang hoàn thiện)">
+      <div className="ch-map">
+        <Suspense fallback={<div className="ch-map-loading">Đang tải bản đồ…</div>}>
+          <DroneRouteMap
+            pickup={tracking.pickup}
+            dropoff={tracking.dropoff}
+            status={order.status}
+            departureAt={dispatch?.plannedDepartureAt}
+            arrivalAt={dispatch?.plannedArrivalAt}
+            labels={false}
+          />
+        </Suspense>
         <span className="ch-eta">
           <CalendarClock size={14} aria-hidden="true" /> {etaText(order.status, tracking, dispatch)}
         </span>
-        <div className="ch-map-blank">
-          <MapIcon size={22} aria-hidden="true" />
-          <span>Bản đồ hành trình sẽ hiển thị ở đây</span>
-        </div>
         <div className="ch-route">
           <span>{from}</span>
           <ArrowRight size={14} aria-hidden="true" />

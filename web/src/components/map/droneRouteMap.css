@@ -1,0 +1,82 @@
+/* Bản đồ tuyến bay: màu theo bảng màu dự án (teal) + cam cho drone và đoạn đã bay. */
+.drm {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 200px;
+  overflow: hidden;
+  background: #eef3f3;
+}
+.drm-canvas { position: absolute; inset: 0; }
+.drm-empty {
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+.drm-sim {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 2;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #8a5a00;
+  pointer-events: none;
+}
+.drm .maplibregl-ctrl-attrib { font-size: 10px; }
+
+/* Trạm */
+.drm-station { display: flex; align-items: center; gap: 6px; }
+.drm-pad {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--dark);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgba(7, 59, 69, 0.35);
+}
+.drm-station.dropoff .drm-pad { background: var(--primary); }
+.drm-label {
+  position: absolute;
+  left: 40px;
+  white-space: nowrap;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dark);
+  box-shadow: 0 1px 3px rgba(7, 59, 69, 0.15);
+}
+
+/* Drone */
+.drm-drone { position: relative; width: 44px; height: 44px; pointer-events: none; }
+.drm-shadow, .drm-body { position: absolute; inset: 0; transform: rotate(var(--drm-angle, 0deg)) scale(0.78); }
+.drm-drone.flying .drm-body { transform: rotate(var(--drm-angle, 0deg)) scale(1); }
+.drm-shadow { opacity: 0; filter: blur(2px); }
+.drm-drone.flying .drm-shadow { opacity: 0.35; transform: translate(9px, 12px) rotate(var(--drm-angle, 0deg)) scale(0.8); }
+.drm-shadow svg * { fill: #0b1f2a !important; stroke: #0b1f2a !important; }
+.drm-drone .arm { stroke: #0b1f2a; stroke-width: 3.2; stroke-linecap: round; }
+.drm-drone .disc { fill: rgba(11, 31, 42, 0.12); stroke: rgba(11, 31, 42, 0.35); stroke-width: 1; }
+.drm-drone .blade { fill: #0b1f2a; opacity: 0.75; }
+.drm-drone .frame { fill: #0b1f2a; }
+.drm-drone .nose { fill: #f0893a; }
+.drm-drone.estimated { opacity: 0.75; }
+.drm-drone .rotor { transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .drm-drone.flying .rotor { animation: drm-spin 0.12s linear infinite; }
+}
+@keyframes drm-spin { to { transform: rotate(360deg); } }
