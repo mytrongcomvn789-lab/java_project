@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.smartdrone.application.addresses.AddressService;
+import com.smartdrone.application.addresses.Geocoder;
 import com.smartdrone.application.addresses.dto.AddressView;
 import com.smartdrone.application.common.ApiException;
 import com.smartdrone.application.common.ErrorCode;
@@ -46,6 +47,10 @@ public class OrderService {
     private final Clock clock;
     private final PricingService pricing;
     private final AuditService audit;
+    private Geocoder geocoder; // chỉ cần khi khách nhập địa chỉ người nhận trực tiếp
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setGeocoder(Geocoder geocoder) { this.geocoder = geocoder; }
 
     public OrderService(OrderRepository orders, AddressService addresses, PackageService packages,
                         StationSuggestionService suggestions, OrderTransitionService transitions,
@@ -79,6 +84,7 @@ public class OrderService {
         Order order = Order.pending(customerId, p.route().pickupStationId(),
                 p.route().dropoffStationId(), p.pickup(), p.recipient(), clock.instant());
         order.setPrice(price(p, request), clock.instant());
+        order.choosePickupMethod(request.pickupMethod(), clock.instant());
         order = orders.saveAndFlush(order);
         PackageView pkg = packages.create(customerId, order.getId(), request.packageInfo());
         transitions.recordCreation(order, customerId, RoleName.CUSTOMER);
@@ -150,6 +156,7 @@ public class OrderService {
         order.updateDetails(p.route().pickupStationId(), p.route().dropoffStationId(),
                 p.pickup(), p.recipient(), clock.instant());
         order.setPrice(price(p, request), clock.instant());
+        order.choosePickupMethod(request.pickupMethod(), clock.instant());
         flushOrder(order);
 
         PackageView pkg = packages.replace(customerId, order.getId(), request.packageInfo());
@@ -214,14 +221,41 @@ public class OrderService {
     private Prepared prepare(UUID customerId, OrderRequest request) {
         packages.validate(request.packageInfo());
         AddressView from = addresses.snapshotForOrder(customerId, request.pickupAddressId());
-        AddressView to = addresses.snapshotForOrder(customerId, request.recipientAddressId());
-        var route = suggestions.suggestRoute(from.latitude(), from.longitude(), to.latitude(), to.longitude());
+        AddressView to = recipientOf(customerId, request);
+        // Khách tự mang kiện tới trạm đã chọn: dùng trạm đó; ngược lại hệ thống chọn trạm gần nhất.
+        boolean homePickup = request.pickupMethod() == com.smartdrone.domain.enums.PickupMethod.HOME_PICKUP;
+        if (homePickup && request.dropOffStationId() != null) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, "Chỉ chọn trạm khi bạn tự mang kiện tới trạm");
+        }
+        var route = request.dropOffStationId() != null
+                ? suggestions.routeFromChosenStation(request.dropOffStationId(), to.latitude(), to.longitude())
+                : suggestions.suggestRoute(from.latitude(), from.longitude(), to.latitude(), to.longitude());
         return new Prepared(
                 new PickupSnapshot(from.recipientName(), from.phone(), from.addressLine(),
                         from.latitude(), from.longitude()),
                 new RecipientSnapshot(to.recipientName(), to.phone(), to.addressLine(),
                         to.latitude(), to.longitude()),
                 route);
+    }
+
+    /** Người nhận từ sổ địa chỉ, hoặc nhập trực tiếp (server tự tìm tọa độ nếu client chưa gửi). */
+    private AddressView recipientOf(UUID customerId, OrderRequest request) {
+        boolean fromBook = request.recipientAddressId() != null;
+        boolean typed = request.recipient() != null;
+        if (fromBook == typed) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR,
+                    "Cần chọn địa chỉ giao hàng từ sổ hoặc nhập trực tiếp (chỉ một trong hai)");
+        }
+        if (fromBook) return addresses.snapshotForOrder(customerId, request.recipientAddressId());
+        var r = request.recipient();
+        double lat, lng;
+        if (r.latitude() != null) {
+            lat = r.latitude(); lng = r.longitude();
+        } else {
+            var point = geocoder.geocode(r.addressLine());
+            lat = point.latitude(); lng = point.longitude();
+        }
+        return new AddressView(null, null, r.name(), r.phone(), r.addressLine(), lat, lng);
     }
 
     /** Ghi đơn xuống DB ngay; xung đột phiên bản thì trả 412 VERSION_CONFLICT. */

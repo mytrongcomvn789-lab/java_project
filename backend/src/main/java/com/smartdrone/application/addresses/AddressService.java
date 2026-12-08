@@ -60,6 +60,16 @@ public class AddressService {
         addresses.saveAndFlush(address);
     }
 
+    /** Tìm tọa độ cho một địa chỉ khách gõ trực tiếp (không lưu gì). */
+    public Geocoder.Point geocode(String addressLine) {
+        String q = addressLine == null ? "" : addressLine.strip();
+        if (q.isEmpty() || q.length() > 500) {
+            throw new com.smartdrone.application.common.ApiException(
+                    com.smartdrone.application.common.ErrorCode.VALIDATION_ERROR, "Địa chỉ không hợp lệ");
+        }
+        return geocoder.geocode(q);
+    }
+
     /** Task 3.6 must persist this detached value in the order transaction (not a live entity link). */
     @Transactional(readOnly = true)
     public AddressView snapshotForOrder(UUID ownerId, UUID addressId) {

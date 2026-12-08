@@ -60,6 +60,7 @@ public final class RbacPolicy {
             rule(PUT, "/v1/admin/settings", SYSTEM_ADMIN),
 
             rule(GET, "/v1/addresses", CUSTOMER),
+            rule(GET, "/v1/addresses/geocode", CUSTOMER),
             rule(POST, "/v1/addresses", CUSTOMER),
             rule(PUT, "/v1/addresses/{id}", CUSTOMER),
             rule(DELETE, "/v1/addresses/{id}", CUSTOMER),

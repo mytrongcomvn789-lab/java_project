@@ -291,6 +291,121 @@ class OrderIntegrationTest {
     // ---------- Luồng chính: tạo -> sửa -> hủy ----------
 
     @Test
+    void pickupMethodDefaultsToDropOffAndHomePickupIsSavedAndEditable() throws Exception {
+        var a = actor(RoleName.CUSTOMER);
+        UUID address = createAddress(a);
+
+        // Không gửi pickupMethod (client cũ, app mobile): khách tự mang kiện tới trạm.
+        var plain = json(call("POST", "/orders", a.token(), orderBody(address, "Hộp mặc định"), "Idempotency-Key", "pm-1"));
+        assertEquals("DROP_OFF", plain.get("pickupMethod").asString());
+
+        var body = orderBody(address, "Hộp lấy tại nhà");
+        body.put("pickupMethod", "HOME_PICKUP");
+        var created = call("POST", "/orders", a.token(), body, "Idempotency-Key", "pm-2");
+        assertEquals(201, created.statusCode(), created.body());
+        UUID id = UUID.fromString(json(created).get("id").asString());
+        assertEquals("HOME_PICKUP", json(call("GET", "/orders/" + id, a.token(), null)).get("pickupMethod").asString());
+
+        // Cùng key, cùng nội dung: trả lại đơn cũ; cùng key nhưng đổi cách giao: nội dung khác nên 409.
+        assertEquals(id.toString(), json(call("POST", "/orders", a.token(), body, "Idempotency-Key", "pm-2")).get("id").asString());
+        body.put("pickupMethod", "DROP_OFF");
+        assertEquals(409, call("POST", "/orders", a.token(), body, "Idempotency-Key", "pm-2").statusCode());
+
+        // Sửa đơn còn chờ duyệt đổi được cách giao.
+        var updated = call("PUT", "/orders/" + id, a.token(), body, "If-Match", etag(0));
+        assertEquals(200, updated.statusCode(), updated.body());
+        assertEquals("DROP_OFF", json(updated).get("pickupMethod").asString());
+
+        body.put("pickupMethod", "BY_BIKE");
+        assertEquals(400, call("POST", "/orders", a.token(), body, "Idempotency-Key", "pm-3").statusCode());
+    }
+
+    @Test
+    void listCanBeSearchedByShortCodeOrRecipientAndFilteredByCustomer() throws Exception {
+        var a = actor(RoleName.CUSTOMER);
+        UUID address = createAddress(a); // người nhận "Nguyễn An", số 0901234567, "10 Nguyễn Huệ, TP.HCM"
+        UUID id = createOrder(a, orderBody(address, "Hộp tìm kiếm"), "sq-1");
+        String shortCode = id.toString().substring(0, 8);
+
+        for (String q : List.of("#" + shortCode.toUpperCase(), shortCode, "nguyễn an", "0901234", "nguyễn huệ")) {
+            var page = json(call("GET", "/orders?q=" + java.net.URLEncoder.encode(q, java.nio.charset.StandardCharsets.UTF_8),
+                    a.token(), null));
+            assertEquals(1, page.get("total").asInt(), q);
+            assertEquals(id.toString(), page.get("items").get(0).get("id").asString(), q);
+        }
+        assertEquals(0, json(call("GET", "/orders?q=khong-co-ai", a.token(), null)).get("total").asInt());
+        // Ký tự đại diện của LIKE được hiểu là chữ thường, không khớp tất cả.
+        assertEquals(0, json(call("GET", "/orders?q=%25", a.token(), null)).get("total").asInt());
+
+        assertEquals(1, json(call("GET", "/orders?customerId=" + a.id(), a.token(), null)).get("total").asInt());
+        assertEquals(0, json(call("GET", "/orders?customerId=" + UUID.randomUUID(), a.token(), null)).get("total").asInt());
+        assertEquals(400, call("GET", "/orders?customerId=abc", a.token(), null).statusCode());
+    }
+
+    @Test
+    void recipientCanBeTypedDirectlyInsteadOfChosenFromTheAddressBook() throws Exception {
+        var a = actor(RoleName.CUSTOMER);
+        UUID address = createAddress(a);
+        var body = orderBody(address, "Hộp gõ địa chỉ");
+        body.remove("recipientAddressId");
+        body.put("recipient", new LinkedHashMap<>(Map.of("name", "Trần Bình", "phone", "0912345678",
+                "addressLine", "2 Võ Văn Ngân, Thủ Đức, TP.HCM", "latitude", 10.8505, "longitude", 106.7717)));
+
+        var created = call("POST", "/orders", a.token(), body, "Idempotency-Key", "rc-1");
+        assertEquals(201, created.statusCode(), created.body());
+        UUID id = UUID.fromString(json(created).get("id").asString());
+        var detail = json(call("GET", "/orders/" + id, a.token(), null));
+        assertEquals("Trần Bình", detail.get("recipient").get("name").asString());
+        assertEquals("2 Võ Văn Ngân, Thủ Đức, TP.HCM", detail.get("recipient").get("addressLine").asString());
+        // không lưu thêm vào sổ địa chỉ
+        assertEquals(1, json(call("GET", "/addresses", a.token(), null)).get("total").asInt());
+
+        // Cùng key nhưng đổi người nhận: nội dung khác nên 409.
+        @SuppressWarnings("unchecked") var r = (Map<String, Object>) body.get("recipient");
+        r.put("name", "Người khác");
+        assertEquals(409, call("POST", "/orders", a.token(), body, "Idempotency-Key", "rc-1").statusCode());
+
+        // Gửi cả hai cách, hoặc không gửi cách nào: 400.
+        body.put("recipientAddressId", address);
+        assertEquals(400, call("POST", "/orders", a.token(), body, "Idempotency-Key", "rc-2").statusCode());
+        body.remove("recipientAddressId");
+        body.remove("recipient");
+        assertEquals(400, call("POST", "/orders", a.token(), body, "Idempotency-Key", "rc-3").statusCode());
+        // Số điện thoại sai định dạng: 400.
+        body.put("recipient", new LinkedHashMap<>(Map.of("name", "X", "phone", "abc", "addressLine", "Y")));
+        assertEquals(400, call("POST", "/orders", a.token(), body, "Idempotency-Key", "rc-4").statusCode());
+    }
+
+    @Test
+    void customerWhoDropsOffChoosesThePickupStationAndDropoffIsTheNearestOtherStation() throws Exception {
+        var a = actor(RoleName.CUSTOMER);
+        UUID address = createAddress(a);
+
+        // Chọn trạm xa hơn ("Trạm nhận test") để mang kiện tới: hệ thống dùng đúng trạm đó, trạm nhận là trạm còn lại.
+        var body = orderBody(address, "Hộp tự mang tới");
+        body.put("pickupMethod", "DROP_OFF");
+        body.put("dropOffStationId", dropoffStationId);
+        var created = call("POST", "/orders", a.token(), body, "Idempotency-Key", "ds-1");
+        assertEquals(201, created.statusCode(), created.body());
+        UUID id = UUID.fromString(json(created).get("id").asString());
+        var order = orders.findById(id).orElseThrow();
+        assertEquals(dropoffStationId, order.getSuggestedPickupStationId());
+        assertEquals(pickupStationId, order.getSuggestedDropoffStationId());
+        assertEquals(dropoffStationId.toString(),
+                json(call("GET", "/orders/" + id, a.token(), null)).get("suggestedPickupStationId").asString());
+
+        // Nhân viên đến lấy thì không được kèm trạm.
+        var home = orderBody(address, "Hộp lấy tại nhà");
+        home.put("pickupMethod", "HOME_PICKUP");
+        home.put("dropOffStationId", pickupStationId);
+        assertEquals(400, call("POST", "/orders", a.token(), home, "Idempotency-Key", "ds-2").statusCode());
+
+        // Trạm đang bảo trì không chọn được.
+        setStationStatus(dropoffStationId, StationStatus.MAINTENANCE);
+        assertEquals(400, call("POST", "/orders", a.token(), body, "Idempotency-Key", "ds-3").statusCode());
+    }
+
+    @Test
     void createUpdateCancelFlowWorksEndToEndAndWritesHistory() throws Exception {
         var a = actor(RoleName.CUSTOMER);
         UUID address = createAddress(a);
