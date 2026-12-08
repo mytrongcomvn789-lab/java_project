@@ -1,0 +1,8 @@
+# Gói trạm theo phường: mỗi phường/xã/đặc khu của TP.HCM (168 đơn vị) có một trạm, kèm thiết bị sạc và drone.
+# Bật bằng profile "wards", thường đi cùng demo:
+#   mvn spring-boot:run "-Dspring-boot.run.profiles=h2,demo,wards"
+#   mvn spring-boot:run "-Dspring-boot.run.profiles=sqlserver,demo,wards"
+# Dữ liệu: src/main/resources/seed/hcm-ward-stations.csv. SQL Server dùng chung: scripts/3.2-hcm-ward-stations.sql.
+app:
+  seed:
+    wards: true

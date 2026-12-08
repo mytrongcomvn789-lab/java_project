@@ -45,6 +45,10 @@ Backend chạy bằng `mvn` mặc định nối `localhost:1433`; muốn nối S
 Chạy backend không cần SQL Server (dữ liệu thử trong RAM):
 `mvn spring-boot:run "-Dspring-boot.run.profiles=h2"` tại thư mục `backend`.
 
+Gói trạm theo phường (mỗi phường/xã/đặc khu của TP.HCM một trạm, 168 trạm, kèm thiết bị sạc và drone):
+thêm profile `wards`, ví dụ `mvn spring-boot:run "-Dspring-boot.run.profiles=h2,demo,wards"`.
+SQL Server dùng chung: chạy `backend/scripts/3.2-hcm-ward-stations.sql`.
+
 Hướng dẫn mục 3.1: [Hồ sơ và địa chỉ](docs/05-api/addresses-api.md).
 Hướng dẫn mục 3.2: [API trạm hạ cánh](docs/05-api/stations-api.md).
 Hướng dẫn mục 4.1: [Duyệt/từ chối đơn](docs/05-api/order-review-api.md).

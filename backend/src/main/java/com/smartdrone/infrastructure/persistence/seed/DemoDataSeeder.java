@@ -117,17 +117,21 @@ public class DemoDataSeeder implements CommandLineRunner {
     @Override
     @Transactional
     public void run(String... args) {
+        // Đơn mẫu chỉ tạo cùng lúc với tài khoản khách demo: ai đã xóa đơn thì khởi động lại không bị tạo lại.
+        boolean newCustomer = users.findByEmail(CUSTOMER_EMAIL).isEmpty();
         User customer = ensureUser(CUSTOMER_EMAIL, "Nguyễn Văn An", RoleName.CUSTOMER);
         User dispatcher = ensureUser(DISPATCHER_EMAIL, "Trần Thị Bình", RoleName.DISPATCHER);
         User operator = ensureUser(OPERATOR_EMAIL, "Lê Minh Châu", RoleName.STATION_OPERATOR);
         User manager = ensureUser(MANAGER_EMAIL, "Phạm Quốc Dũng", RoleName.LOGISTICS_MANAGER);
         ensureUser(ADMIN_EMAIL, "Hoàng Thu Hà", RoleName.SYSTEM_ADMIN);
 
+        // Trạm demo chính là trạm của 4 phường trong gói trạm theo phường (mỗi phường chỉ một trạm).
+        var wards = WardStationSeeder.load();
         List<Station> demoStations = List.of(
-                ensureStation("Trạm Bến Thành", "Trạm Demo A", 10.7769, 106.7009, "1 Lê Lợi, Quận 1, TP.HCM"),
-                ensureStation("Trạm Thủ Đức", "Trạm Demo B", 10.8505, 106.7717, "2 Võ Văn Ngân, Thủ Đức, TP.HCM"),
-                ensureStation("Trạm Chợ Lớn", "Trạm Demo C", 10.7626, 106.6602, "3 Nguyễn Trãi, Quận 5, TP.HCM"),
-                ensureStation("Trạm Bình Thạnh", "Trạm Demo D", 10.8012, 106.7141, "4 Điện Biên Phủ, Bình Thạnh, TP.HCM"));
+                ensureStation(wards, "Phường Bến Thành"),
+                ensureStation(wards, "Phường Thủ Đức"),
+                ensureStation(wards, "Phường Chợ Lớn"),
+                ensureStation(wards, "Phường Bình Thạnh"));
 
         for (User staff : List.of(dispatcher, operator, manager)) {
             for (Station station : demoStations) {
@@ -137,7 +141,9 @@ public class DemoDataSeeder implements CommandLineRunner {
             }
         }
 
-        if (orders.existsByCustomerId(customer.getId())) {
+        if (!newCustomer) {
+            log.info("Dữ liệu demo: tài khoản khách demo đã có, không tạo đơn mẫu.");
+        } else if (orders.existsByCustomerId(customer.getId())) {
             log.info("Dữ liệu demo: đơn mẫu đã có, bỏ qua.");
         } else {
             createSampleOrders(customer, dispatcher, demoStations);
@@ -165,20 +171,29 @@ public class DemoDataSeeder implements CommandLineRunner {
         });
     }
 
-    /** Tìm trạm theo tên mới; chưa có mà còn tên cũ ([legacyName]) thì đổi tên (không tạo trạm trùng). */
-    private Station ensureStation(String name, String legacyName, double lat, double lng, String address) {
+    /**
+     * Trạm demo của một phường, lấy tên, tọa độ, sức chứa từ gói trạm theo phường.
+     * DB cũ còn trạm mang tên cũ (WardStation.legacyNames) thì đổi tên và dời trạm đó sang trạm phường
+     * thay vì tạo thêm, để đơn, drone và phân công đang trỏ tới trạm cũ vẫn giữ nguyên.
+     */
+    private Station ensureStation(List<WardStationSeeder.WardStation> wards, String ward) {
+        var row = wards.stream().filter(w -> w.ward().equals(ward)).findFirst()
+                .orElseThrow(() -> new IllegalStateException("Thiếu " + ward + " trong " + WardStationSeeder.RESOURCE));
+        String name = row.stationName();
         List<Station> all = stations.findAll();
         var current = all.stream().filter(s -> name.equals(s.getName())).findFirst();
         if (current.isPresent()) return current.get();
-        var legacy = all.stream().filter(s -> legacyName.equals(s.getName())).findFirst();
+        var legacyList = row.legacyNames();
+        var legacy = all.stream().filter(s -> legacyList.contains(s.getName())).findFirst();
         if (legacy.isPresent()) {
             Station s = legacy.get();
-            log.info("Dữ liệu demo: đổi tên trạm {} thành {}", legacyName, name);
-            s.update(name, s.getCapacity(), s.getAddress());
+            log.info("Dữ liệu demo: gộp trạm cũ {} vào {}", s.getName(), name);
+            s.update(name, row.capacity(), row.address());
+            s.relocate(row.latitude(), row.longitude());
             return stations.save(s);
         }
         log.info("Dữ liệu demo: tạo trạm {}", name);
-        return stations.save(new Station(name, lat, lng, 4, address));
+        return stations.save(new Station(name, row.latitude(), row.longitude(), row.capacity(), row.address()));
     }
 
     /** Tạo các đơn mẫu ở nhiều trạng thái khác nhau kèm kiện hàng, lần giao và lịch sử trạng thái. */

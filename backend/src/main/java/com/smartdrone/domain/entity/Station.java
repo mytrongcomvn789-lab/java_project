@@ -69,6 +69,12 @@ public class Station {
         this.address = address;
     }
 
+    /** Dời trạm tới tọa độ mới (dùng khi gộp trạm demo cũ vào trạm phường). */
+    public void relocate(double latitude, double longitude) {
+        this.latitude = latitude;
+        this.longitude = longitude;
+    }
+
     /** Đổi trạng thái hoạt động của trạm. */
     public void changeStatus(StationStatus status) {
         this.status = status;
