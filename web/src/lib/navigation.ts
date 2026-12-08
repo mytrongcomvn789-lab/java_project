@@ -1,8 +1,6 @@
 import {
   Activity,
   BarChart3,
-  CalendarClock,
-  ClipboardCheck,
   LayoutDashboard,
   MapPin,
   PackageCheck,
@@ -15,7 +13,6 @@ import {
   ShieldCheck,
   Sparkles,
   TrendingUp,
-  TriangleAlert,
   UserCircle,
   Users,
   Warehouse,
@@ -86,55 +83,19 @@ export const NAV_ITEMS: NavItem[] = [
   },
 
   // ===== Điều phối viên =====
-  {
-    to: "/dispatch/requests",
-    label: "Yêu cầu chờ duyệt",
-    icon: ClipboardCheck,
-    roles: ["DISPATCHER"],
-    summary: "Kiểm tra và quyết định các yêu cầu giao hàng mới.",
-    features: [
-      "Xem các yêu cầu ở trạng thái Chờ xử lý",
-      "Kiểm tra yêu cầu",
-      "Phê duyệt hoặc từ chối yêu cầu",
-    ],
-  },
-  {
-    to: "/dispatch/schedule",
-    label: "Lịch giao hàng",
-    icon: CalendarClock,
-    roles: ["DISPATCHER"],
-    summary: "Lên lịch giao cho các yêu cầu đã phê duyệt.",
-    features: ["Lên lịch giao hàng", "Thông báo lịch giao cho khách hàng"],
-  },
-  {
-    to: "/dispatch/failures",
-    label: "Giao hàng thất bại",
-    icon: TriangleAlert,
-    roles: ["DISPATCHER"],
-    summary: "Theo dõi và xử lý các đơn giao thất bại.",
-    features: [
-      "Xem danh sách đơn giao thất bại",
-      "Giao lại (lên lịch lại) hoặc hủy / hoàn đơn",
-    ],
-  },
+  // Một trang đơn hàng duy nhất; chip trạng thái thay cho các trang Chờ duyệt / Lịch giao / Thất bại riêng.
   {
     to: "/deliveries",
-    label: "Theo dõi giao hàng",
+    label: "Đơn hàng",
     icon: PackageSearch,
     roles: ["DISPATCHER"],
-    summary: "Theo dõi trạng thái của tất cả đơn giao hàng.",
+    summary: "Duyệt, lên lịch, xử lý giao thất bại và theo dõi mọi đơn trong phạm vi trạm.",
     features: [
-      "Xem danh sách và trạng thái đơn",
+      "Duyệt hoặc từ chối yêu cầu mới",
+      "Lên lịch giao cho đơn đã duyệt",
+      "Giao lại hoặc hoàn đơn giao thất bại",
       "Theo dõi tiến trình giao hàng",
     ],
-  },
-  {
-    to: "/customers",
-    label: "Khách hàng",
-    icon: Users,
-    roles: ["DISPATCHER"],
-    summary: "Quản lý thông tin khách hàng.",
-    features: ["Xem và cập nhật thông tin khách hàng"],
   },
 
   // ===== Trạm =====
@@ -300,8 +261,37 @@ export const NAV_ITEMS: NavItem[] = [
 const allowed = (item: NavItem, role: RoleName) =>
   item.roles === "ALL" || item.roles.includes(role);
 
+// Nhãn ngắn theo vai trò cho các trang dùng chung, gọi đúng việc người đó làm ở trang ấy.
+const NAV_LABELS: Partial<Record<RoleName, Record<string, string>>> = {
+  CUSTOMER: {
+    "/addresses": "Quản lí địa chỉ",
+  },
+  STATION_OPERATOR: {
+    "/station/parcels": "Tiếp nhận kiện",
+    "/dispatch/drones": "Chuyến bay",
+    "/deliveries": "Đơn tại trạm",
+  },
+  LOGISTICS_MANAGER: {
+    "/dashboard": "Tổng quan",
+    "/performance": "Hiệu suất",
+    "/stations": "Quản lý trạm",
+    "/deliveries": "Đơn hàng",
+    "/admin/audit-log": "Nhật ký hệ thống",
+  },
+  SYSTEM_ADMIN: {
+    "/admin/users": "Tài khoản",
+    "/admin/settings": "Cấu hình",
+    "/admin/audit-log": "Nhật ký hệ thống",
+  },
+};
+
+const withRoleLabel = (item: NavItem, role: RoleName): NavItem => {
+  const label = NAV_LABELS[role]?.[item.to];
+  return label ? { ...item, label } : item;
+};
+
 export const getMenuForRole = (role: RoleName): NavItem[] =>
-  NAV_ITEMS.filter((i) => allowed(i, role));
+  NAV_ITEMS.filter((i) => allowed(i, role)).map((i) => withRoleLabel(i, role));
 
 // Cách gom menu trên header: chuỗi = một liên kết đứng riêng (theo đường dẫn), đối tượng = nhóm xổ xuống.
 // Mục nào của vai trò mà chưa được khai báo ở đây vẫn hiện (thành liên kết riêng) nên không bao giờ bị mất.
@@ -310,39 +300,28 @@ type NavLayoutEntry = string | { label: string; paths: string[] };
 const NAV_LAYOUT: Record<RoleName, NavLayoutEntry[]> = {
   CUSTOMER: [
     "/",
-    { label: "Giao hàng", paths: ["/deliveries/new", "/deliveries"] },
-    { label: "Địa chỉ & trạm", paths: ["/addresses", "/stations"] },
+    { label: "Đơn hàng", paths: ["/deliveries/new", "/deliveries"] },
+    "/addresses",
     "/assistant",
   ],
-  DISPATCHER: [
-    "/",
-    {
-      label: "Xử lý đơn",
-      paths: ["/dispatch/requests", "/dispatch/schedule", "/dispatch/failures", "/deliveries"],
-    },
-    { label: "Trạm & drone", paths: ["/stations", "/stations/monitoring", "/dispatch/drones"] },
-    "/customers",
-  ],
+  DISPATCHER: ["/deliveries", "/dispatch/drones", "/stations/monitoring"],
   STATION_OPERATOR: [
-    "/",
-    { label: "Trạm", paths: ["/stations", "/stations/monitoring", "/station/availability"] },
-    { label: "Vận hành", paths: ["/station/parcels", "/dispatch/drones", "/deliveries"] },
+    "/station/parcels",
+    "/dispatch/drones",
+    "/deliveries",
+    { label: "Trạm của tôi", paths: ["/stations/monitoring", "/station/availability"] },
   ],
+  // Quản lý lấy Dashboard làm trang chủ ("Tổng quan").
   LOGISTICS_MANAGER: [
-    "/",
-    { label: "Báo cáo", paths: ["/dashboard", "/reports", "/performance", "/ai-analytics"] },
+    "/dashboard",
+    {
+      label: "Báo cáo",
+      paths: ["/reports", "/performance", "/ai-analytics", "/admin/audit-log"],
+    },
     { label: "Trạm & drone", paths: ["/stations", "/stations/monitoring", "/dispatch/drones"] },
     "/deliveries",
-    "/admin/audit-log",
   ],
-  SYSTEM_ADMIN: [
-    "/",
-    {
-      label: "Hệ thống",
-      paths: ["/admin/users", "/admin/roles", "/admin/settings", "/admin/audit-log"],
-    },
-    "/stations",
-  ],
+  SYSTEM_ADMIN: ["/admin/users", "/admin/roles", "/admin/settings", "/admin/audit-log"],
 };
 
 export type NavEntry =
@@ -350,8 +329,25 @@ export type NavEntry =
   | { kind: "group"; label: string; items: NavItem[] };
 
 /** Menu của header đã gom nhóm. "Hồ sơ" không nằm ở đây vì đã có ở khối tài khoản (avatar). */
+// Trang vẫn mở được (footer, đường dẫn) nhưng không đặt trên thanh menu của vai trò này.
+const NAV_HIDDEN: Partial<Record<RoleName, string[]>> = {
+  CUSTOMER: ["/stations"], // khách xem trạm gần nhất ngay ở sổ địa chỉ và form tạo đơn
+  // Điều phối và nhân viên trạm không có trang chủ: vào thẳng hàng việc (Chờ duyệt / Tiếp nhận kiện).
+  DISPATCHER: ["/", "/stations"], // vào thẳng "Đơn hàng"; đã có "Giám sát trạm"
+  STATION_OPERATOR: ["/", "/stations"], // chỉ làm việc với trạm của mình
+  LOGISTICS_MANAGER: ["/"], // "Tổng quan" (Dashboard) thay cho trang chủ
+  SYSTEM_ADMIN: ["/", "/stations"], // vào thẳng "Tài khoản"
+};
+
+/** Trang có số đếm việc đang chờ cạnh tên mục menu. */
+export const NAV_BADGE_PATHS: Partial<Record<RoleName, string>> = {
+  DISPATCHER: "/deliveries", // số đơn chờ duyệt
+  STATION_OPERATOR: "/station/parcels",
+};
+
 export const getNavEntries = (role: RoleName): NavEntry[] => {
-  const menu = getMenuForRole(role).filter((i) => i.to !== "/profile");
+  const hidden = NAV_HIDDEN[role] ?? [];
+  const menu = getMenuForRole(role).filter((i) => i.to !== "/profile" && !hidden.includes(i.to));
   const used = new Set<string>();
   const entries: NavEntry[] = [];
   for (const entry of NAV_LAYOUT[role]) {
@@ -411,5 +407,5 @@ export const findNavItem = (
   role?: RoleName,
 ): NavItem | undefined =>
   (role
-    ? NAV_ITEMS.find((i) => i.to === path && allowed(i, role))
+    ? getMenuForRole(role).find((i) => i.to === path)
     : undefined) ?? NAV_ITEMS.find((i) => i.to === path);

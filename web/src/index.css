@@ -15,6 +15,27 @@
   --sidebar: #e6f1f2;
   --active: #d9f3f0;
   --hero: #d9f3f0;
+
+  /* ===== Bảng size chung cho header / thân trang / footer =====
+     Cỡ chữ */
+  --fs-xs: 12px;   /* nhãn phụ, chú thích, vai trò dưới tên */
+  --fs-sm: 13px;   /* chip lọc, nút nhỏ, chữ phụ trong dòng */
+  --fs-md: 14px;   /* chữ thường, ô nhập, nút, menu */
+  --fs-lg: 16px;   /* tiêu đề cột footer, chữ nhấn */
+  --fs-h3: 18px;   /* tiêu đề thẻ / khối */
+  --fs-h2: 20px;   /* tiêu đề cửa sổ */
+  --fs-h1: 26px;   /* tiêu đề trang */
+  --fs-kpi: 26px;  /* con số thống kê */
+  /* Chiều cao */
+  --h-topbar: 36px;      /* thanh đổi vai trò (chỉ chế độ demo) */
+  --h-header: 72px;      /* header logo + menu */
+  --h-control: 40px;     /* ô nhập, ô chọn, nút chính, mục menu, nút tròn */
+  --h-control-sm: 32px;  /* chip lọc, nút trong dòng bảng */
+  /* Bo góc, khoảng đệm */
+  --r-control: 10px;
+  --r-card: 16px;
+  --pad-card: 20px;
+  --gap-section: 20px;
 }
 @font-face {
   font-family: "Be Vietnam Pro";
@@ -108,7 +129,7 @@ h3 {
 .topbar {
   background: var(--dark);
   color: #cfe7ea;
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 .topbar-inner,
 .site-header-inner,
@@ -125,7 +146,7 @@ h3 {
   justify-content: space-between;
   align-items: center;
   gap: 16px;
-  min-height: 36px;
+  min-height: var(--h-topbar);
   flex-wrap: wrap;
 }
 .topbar-left,
@@ -173,15 +194,16 @@ h3 {
   position: sticky;
   top: 0;
   z-index: 100;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  box-shadow: 0 4px 16px rgba(7, 59, 69, 0.06);
+  background: var(--dark);
+  color: #fff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 4px 16px rgba(7, 59, 69, 0.18);
 }
 .site-header-inner {
   display: flex;
   align-items: center;
   gap: 24px;
-  min-height: 72px;
+  min-height: var(--h-header);
 }
 .site-header .brand {
   flex-shrink: 0;
@@ -199,13 +221,14 @@ h3 {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 12px;
+  height: var(--h-control);
+  padding: 0 14px;
   border: 0;
   border-radius: 99px;
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -251,9 +274,32 @@ h3 {
 .user {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 500;
+  gap: 10px;
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.user-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  min-width: 0;
+}
+.user-role {
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--muted);
+}
+.nav-badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: var(--amber);
+  color: #3d2a00;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-grid;
+  place-items: center;
 }
 .user-name {
   max-width: 160px;
@@ -262,8 +308,8 @@ h3 {
   white-space: nowrap;
 }
 .avatar {
-  width: 36px;
-  height: 36px;
+  width: var(--h-control);
+  height: var(--h-control);
   border-radius: 50%;
   background: var(--active);
   display: grid;
@@ -275,8 +321,8 @@ h3 {
 .icon-btn {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: var(--h-control);
+  height: var(--h-control);
   border: 1px solid var(--border);
   border-radius: 50%;
   background: transparent;
@@ -292,6 +338,56 @@ h3 {
 }
 .main-nav > a svg {
   display: none;
+}
+
+
+/* Logo trên nền xanh đậm: viền sáng để ô logo hiện rõ, mép trái thẳng hàng với chữ bên dưới. */
+.site-header .brand-icon,
+.site-footer .brand-icon {
+  border-radius: var(--r-control);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+
+/* Header nền xanh đậm (cùng màu footer): chữ sáng, mục đang chọn nền xanh primary. */
+.site-header .brand-name {
+  color: #fff;
+}
+.site-header .brand-sub {
+  color: #8fc1c8;
+}
+.site-header .user {
+  color: #fff;
+}
+.site-header .user-role {
+  color: #8fc1c8;
+}
+.site-header .icon-btn {
+  border-color: rgba(255, 255, 255, 0.25);
+  color: #fff;
+}
+.site-header .icon-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+.site-header .notif-badge {
+  background: var(--amber);
+  color: #3d2a00;
+}
+@media (min-width: 1181px) {
+  .site-header .main-nav > a,
+  .site-header .nav-group-btn {
+    color: #cfe7ea;
+  }
+  .site-header .main-nav > a:hover,
+  .site-header .nav-group-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+  }
+  .site-header .main-nav > a.active,
+  .site-header .nav-group-btn.active {
+    background: var(--primary);
+    color: #fff;
+  }
 }
 
 .site-body {
@@ -313,6 +409,7 @@ h3 {
   gap: 40px;
   padding-top: 48px;
   padding-bottom: 40px;
+  font-size: var(--fs-md);
 }
 .site-footer .brand-name {
   color: #fff;
@@ -321,15 +418,20 @@ h3 {
   color: #8fc1c8;
 }
 .footer-desc {
-  margin: 16px 0 0;
+  margin: 12px 0 0;
   max-width: 360px;
   line-height: 1.6;
   color: #a9cdd3;
 }
 .footer-col h4 {
-  margin: 0 0 14px;
+  /* cao bằng khối logo bên trái để tiêu đề các cột thẳng hàng với tên "TRẠM GIAO" */
+  display: flex;
+  align-items: center;
+  height: var(--h-control);
+  margin: 0 0 12px;
   color: #fff;
-  font-size: 15px;
+  font-size: var(--fs-lg);
+  font-weight: 700;
 }
 .footer-col ul {
   list-style: none;
@@ -354,6 +456,7 @@ h3 {
 }
 .footer-col small {
   color: #8fc1c8;
+  font-size: var(--fs-sm);
 }
 /* Nút liên hệ hỗ trợ dạng biểu tượng (điện thoại, Facebook) */
 .footer-social {
@@ -372,9 +475,9 @@ h3 {
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 40px;
-  height: 40px;
-  border-radius: 8px;
+  width: var(--h-control);
+  height: var(--h-control);
+  border-radius: var(--r-control);
   background: rgba(255, 255, 255, 0.1);
   transition: background 0.15s, color 0.15s;
 }
@@ -452,7 +555,7 @@ h3 {
   .topbar-left {
     display: none;
   }
-  .user-name {
+  .user-text {
     display: none;
   }
   .site-header .brand-name {

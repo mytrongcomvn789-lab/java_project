@@ -4,7 +4,9 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-do
 import NotificationBell from "../features/notifications/NotificationBell";
 import Brand from "../components/ui/Brand";
 import { useAuth } from "../features/auth/AuthContext";
-import { getMenuForRole, getNavEntries } from "../lib/navigation";
+import { NAV_BADGE_PATHS, getMenuForRole, getNavEntries } from "../lib/navigation";
+import { orderService } from "../lib/orderService";
+import { receiptService } from "../lib/receiptService";
 import { ROLES, ROLE_LABELS, ROLE_SHORT_LABELS } from "../lib/roles";
 
 const initials = (name: string) =>
@@ -41,7 +43,7 @@ function FacebookLogo() {
   );
 }
 
-// Khung trang gồm: thanh trên cùng, header (logo + menu theo vai trò + tài khoản), thân trang, footer.
+// Khung trang gồm: thanh đổi vai trò (chỉ chế độ demo), header màu xanh đậm (logo + menu theo vai trò + tài khoản), thân trang, footer.
 export default function MainLayout() {
   const { user, isDemo, demoLogin, logout } = useAuth();
   const navigate = useNavigate();
@@ -49,6 +51,7 @@ export default function MainLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const navRef = useRef<HTMLElement>(null);
+  const [badge, setBadge] = useState<number | null>(null);
 
   // Đổi trang thì đóng mọi menu đang mở và cuộn về đầu trang (kể cả khi bấm từ footer).
   useEffect(() => {
@@ -71,6 +74,22 @@ export default function MainLayout() {
       document.removeEventListener("keydown", onKey);
     };
   }, [openGroup]);
+
+  // Số việc đang chờ (đơn chờ duyệt / kiện chờ tiếp nhận), làm mới mỗi lần đổi trang.
+  const role = user?.role;
+  useEffect(() => {
+    if (isDemo || !role || !NAV_BADGE_PATHS[role]) return setBadge(null);
+    let active = true;
+    const base = { code: "", status: "", from: "", to: "", stationId: "", sort: "" };
+    const job =
+      role === "DISPATCHER"
+        ? orderService.list({ ...base, status: "PENDING" }, 1, 1)
+        : receiptService.list({ ...base, status: "SCHEDULED" }, 1, 1);
+    job.then((p) => active && setBadge(p.total)).catch(() => active && setBadge(null));
+    return () => {
+      active = false;
+    };
+  }, [role, isDemo, pathname]);
 
   if (!user) return null; // RequireAuth đã chặn, chỉ để thỏa kiểu TypeScript
 
@@ -102,41 +121,38 @@ export default function MainLayout() {
     >
       <i.icon size={17} strokeWidth={1.9} />
       {i.label}
+      {i.to === NAV_BADGE_PATHS[user.role] && !!badge && (
+        <span className="nav-badge" aria-label={`${badge} việc đang chờ`}>
+          {badge > 99 ? "99+" : badge}
+        </span>
+      )}
     </NavLink>
   );
 
   return (
     <div className="site">
-      <div className="topbar">
-        <div className="topbar-inner">
-          <div className="topbar-left">
-            <span>SmartDrone Delivery · Giao hàng bằng drone từ trạm đến trạm</span>
-          </div>
-          <div className="topbar-right">
-            {isDemo && <span className="demo-tag">DEMO</span>}
-            {isDemo && (
-              <div className="role-switch">
-                {ROLES.map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    className={user.role === r ? "on" : ""}
-                    onClick={() => {
-                      demoLogin(r);
-                      navigate("/");
-                    }}
-                  >
-                    {ROLE_SHORT_LABELS[r]}
-                  </button>
-                ))}
-              </div>
-            )}
-            <span>
-              <strong>{ROLE_LABELS[user.role]}</strong> · {user.email}
-            </span>
+      {isDemo && (
+        <div className="topbar">
+          <div className="topbar-inner">
+            <span className="demo-tag">DEMO</span>
+            <div className="role-switch">
+              {ROLES.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  className={user.role === r ? "on" : ""}
+                  onClick={() => {
+                    demoLogin(r);
+                    navigate("/");
+                  }}
+                >
+                  {ROLE_SHORT_LABELS[r]}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       <header className="site-header">
         <div className="site-header-inner">
@@ -179,11 +195,14 @@ export default function MainLayout() {
             {user.role === "CUSTOMER" && !isDemo && (
               <NotificationBell userId={user.id} />
             )}
-            <Link className="user" to="/profile" title="Hồ sơ của tôi">
+            <Link className="user" to="/profile" title={`Hồ sơ của tôi · ${user.email}`}>
               <span className="avatar" style={avatarColor(user.id)}>
                 {initials(user.fullName)}
               </span>
-              <span className="user-name">{user.fullName}</span>
+              <span className="user-text">
+                <span className="user-name">{user.fullName}</span>
+                <small className="user-role">{ROLE_LABELS[user.role]}</small>
+              </span>
             </Link>
             <button
               type="button"
@@ -225,7 +244,7 @@ export default function MainLayout() {
           <div className="footer-col">
             <h4>Chức năng</h4>
             <ul>
-              {menu.slice(0, 6).map((i) => (
+              {entries.flatMap((e) => (e.kind === "link" ? [e.item] : e.items)).slice(0, 6).map((i) => (
                 <li key={`${i.to}-${i.label}`}>
                   <Link to={i.to} onClick={scrollTop}>
                     {i.label}
