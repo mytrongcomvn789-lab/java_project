@@ -39,6 +39,7 @@ public class FileController {
         this.service = service;
     }
 
+    /** POST /v1/files/upload-tickets: xin phiếu tải ảnh lên (presigned URL), trả 201. */
     @PostMapping("/upload-tickets")
     @PreAuthorize("hasAnyRole('CUSTOMER','STATION_OPERATOR')")
     @Operation(summary = "Xin quyền tải lên có hạn (form POST tới MinIO)")
@@ -48,6 +49,10 @@ public class FileController {
                 .body(service.createUploadTicket(userId(auth), role(auth), request));
     }
 
+    /**
+     * POST /v1/files/{id}/complete: báo đã tải xong; server kiểm tra tệp thật trên kho rồi chuyển sang trạng thái sẵn
+     * sàng.
+     */
     @PostMapping("/{id}/complete")
     @PreAuthorize("hasAnyRole('CUSTOMER','STATION_OPERATOR')")
     @Operation(summary = "Xác nhận đã tải lên; server kiểm tra object, dung lượng, loại thật")
@@ -55,6 +60,7 @@ public class FileController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.completeUpload(userId(auth), id));
     }
 
+    /** GET /v1/files/{id}/download-link: xin link tải ảnh có thời hạn ngắn, kiểm tra quyền xem tệp. */
     @GetMapping("/{id}/download-link")
     @PreAuthorize("hasAnyRole('CUSTOMER','STATION_OPERATOR','DISPATCHER')")
     @Operation(summary = "Cấp link xem/tải có hạn (kiểm tra quyền mỗi lần)")
@@ -63,10 +69,12 @@ public class FileController {
                 .body(service.createDownloadLink(userId(auth), role(auth), id));
     }
 
+    /** Lấy id người dùng từ JWT. */
     private static UUID userId(JwtAuthenticationToken auth) {
         return UUID.fromString(auth.getName());
     }
 
+    /** Lấy vai trò từ quyền ROLE_* của token; không có thì trả 403. */
     private static RoleName role(JwtAuthenticationToken auth) {
         return auth.getAuthorities().stream()
                 .map(a -> a.getAuthority())

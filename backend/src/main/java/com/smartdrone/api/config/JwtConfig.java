@@ -32,11 +32,13 @@ public class JwtConfig {
 
     private static final int MIN_KEY_BYTES = 32; // HS256 cần khóa >= 256 bit
 
+    /** Đồng hồ hệ thống theo UTC, dùng chung cho mọi service để test thay được thời gian. */
     @Bean
     public Clock clock() {
         return Clock.systemUTC();
     }
 
+    /** Bộ ký JWT bằng khóa bí mật HMAC-SHA256 lấy từ cấu hình. */
     @Bean
     public JwtEncoder jwtEncoder(JwtProperties properties) {
         return new NimbusJwtEncoder(new ImmutableSecret<>(secretKey(properties)));
@@ -56,6 +58,7 @@ public class JwtConfig {
         return decoder;
     }
 
+    /** Đổi chuỗi app.jwt.key thành khóa HMAC-SHA256; khóa ngắn hơn 32 byte thì dừng khởi động để tránh khóa yếu. */
     static SecretKey secretKey(JwtProperties properties) {
         byte[] keyBytes = properties.key() == null ? new byte[0] : properties.key().getBytes(StandardCharsets.UTF_8);
         if (keyBytes.length < MIN_KEY_BYTES) {

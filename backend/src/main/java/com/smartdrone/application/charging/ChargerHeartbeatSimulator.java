@@ -26,6 +26,7 @@ public class ChargerHeartbeatSimulator {
         this.clock = clock;
     }
 
+    /** Giả lập nhịp tim định kỳ cho mọi thiết bị sạc không bảo trì (chưa có phần cứng thật). */
     @Scheduled(fixedDelayString = "${smartdrone.charging.heartbeat-interval-ms:30000}")
     @Transactional
     public void beat() {

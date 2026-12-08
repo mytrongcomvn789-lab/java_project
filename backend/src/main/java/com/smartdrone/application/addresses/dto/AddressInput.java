@@ -23,6 +23,7 @@ public record AddressInput(
         label = trim(label); recipientName = trim(recipientName);
         phone = trim(phone); addressLine = trim(addressLine);
     }
+    /** Bỏ khoảng trắng hai đầu; null giữ nguyên. */
     private static String trim(String value) { return value == null ? null : value.strip(); }
 
     // AddressInput in APDDMP-9 forbids additional properties, including forged owner IDs.

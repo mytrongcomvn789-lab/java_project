@@ -42,6 +42,7 @@ public record TrackingView(UUID orderId, long version, OrderStatus status, Strin
 
     /** Vị trí SUY RA từ trạng thái đơn, không phải GPS. simulated=true khi đang bay: điểm giữa tuyến chỉ để minh họa. */
     public record Position(Phase phase, boolean simulated) {
+        /** Suy ra vị trí drone (chưa bắt đầu, ở trạm gửi, đang bay, ở trạm nhận) từ trạng thái đơn. */
         public static Position of(OrderStatus status) {
             return switch (status) {
                 case PENDING, APPROVED -> new Position(Phase.NOT_STARTED, false);

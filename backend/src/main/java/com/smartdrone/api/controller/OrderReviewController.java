@@ -27,6 +27,7 @@ public class OrderReviewController {
     private final OrderReviewService service;
     public OrderReviewController(OrderReviewService service) { this.service = service; }
 
+    /** POST /v1/orders/{id}/approve: điều phối viên duyệt đơn, có thể chọn lại cặp trạm gửi/nhận. */
     @PostMapping("/{id}/approve")
     @Operation(summary = "Duyệt đơn PENDING; bắt buộc If-Match")
     public ResponseEntity<OrderDetail> approve(JwtAuthenticationToken auth, @PathVariable UUID id,
@@ -38,6 +39,9 @@ public class OrderReviewController {
                 IfMatchVersion.parse(ifMatch), pickup, dropoff));
     }
 
+    /**
+     * GET /v1/orders/{id}/station-suggestions: gợi ý các trạm gần địa chỉ lấy hàng và địa chỉ nhận để điều phối chọn.
+     */
     @GetMapping("/{id}/station-suggestions")
     @Operation(summary = "Trạm gợi ý cho đơn (gần nơi lấy hàng / nơi giao hàng nhất trước)")
     public ResponseEntity<OrderReviewService.StationSuggestions> suggestions(
@@ -46,6 +50,7 @@ public class OrderReviewController {
                 .body(service.suggestions(UUID.fromString(auth.getName()), id));
     }
 
+    /** GET /v1/orders/{id}/price-preview: xem giá đơn nếu đổi sang cặp trạm khác. */
     @GetMapping("/{id}/price-preview")
     public ResponseEntity<PriceQuote> pricePreview(JwtAuthenticationToken auth, @PathVariable UUID id,
             @RequestParam UUID pickupStationId, @RequestParam UUID dropoffStationId) {
@@ -53,6 +58,7 @@ public class OrderReviewController {
                 UUID.fromString(auth.getName()), id, pickupStationId, dropoffStationId));
     }
 
+    /** POST /v1/orders/{id}/price-proposal: đề xuất giá mới cho khách khi đổi trạm làm tăng giá. */
     @PostMapping("/{id}/price-proposal")
     public ResponseEntity<OrderDetail> proposePrice(JwtAuthenticationToken auth, @PathVariable UUID id,
             @RequestHeader(value = "If-Match", required = false) String ifMatch,
@@ -61,6 +67,7 @@ public class OrderReviewController {
                 IfMatchVersion.parse(ifMatch), request.pickupStationId(), request.dropoffStationId()));
     }
 
+    /** POST /v1/orders/{id}/reject: điều phối viên từ chối đơn, bắt buộc có lý do. */
     @PostMapping("/{id}/reject")
     @Operation(summary = "Từ chối đơn PENDING; bắt buộc If-Match và lý do")
     public ResponseEntity<OrderDetail> reject(JwtAuthenticationToken auth, @PathVariable UUID id,
@@ -70,6 +77,7 @@ public class OrderReviewController {
                 IfMatchVersion.parse(ifMatch), request.reason()));
     }
 
+    /** Trả chi tiết đơn kèm no-store và ETag phiên bản mới. */
     private ResponseEntity<OrderDetail> response(OrderDetail detail) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.ETAG, IfMatchVersion.format(detail.version())).body(detail);

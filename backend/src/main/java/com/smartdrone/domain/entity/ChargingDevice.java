@@ -52,6 +52,7 @@ public class ChargingDevice {
         this.code = code;
     }
 
+    /** Cắm drone vào thiết bị: ghi drone, mức pin lúc bắt đầu, thời điểm bắt đầu và mức pin cần sạc tới. */
     public void plug(UUID droneId, int startPercent, Instant startedAt, int targetPercent) {
         this.droneId = droneId;
         this.startPercent = startPercent;
@@ -59,6 +60,7 @@ public class ChargingDevice {
         this.targetPercent = targetPercent;
     }
 
+    /** Rút drone khỏi thiết bị, thiết bị trở lại trống. */
     public void unplug() {
         this.droneId = null;
         this.startPercent = null;
@@ -66,6 +68,7 @@ public class ChargingDevice {
     }
 
     public void setMaintenance(boolean maintenance) { this.maintenance = maintenance; }
+    /** Ghi nhận nhịp tim mới nhất của thiết bị (để biết thiết bị còn kết nối). */
     public void heartbeat(Instant at) { this.lastHeartbeatAt = at; }
 
     public UUID getId() { return id; }

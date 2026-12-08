@@ -25,6 +25,7 @@ public class OrderChannelAccess {
         this.scopes = scopes;
     }
 
+    /** Người dùng có được nghe kênh của đơn không: đơn phải nằm trong phạm vi xem của họ. */
     @Transactional(readOnly = true)
     public boolean canSubscribe(UUID actorId, RoleName role, UUID orderId) {
         OrderScope scope = scopes.resolve(actorId, role);

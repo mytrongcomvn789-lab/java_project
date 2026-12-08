@@ -61,6 +61,7 @@ public class StationChargingService {
         this.clock = clock;
     }
 
+    /** Chi tiết thiết bị sạc của trạm do chính nhân viên phụ trách. */
     @Transactional(readOnly = true)
     public StationChargersView detail(UUID actorId, UUID stationId) {
         return build(requireOwnStation(actorId, stationId));
@@ -131,6 +132,7 @@ public class StationChargingService {
         return new StationConnection(anyOnline ? "ONLINE" : "OFFLINE", last, SOURCE_HEARTBEAT);
     }
 
+    /** Dựng dữ liệu thiết bị sạc của trạm: từng thiết bị, bảng tổng hợp và các drone đang rảnh tại trạm. */
     private StationChargersView build(Station station) {
         Instant now = Instant.now(clock);
         var list = devices.findByStationIdOrderByCode(station.getId());
@@ -144,6 +146,7 @@ public class StationChargingService {
                 views, idle, nextSlotAt(list, now), SOURCE_SIMULATED, now);
     }
 
+    /** Dựng dữ liệu một thiết bị sạc: trạng thái, kết nối, drone đang cắm, mức pin, thời gian đã sạc và còn lại. */
     private ChargerView view(ChargingDevice d, Drone drone, Instant now) {
         var state = ChargingRules.state(d, now);
         boolean hasDrone = d.getDroneId() != null;
@@ -154,6 +157,7 @@ public class StationChargingService {
                 ChargingRules.readyAt(d), ChargingRules.temperatureC(d, now), state == ChargerState.FULL);
     }
 
+    /** Đếm số thiết bị theo trạng thái (trống, đang sạc, đầy, bảo trì) và số thiết bị còn kết nối. */
     private static ChargerSummary summary(List<ChargingDevice> list, Instant now) {
         int empty = 0, charging = 0, full = 0, maint = 0, online = 0;
         for (var d : list) {
@@ -185,12 +189,14 @@ public class StationChargingService {
         return times.stream().min(Comparator.naturalOrder()).orElse(null);
     }
 
+    /** Nạp các drone đang cắm trên danh sách thiết bị, theo id. */
     private Map<UUID, Drone> loadDrones(List<ChargingDevice> list) {
         var ids = list.stream().map(ChargingDevice::getDroneId).filter(Objects::nonNull).toList();
         return ids.isEmpty() ? Map.of()
                 : drones.findByIdIn(ids).stream().collect(Collectors.toMap(Drone::getId, Function.identity()));
     }
 
+    /** Tìm thiết bị sạc thuộc đúng trạm; không thấy thì 404. */
     private ChargingDevice requireDevice(UUID stationId, UUID chargerId) {
         return devices.findById(chargerId).filter(d -> d.getStationId().equals(stationId))
                 .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND));

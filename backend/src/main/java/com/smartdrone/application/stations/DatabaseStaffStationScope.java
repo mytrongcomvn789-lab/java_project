@@ -13,6 +13,7 @@ public class DatabaseStaffStationScope implements StaffStationScope {
     public DatabaseStaffStationScope(StaffStationAssignmentRepository assignments) {
         this.assignments = assignments;
     }
+    /** Các trạm được phân công cho nhân viên theo vai trò, đọc từ bảng phân công; vai trò khác không có trạm nào. */
     @Override
     @Transactional(readOnly = true)
     public Set<UUID> stationIdsFor(UUID staffId, RoleName role) {

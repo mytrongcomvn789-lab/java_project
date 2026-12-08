@@ -30,6 +30,7 @@ public class DeliveryConfirmationQueryService {
         this.confirmations = confirmations;
     }
 
+    /** Xem bằng chứng giao hàng của đơn; đơn ngoài phạm vi hoặc chưa giao đều trả 404. */
     @Transactional(readOnly = true)
     public DeliveryConfirmationView find(UUID actor, RoleName role, UUID orderId) {
         orders.findOne(OrderSpecs.inScope(scopes.resolve(actor, role)).and(OrderSpecs.hasId(orderId)))

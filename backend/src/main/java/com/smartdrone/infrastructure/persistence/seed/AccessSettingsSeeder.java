@@ -42,6 +42,9 @@ public class AccessSettingsSeeder implements CommandLineRunner {
         this.clock = clock;
     }
 
+    /**
+     * Mỗi lần khởi động: thêm quyền còn thiếu, gán quyền mặc định cho vai trò (chỉ lần đầu) và tạo cấu hình mặc định.
+     */
     @Override
     @Transactional
     public void run(String... args) {

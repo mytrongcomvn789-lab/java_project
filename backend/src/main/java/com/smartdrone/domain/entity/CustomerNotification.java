@@ -76,6 +76,7 @@ public class CustomerNotification {
         this.createdAt = createdAt;
     }
 
+    /** Đánh dấu đã đọc; đã đọc rồi thì giữ nguyên thời điểm đọc đầu tiên. */
     public void markRead(Instant now) {
         if (readAt == null) readAt = now;
     }

@@ -133,6 +133,7 @@ public class FlightService {
         return role == RoleName.STATION_OPERATOR || role == RoleName.DISPATCHER;
     }
 
+    /** Chặn nếu không phải nhân viên trạm hoặc điều phối viên. */
     private static void requireStaff(RoleName role) {
         if (!canAct(role)) throw new ApiException(ErrorCode.FORBIDDEN);
     }
@@ -144,6 +145,7 @@ public class FlightService {
         return assignments.findById(flightId).filter(a -> a.getFlightId() == null).map(List::of).orElse(List.of());
     }
 
+    /** Map id đơn → đơn của các thành viên trong chuyến. */
     private Map<UUID, Order> ordersOf(List<DroneAssignment> members) {
         return orders.findAllById(members.stream().map(DroneAssignment::getOrderId).toList()).stream()
                 .collect(Collectors.toMap(Order::getId, Function.identity()));
@@ -165,6 +167,10 @@ public class FlightService {
         return null;
     }
 
+    /**
+     * Dựng thông tin chuyến: các đơn, tổng khối lượng, drone, hai trạm, giờ đi/đến và có được bấm khởi hành/đến nơi
+     * không.
+     */
     private FlightView view(UUID flightId, List<DroneAssignment> members, RoleName role, Set<UUID> ids, Instant now) {
         var head = members.getFirst();
         var byId = ordersOf(members);

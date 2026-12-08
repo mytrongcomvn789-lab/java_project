@@ -46,6 +46,7 @@ public class StatisticsController {
         this.exportService = exportService;
     }
 
+    /** GET /v1/statistics/orders/summary: tổng hợp số đơn, tỷ lệ giao thành công và thời gian giao trong kỳ. */
     @GetMapping("/orders/summary")
     @Operation(summary = "Số đơn theo nhóm/trạng thái, tỷ lệ giao-hoàn-hủy, số attempt và thời gian giao. "
             + "from/to: yyyy-MM-dd (gồm hai đầu, múi giờ Asia/Ho_Chi_Minh, mặc định 30 ngày, tối đa 366 ngày)")
@@ -58,6 +59,7 @@ public class StatisticsController {
         return noStore(service.summary(actor(auth), period));
     }
 
+    /** GET /v1/statistics/orders/daily: số đơn theo từng ngày trong kỳ. */
     @GetMapping("/orders/daily")
     @Operation(summary = "Số đơn theo từng ngày địa phương; ngày không có đơn vẫn có dòng với mọi số bằng 0")
     public ResponseEntity<List<DailyOrderStats>> daily(JwtAuthenticationToken auth,
@@ -69,6 +71,7 @@ public class StatisticsController {
         return noStore(service.daily(actor(auth), period));
     }
 
+    /** GET /v1/statistics/stations/load: tải của từng trạm tại một thời điểm. */
     @GetMapping("/stations/load")
     @Operation(summary = "Tải trạm trong một khung giờ: sức chứa tối đa, đã đặt, đang xử lý (mặc định khung giờ hiện tại)")
     public ResponseEntity<List<StationLoadStat>> stationLoad(JwtAuthenticationToken auth,
@@ -77,6 +80,7 @@ public class StatisticsController {
         return noStore(service.stationLoad(actor(auth), stationId, at));
     }
 
+    /** GET /v1/statistics/orders/export.xlsx: xuất báo cáo thống kê ra file Excel. */
     @GetMapping("/orders/export.xlsx")
     @Operation(summary = "Tải báo cáo Excel thống kê theo cùng bộ lọc của summary/daily và dữ liệu tải trạm")
     public ResponseEntity<byte[]> exportExcel(JwtAuthenticationToken auth,
@@ -89,6 +93,7 @@ public class StatisticsController {
         return download(exportService.excel(actor(auth), period, at));
     }
 
+    /** GET /v1/statistics/orders/export.pdf: xuất báo cáo thống kê ra file PDF. */
     @GetMapping("/orders/export.pdf")
     @Operation(summary = "Tải báo cáo PDF thống kê theo cùng bộ lọc của summary/daily và dữ liệu tải trạm")
     public ResponseEntity<byte[]> exportPdf(JwtAuthenticationToken auth,
@@ -101,14 +106,17 @@ public class StatisticsController {
         return download(exportService.pdf(actor(auth), period, at));
     }
 
+    /** Lấy id quản lý đang xem từ JWT. */
     private static UUID actor(JwtAuthenticationToken auth) {
         return UUID.fromString(auth.getName());
     }
 
+    /** Trả 200 kèm Cache-Control: no-store. */
     private static <T> ResponseEntity<T> noStore(T body) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }
 
+    /** Trả file báo cáo để trình duyệt tải về (Content-Disposition: attachment). */
     private static ResponseEntity<byte[]> download(ReportFile file) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())

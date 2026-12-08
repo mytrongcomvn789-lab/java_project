@@ -47,6 +47,7 @@ public class Drone {
         this.stationId = stationId;
     }
 
+    /** Đỗ drone ở trạng thái rảnh với mức pin cho trước. */
     public void park(int batteryPercent) {
         this.batteryPercent = batteryPercent;
         this.status = DroneStatus.IDLE;
@@ -59,12 +60,14 @@ public class Drone {
         this.stationId = null;
     }
 
+    /** Hạ cánh tại trạm: cập nhật trạm hiện tại, mức pin còn lại và chuyển về rảnh. */
     public void land(UUID stationId, int batteryPercent) {
         this.stationId = stationId;
         this.batteryPercent = batteryPercent;
         this.status = DroneStatus.IDLE;
     }
 
+    /** Chuyển drone sang trạng thái đang sạc. */
     public void startCharging() {
         this.status = DroneStatus.CHARGING;
     }

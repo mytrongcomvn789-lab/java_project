@@ -17,6 +17,7 @@ public final class AuditDtos {
     public record AuditEventView(UUID id, String action, UUID actorId, String actorEmail, String actorRole,
                                  String targetType, String targetId, String detail,
                                  String ipAddress, String traceId, Instant occurredAt) {
+        /** Dựng một dòng nhật ký trả về từ entity. */
         public static AuditEventView from(AuditLog l) {
             return new AuditEventView(l.getId(), l.getAction(), l.getActorId(), l.getActorEmail(),
                     l.getActorRole(), l.getTargetType(), l.getTargetId(), l.getDetail(),

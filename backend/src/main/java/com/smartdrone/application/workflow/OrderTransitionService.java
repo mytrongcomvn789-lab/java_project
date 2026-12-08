@@ -39,6 +39,7 @@ public class OrderTransitionService {
         this(historyRepository, clock, event -> { });
     }
 
+    /** Constructor cho test đơn vị: có phát sự kiện nhưng không trả lại chỗ đã giữ. */
     public OrderTransitionService(OrderStatusHistoryRepository historyRepository, Clock clock,
                                   ApplicationEventPublisher events) {
         this(historyRepository, clock, events, null);

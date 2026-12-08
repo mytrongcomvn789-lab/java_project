@@ -44,11 +44,13 @@ public class SecurityConfig {
     @Value("${app.cors.allowed-origins}")
     private String[] allowedOrigins;
 
+    /** Bộ băm mật khẩu BCrypt dùng khi đăng ký, đăng nhập và đổi mật khẩu. */
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
+    /** Tạo filter xác thực API key cho chuỗi bảo mật /v1/integration/**. */
     @Bean
     public com.smartdrone.api.security.ApiKeyAuthenticationFilter apiKeyAuthenticationFilter(
             com.smartdrone.application.apikeys.ApiKeyAuthenticator authenticator) {
@@ -99,6 +101,10 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /**
+     * Chuỗi bảo mật chính cho người dùng: xác thực JWT, mở các route công khai, áp quyền theo RbacPolicy, route chưa
+     * khai báo thì chặn.
+     */
     @Bean
     @Order(2)
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
@@ -149,6 +155,10 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /**
+     * Cấu hình CORS cho Spring Security: origin được phép và các header web cần đọc (ETag, Location, Idempotent-
+     * Replayed).
+     */
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();

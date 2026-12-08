@@ -17,6 +17,7 @@ public class OrderSummaryFallback {
     private static final DateTimeFormatter TIME =
             DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy").withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
 
+    /** Tóm tắt xác định (không dùng AI) từ dữ kiện đơn, dùng khi AI lỗi hoặc kết quả không qua kiểm chứng. */
     public Summary build(OrderSummaryFacts f) {
         StringBuilder sb = new StringBuilder("Đơn hàng hiện ở trạng thái \"").append(f.status().label()).append("\"");
         sb.append(", tạo lúc ").append(fmt(f.createdAt()));
@@ -39,6 +40,7 @@ public class OrderSummaryFallback {
         return new Summary(sb.toString(), List.copyOf(highlights));
     }
 
+    /** Định dạng thời điểm để hiển thị; không có thì ghi "không rõ". */
     private static String fmt(Instant t) {
         return t == null ? "không rõ" : TIME.format(t);
     }

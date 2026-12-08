@@ -19,6 +19,7 @@ public record StationInput(
         address = address == null ? null : address.strip();
     }
 
+    /** Từ chối mọi trường JSON lạ để client không gửi nhầm dữ liệu mà tưởng đã được xử lý. */
     @JsonAnySetter
     public void rejectUnknown(String name, Object value) {
         throw new IllegalArgumentException("Thuộc tính không được hỗ trợ");

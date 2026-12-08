@@ -24,10 +24,12 @@ public record StorageProperties(
         @DefaultValue("PT1H") Duration pendingGrace,
         @DefaultValue("PT24H") Duration unattachedRetention) {
 
+    /** Đã cấu hình khóa truy cập MinIO hay chưa. */
     public boolean isConfigured() {
         return accessKey != null && !accessKey.isBlank() && secretKey != null && !secretKey.isBlank();
     }
 
+    /** Địa chỉ MinIO mà trình duyệt truy cập được; chưa đặt riêng thì dùng địa chỉ nội bộ. */
     public String effectivePublicEndpoint() {
         return publicEndpoint == null || publicEndpoint.isBlank() ? endpoint : publicEndpoint;
     }

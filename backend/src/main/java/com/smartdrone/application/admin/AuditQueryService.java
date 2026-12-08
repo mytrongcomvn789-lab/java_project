@@ -31,6 +31,7 @@ public class AuditQueryService {
         this.logs = logs;
     }
 
+    /** Tra cứu nhật ký thao tác theo bộ lọc, mới nhất trước, có phân trang. */
     @Transactional(readOnly = true)
     public AuditEventPage search(AuditQuery query) {
         if (query.page() < 1 || query.pageSize() < 1 || query.pageSize() > 100) {
@@ -45,6 +46,7 @@ public class AuditQueryService {
                 query.page(), query.pageSize(), result.getTotalElements());
     }
 
+    /** Dựng điều kiện truy vấn nhật ký từ các bộ lọc có giá trị. */
     private static Specification<AuditLog> spec(AuditQuery q) {
         return (root, cq, cb) -> {
             List<Predicate> where = new ArrayList<>();

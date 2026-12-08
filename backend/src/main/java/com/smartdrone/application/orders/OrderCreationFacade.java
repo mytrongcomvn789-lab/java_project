@@ -18,6 +18,9 @@ public class OrderCreationFacade {
         this.orderService = orderService;
     }
 
+    /**
+     * Tạo đơn có Idempotency-Key; nếu hai request cùng key chạy song song thì bên thua đọc lại đơn bên thắng đã tạo.
+     */
     public OrderCreation create(UUID customerId, String idempotencyKey, OrderRequest request) {
         String key = IdempotencyKeys.require(idempotencyKey);
         try {

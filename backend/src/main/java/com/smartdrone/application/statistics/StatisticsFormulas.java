@@ -40,12 +40,14 @@ public final class StatisticsFormulas {
         return denominator <= 0 ? null : (double) numerator / denominator;
     }
 
+    /** Tính các tỷ lệ: giao thành công và hoàn hàng trên số đơn đã có kết quả, hủy trên tổng đơn. */
     public static OrderRates rates(OrderCounts c) {
         long sample = c.deliveryOutcomes();
         return new OrderRates(ratio(c.delivered(), sample), ratio(c.returning() + c.returned(), sample),
                 ratio(c.cancelled(), c.total()), sample);
     }
 
+    /** Gom số liệu lần giao: tổng, giao lại, đang hiệu lực, đã kết thúc và tỷ lệ đơn phải giao lại. */
     public static AttemptStats attempts(long total, long retry, long active, long orders, long retryOrders) {
         return new AttemptStats(total, retry, retryOrders, orders, active, total - active,
                 ratio(retryOrders, orders));

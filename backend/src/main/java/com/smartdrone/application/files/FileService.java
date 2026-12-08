@@ -140,6 +140,7 @@ public class FileService {
         files.save(file);
     }
 
+    /** Người dùng được xem tệp không: là người tải lên, hoặc có quyền với tài nguyên mà tệp đang gắn vào. */
     private boolean canView(UUID actorId, RoleName role, StoredFile file) {
         if (file.getOwnerId().equals(actorId)) return true;
         if (file.getResourceType() == null || file.getResourceId() == null) return false;
@@ -147,6 +148,7 @@ public class FileService {
         return policy != null && policy.canView(actorId, role, file.getResourceId());
     }
 
+    /** Từ chối tệp không hợp lệ: xóa khỏi kho và đánh dấu REJECTED. */
     private void reject(StoredFile file) {
         try {
             storage.remove(file.getObjectKey());
@@ -156,11 +158,13 @@ public class FileService {
         }
     }
 
+    /** Lấy phần loại MIME chính (bỏ tham số sau dấu ;), chữ thường. */
     private static String normalize(String contentType) {
         String base = contentType.split(";", 2)[0];
         return base.trim().toLowerCase(java.util.Locale.ROOT);
     }
 
+    /** Lỗi không tìm thấy tệp. */
     private static ApiException notFound() {
         return new ApiException(ErrorCode.RESOURCE_NOT_FOUND);
     }

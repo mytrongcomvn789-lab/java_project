@@ -17,7 +17,9 @@ public class PricingPolicy {
     @Column(nullable = false) private long perKmFee = 4000;
 
     protected PricingPolicy() { }
+    /** Bảng giá mặc định dùng cho demo khi chưa có cấu hình. */
     public static PricingPolicy demoDefault() { return new PricingPolicy(); }
+    /** Cập nhật các mức phí và tăng số phiên bản bảng giá. */
     public void update(long baseFee, long mediumFee, long bulkyFee, long perKmFee) {
         this.baseFee = baseFee;
         this.mediumFee = mediumFee;

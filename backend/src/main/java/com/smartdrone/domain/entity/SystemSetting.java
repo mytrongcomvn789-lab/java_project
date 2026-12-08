@@ -51,6 +51,7 @@ public class SystemSetting {
     public String getUpdatedBy() { return updatedBy; }
     public Instant getUpdatedAt() { return updatedAt; }
 
+    /** Đổi giá trị cấu hình, ghi người sửa và thời điểm sửa. */
     public void change(String value, String updatedBy, Instant updatedAt) {
         this.value = value;
         this.updatedBy = updatedBy;

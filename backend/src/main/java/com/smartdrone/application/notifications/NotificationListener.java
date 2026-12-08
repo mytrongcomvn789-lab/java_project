@@ -15,6 +15,7 @@ public class NotificationListener {
         this.dispatcher = dispatcher;
     }
 
+    /** Sau khi transaction đổi trạng thái đơn commit, tạo và gửi thông báo cho khách. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onOrderStatusChanged(OrderStatusChanged changed) {
         dispatcher.dispatch(changed);

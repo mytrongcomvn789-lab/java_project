@@ -47,6 +47,7 @@ public class OrderFailureService {
         this.history = history; this.packages = packages; this.attempts = attempts;
     }
 
+    /** Điều phối viên ghi nhận giao thất bại: bắt buộc mã lý do, lý do "khác" phải có ghi chú. */
     @Transactional
     public OrderDetail fail(UUID actorId, UUID orderId, long version, FailureReason code, String note) {
         if (code == null) {
@@ -61,6 +62,7 @@ public class OrderFailureService {
         return run(actorId, orderId, version, OrderAction.FAIL, reason, code);
     }
 
+    /** Điều phối viên bắt đầu hoàn hàng cho đơn đã thất bại, bắt buộc có lý do. */
     @Transactional
     public OrderDetail startReturn(UUID actorId, UUID orderId, long version, String reason) {
         String cleaned = clean(reason);
@@ -70,6 +72,7 @@ public class OrderFailureService {
         return run(actorId, orderId, version, OrderAction.START_RETURN, cleaned, null);
     }
 
+    /** Bước chung: tìm đơn trong phạm vi điều phối, gắn lần giao liên quan rồi chuyển trạng thái qua state machine. */
     private OrderDetail run(UUID actorId, UUID orderId, long version, OrderAction action,
                             String reason, FailureReason code) {
         var scope = scopes.resolve(actorId, RoleName.DISPATCHER);
@@ -87,6 +90,7 @@ public class OrderFailureService {
                 entries.stream().map(StatusHistoryView::from).toList());
     }
 
+    /** Chuẩn hóa chuỗi: rỗng thì null, còn lại bỏ khoảng trắng hai đầu. */
     private static String clean(String s) {
         return s == null || s.isBlank() ? null : s.strip();
     }

@@ -14,6 +14,7 @@ import com.smartdrone.application.common.ApiException;
 @RestController
 public class HealthController {
 
+    /** GET /health: kiểm tra backend còn sống, trả trạng thái và giờ hiện tại. */
     @GetMapping("/health")
     public Map<String, Object> health() {
         return Map.of("status", "ok", "time", Instant.now().toString());
@@ -25,6 +26,10 @@ public class HealthController {
         throw new ApiException(HttpStatus.BAD_REQUEST, "Thử lỗi 400");
     }
 
+    /**
+     * GET /health/crash: cố ý ném lỗi để thử GlobalExceptionHandler; route này không có trong RbacPolicy nên thực tế bị
+     * chặn.
+     */
     @GetMapping("/health/crash")
     public Map<String, Object> crash() {
         // Giả làm code bị bug bất ngờ

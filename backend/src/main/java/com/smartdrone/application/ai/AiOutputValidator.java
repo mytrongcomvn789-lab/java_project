@@ -18,6 +18,7 @@ public class AiOutputValidator {
     private static final int MAX_LIST = 20;
     private final ObjectMapper mapper = new ObjectMapper();
 
+    /** Kiểm tra kết quả AI là JSON đúng cấu trúc của từng tác vụ; sai thì báo AI_RESPONSE_INVALID. */
     public JsonNode validate(AiTask task, String text) {
         JsonNode root;
         try {
@@ -47,11 +48,13 @@ public class AiOutputValidator {
         return root;
     }
 
+    /** Bắt buộc trường là chuỗi không rỗng và không quá dài. */
     private static void requireText(JsonNode root, String field) {
         JsonNode n = root.path(field);
         if (!n.isString() || n.asString().isBlank() || n.asString().length() > MAX_TEXT) throw invalid();
     }
 
+    /** Bắt buộc trường là mảng chuỗi, không quá số phần tử và độ dài cho phép. */
     private static void requireTextList(JsonNode root, String field) {
         JsonNode n = root.path(field);
         if (!n.isArray() || n.size() > MAX_LIST) throw invalid();
@@ -60,6 +63,7 @@ public class AiOutputValidator {
         }
     }
 
+    /** Lỗi kết quả AI không hợp lệ. */
     private static ApiException invalid() {
         return new ApiException(ErrorCode.AI_RESPONSE_INVALID);
     }

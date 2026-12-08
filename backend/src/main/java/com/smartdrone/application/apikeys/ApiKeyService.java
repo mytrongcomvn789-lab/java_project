@@ -47,6 +47,7 @@ public class ApiKeyService {
         this.audit = audit;
     }
 
+    /** Cấp API key mới: sinh secret ngẫu nhiên, chỉ lưu bản băm, ghi audit; secret thô trả về đúng một lần. */
     @Transactional
     public ApiKeyIssued issue(UUID actorId, CreateApiKeyRequest request) {
         Instant now = clock.instant();
@@ -65,6 +66,7 @@ public class ApiKeyService {
         return new ApiKeyIssued(ApiKeyView.from(key, now), key.getId() + "." + secret);
     }
 
+    /** Danh sách API key kèm trạng thái thực tế (còn hiệu lực, hết hạn, đã thu hồi), có phân trang. */
     @Transactional(readOnly = true)
     public ApiKeyPage list(int page, int pageSize) {
         if (page < 1 || pageSize < 1 || pageSize > 100) {
@@ -77,6 +79,7 @@ public class ApiKeyService {
                 page, pageSize, result.getTotalElements());
     }
 
+    /** Thu hồi API key và ghi audit. */
     @Transactional
     public void revoke(UUID actorId, UUID id) {
         ApiKey key = repository.findById(id).orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND));
@@ -85,6 +88,7 @@ public class ApiKeyService {
         audit.record(actorId, "API_KEY_REVOKED", "API_KEY", id.toString(), "client=" + key.getClientName());
     }
 
+    /** Đổi secret mới cho API key đang ACTIVE (secret cũ hết dùng được), ghi audit và trả secret mới một lần. */
     @Transactional
     public ApiKeyIssued rotate(UUID actorId, UUID id) {
         ApiKey key = repository.findById(id).orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND));

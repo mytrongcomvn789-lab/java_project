@@ -33,7 +33,9 @@ public class ChargingDemoSeeder implements CommandLineRunner {
 
     /** Một drone: đang cắm sạc (pin ban đầu, số phút đã sạc) hoặc đang đỗ (pin hiện tại). */
     private record Seed(Integer startPercent, int minutesAgoOrBattery) {
+        /** Mẫu thiết bị đang sạc drone từ mức pin cho trước, bắt đầu cách đây vài phút. */
         static Seed charging(int startPercent, int minutesAgo) { return new Seed(startPercent, minutesAgo); }
+        /** Mẫu drone rảnh với mức pin cho trước. */
         static Seed idle(int battery) { return new Seed(null, battery); }
     }
 
@@ -69,6 +71,7 @@ public class ChargingDemoSeeder implements CommandLineRunner {
         this.clock = clock;
     }
 
+    /** Tạo thiết bị sạc và drone demo cho các trạm nếu hệ thống chưa có. */
     @Override
     @Transactional
     public void run(String... args) {

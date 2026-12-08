@@ -120,10 +120,12 @@ public class AiDataAccessGuard {
                 + " không phải cam kết)\n";
     }
 
+    /** Tên trạm để đưa vào dữ liệu gửi AI; chưa chọn trạm thì ghi "chưa chọn". */
     private static String station(TrackingView.StationPoint s) {
         return s == null || s.name() == null ? "chưa chọn" : s.name();
     }
 
+    /** Định dạng thời điểm theo giờ Việt Nam để gửi AI; không có thì ghi "không rõ". */
     private static String time(Instant at) {
         return at == null ? "không rõ" : TIME.format(at) + " (giờ Việt Nam)";
     }

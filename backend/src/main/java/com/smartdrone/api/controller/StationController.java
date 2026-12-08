@@ -54,6 +54,7 @@ public class StationController {
 
 
 
+    /** GET /v1/stations: danh sách mọi trạm. */
     @GetMapping
     @PreAuthorize("hasAnyRole('CUSTOMER','DISPATCHER','STATION_OPERATOR','LOGISTICS_MANAGER','SYSTEM_ADMIN')")
     @Operation(summary = "Danh sách trạm")
@@ -61,6 +62,7 @@ public class StationController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.list());
     }
 
+    /** POST /v1/stations: quản lý hậu cần tạo trạm mới, trả 201 kèm Location. */
     @PostMapping
     @PreAuthorize("hasRole('LOGISTICS_MANAGER')")
     @Operation(summary = "Tạo trạm")
@@ -71,6 +73,7 @@ public class StationController {
         return ResponseEntity.created(location).cacheControl(CacheControl.noStore()).body(result);
     }
 
+    /** PUT /v1/stations/{id}: quản lý hậu cần sửa thông tin trạm. */
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('LOGISTICS_MANAGER')")
     @Operation(summary = "Cập nhật thông tin trạm")
@@ -78,6 +81,7 @@ public class StationController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.update(id, input));
     }
 
+    /** PATCH /v1/stations/{id}/status: đổi trạng thái trạm (hoạt động, bảo trì, ngừng) và ghi lịch sử. */
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasAnyRole('LOGISTICS_MANAGER','STATION_OPERATOR')")
     @Operation(summary = "Đổi trạng thái vận hành trạm (ACTIVE, MAINTENANCE, INACTIVE); operator chỉ đổi trạm được phân công")
@@ -91,6 +95,9 @@ public class StationController {
                 
     }
 
+    /**
+     * GET /v1/stations/monitoring: giám sát trạm (trạng thái, chỗ đang giữ, số kiện); nhân viên chỉ thấy trạm của mình.
+     */
     @GetMapping("/monitoring")
     @PreAuthorize("hasAnyRole('LOGISTICS_MANAGER','DISPATCHER','STATION_OPERATOR')")
     @Operation(summary = "Giám sát trạm: trạng thái vận hành, kết nối, số kiện đang xử lý")

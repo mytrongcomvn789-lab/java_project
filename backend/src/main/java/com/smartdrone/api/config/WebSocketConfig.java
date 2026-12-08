@@ -43,12 +43,14 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         this.sessions = sessions;
     }
 
+    /** Đăng ký điểm kết nối WebSocket STOMP và chỉ cho các origin đã cấu hình. */
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         // Kiểm tra Origin như CORS của REST (CorsConfig không áp dụng cho WebSocket).
         registry.addEndpoint(ENDPOINT).setAllowedOrigins(allowedOrigins);
     }
 
+    /** Bật broker STOMP trong bộ nhớ cho /topic kèm nhịp tim, dùng scheduler riêng để không ảnh hưởng @Scheduled. */
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
         // Scheduler riêng, không đăng ký thành bean để không đổi TaskScheduler dùng cho @Scheduled.
@@ -64,12 +66,17 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         registry.setApplicationDestinationPrefixes("/app"); // không có @MessageMapping nào: client không gửi được gì
     }
 
+    /** Gắn interceptor cho kênh vào: kiểm tra quyền trước, trả RECEIPT sau. */
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
         // Thứ tự quan trọng: kiểm tra quyền trước, trả RECEIPT sau.
         registration.interceptors(securityInterceptor, receiptInterceptor);
     }
 
+    /**
+     * Giới hạn kích thước/thời gian của socket và ghi nhận phiên WebSocket khi mở/đóng để đóng được phiên hết hạn
+     * token.
+     */
     @Override
     public void configureWebSocketTransport(WebSocketTransportRegistration registration) {
         registration.setMessageSizeLimit(64 * 1024)
@@ -77,12 +84,14 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                 .setSendTimeLimit(20_000)
                 .setTimeToFirstMessage(10_000) // mở socket mà không gửi CONNECT trong 10 giây thì bị đóng
                 .addDecoratorFactory(handler -> new WebSocketHandlerDecorator(handler) {
+                    /** Ghi nhận socket mới vào registry để sau này đóng được khi token hết hạn. */
                     @Override
                     public void afterConnectionEstablished(WebSocketSession session) throws Exception {
                         sessions.attach(session);
                         super.afterConnectionEstablished(session);
                     }
 
+                    /** Xóa socket khỏi registry khi kết nối đóng. */
                     @Override
                     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) throws Exception {
                         sessions.detach(session.getId());
@@ -91,6 +100,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                 });
     }
 
+    /** Tắt scheduler nhịp tim khi ứng dụng dừng. */
     @PreDestroy
     void shutdownScheduler() {
         if (heartbeatScheduler != null) heartbeatScheduler.shutdown();

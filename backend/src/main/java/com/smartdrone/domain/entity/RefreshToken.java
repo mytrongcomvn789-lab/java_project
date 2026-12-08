@@ -58,10 +58,12 @@ public class RefreshToken {
     public Instant getExpiresAt() { return expiresAt; }
     public Instant getRevokedAt() { return revokedAt; }
 
+    /** Token đã bị thu hồi hay chưa. */
     public boolean isRevoked() {
         return revokedAt != null;
     }
 
+    /** Token đã hết hạn tại thời điểm cho trước hay chưa. */
     public boolean isExpired(Instant now) {
         return !expiresAt.isAfter(now);
     }

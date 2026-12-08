@@ -37,6 +37,9 @@ public class MinioObjectStorage implements ObjectStorage {
     private final MinioClient client; // gọi nội bộ (stat/get/remove)
     private final MinioClient signer; // chỉ ký URL với host công khai, không gọi mạng (đã đặt region)
 
+    /**
+     * Tạo client MinIO: một client nội bộ để thao tác và một client theo địa chỉ công khai để ký URL cho trình duyệt.
+     */
     public MinioObjectStorage(StorageProperties props) {
         this.props = props;
         if (props.isConfigured()) {
@@ -50,6 +53,7 @@ public class MinioObjectStorage implements ObjectStorage {
         }
     }
 
+    /** Tạo bucket nếu chưa có. */
     @Override
     public void ensureBucket() {
         MinioClient c = require();
@@ -62,6 +66,7 @@ public class MinioObjectStorage implements ObjectStorage {
         }
     }
 
+    /** Tạo phiếu tải lên (POST policy) giới hạn đúng tên tệp, loại tệp, dung lượng và thời hạn. */
         @Override
     public PresignedUpload presignUpload(String objectKey, String contentType, long maxBytes, Instant expiresAt) {
         require();
@@ -81,6 +86,7 @@ public class MinioObjectStorage implements ObjectStorage {
         }
     }
 
+    /** Tạo link tải tệp có thời hạn, ép trình duyệt hiển thị đúng loại tệp. */
     @Override
     public String presignDownload(String objectKey, String contentType, Duration ttl) {
         require();
@@ -98,6 +104,7 @@ public class MinioObjectStorage implements ObjectStorage {
         }
     }
 
+    /** Đọc thông tin tệp trên kho (dung lượng); tệp chưa có thì rỗng. */
         @Override
     public Optional<StoredObjectInfo> stat(String objectKey) {
         MinioClient c = require();
@@ -114,6 +121,7 @@ public class MinioObjectStorage implements ObjectStorage {
         }
     }
 
+    /** Đọc vài byte đầu của tệp để kiểm tra chữ ký định dạng ảnh. */
     @Override
     public byte[] readHead(String objectKey, int length) {
         MinioClient c = require();
@@ -125,6 +133,7 @@ public class MinioObjectStorage implements ObjectStorage {
         }
     }
 
+    /** Xóa tệp khỏi kho. */
     @Override
     public void remove(String objectKey) {
         MinioClient c = require();
@@ -135,6 +144,7 @@ public class MinioObjectStorage implements ObjectStorage {
         }
     }
 
+    /** Client MinIO; chưa cấu hình khóa thì báo STORAGE_UNAVAILABLE. */
     private MinioClient require() {
         if (client == null) {
             throw new ApiException(ErrorCode.STORAGE_UNAVAILABLE, "Kho tệp chưa được cấu hình (thiếu MINIO_ACCESS_KEY/MINIO_SECRET_KEY)");
@@ -149,6 +159,7 @@ public class MinioObjectStorage implements ObjectStorage {
         return new ApiException(ErrorCode.STORAGE_UNAVAILABLE);
     }
 
+    /** Bỏ dấu / ở cuối URL. */
     private static String trimSlash(String s) {
         return s.endsWith("/") ? s.substring(0, s.length() - 1) : s;
     }

@@ -42,6 +42,7 @@ public class PackageService {
         this.clock = clock;
     }
 
+    /** Tạo thông tin kiện cho đơn: kiểm tra giới hạn, gắn ảnh, mỗi đơn chỉ có một kiện. */
     @PreAuthorize("hasRole('CUSTOMER')")
     @Transactional
     public PackageView create(UUID customerId, UUID orderId, PackageInput input) {
@@ -57,6 +58,7 @@ public class PackageService {
         }
     }
 
+    /** Thay toàn bộ thông tin kiện của đơn (khi khách sửa đơn), gắn lại ảnh. */
     @PreAuthorize("hasRole('CUSTOMER')")
     @Transactional
     public PackageView replace(UUID customerId, UUID orderId, PackageInput input) {
@@ -68,6 +70,7 @@ public class PackageService {
         return PackageView.from(packages.saveAndFlush(pkg));
     }
 
+    /** Thông tin kiện của đơn, nếu có. */
     @Transactional(readOnly = true)
     public Optional<PackageView> findByOrderId(UUID orderId) {
         return packages.findByOrderId(orderId).map(PackageView::from);
@@ -103,15 +106,18 @@ public class PackageService {
         }
     }
 
+    /** Chép dữ liệu kiện từ input vào entity. */
     private void apply(OrderPackage pkg, PackageInput in) {
         pkg.update(in.description(), in.weightGrams(), in.lengthCm(), in.widthCm(), in.heightCm(),
                 in.photoFileIds(), clock.instant());
     }
 
+    /** Điều kiện sai thì báo lỗi 400 với thông báo cho trước. */
     private static void check(boolean ok, String message) {
         if (!ok) throw new ApiException(ErrorCode.VALIDATION_ERROR, message);
     }
 
+    /** Lỗi đơn đã có thông tin kiện. */
     private static ApiException alreadyExists() {
         return new ApiException(HttpStatus.CONFLICT, "Đơn hàng đã có thông tin gói hàng");
     }

@@ -36,6 +36,7 @@ public class CustomerDirectoryController {
         this.service = service;
     }
 
+    /** GET /v1/customers: điều phối viên tìm và xem danh sách khách hàng, có phân trang. */
     @GetMapping
     @Operation(summary = "Danh sách khách hàng, tìm theo tên/email/số điện thoại")
     public ResponseEntity<CustomerPage> list(@RequestParam(required = false) String search,
@@ -44,6 +45,7 @@ public class CustomerDirectoryController {
                 .body(service.list(search, page, pageSize));
     }
 
+    /** PATCH /v1/customers/{id}: điều phối viên cập nhật thông tin một khách hàng. */
     @PatchMapping("/{id}")
     @Operation(summary = "Sửa họ tên và số điện thoại khách hàng; không sửa email, quyền hoặc trạng thái")
     public ResponseEntity<CustomerView> update(@PathVariable UUID id,

@@ -13,10 +13,12 @@ public final class NotificationChannel {
 
     private NotificationChannel() { }
 
+    /** Kênh STOMP nhận thông báo của một khách. */
     public static String destination(UUID userId) {
         return PREFIX + userId;
     }
 
+    /** Đọc userId từ tên kênh thông báo; không đúng dạng thì rỗng. */
     public static Optional<UUID> parse(String destination) {
         if (destination == null) return Optional.empty();
         Matcher m = DESTINATION.matcher(destination);

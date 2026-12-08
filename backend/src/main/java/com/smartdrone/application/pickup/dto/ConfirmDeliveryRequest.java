@@ -17,11 +17,13 @@ public record ConfirmDeliveryRequest(@Size(max = 16) String otp, @Size(max = 200
     @JsonIgnore
     public boolean hasQr() { return qrToken != null && !qrToken.isBlank(); }
 
+    /** Từ chối mọi trường JSON lạ để client không gửi nhầm dữ liệu mà tưởng đã được xử lý. */
     @com.fasterxml.jackson.annotation.JsonAnySetter
     public void rejectUnknown(String name, Object value) {
         throw new IllegalArgumentException("Thuộc tính không được hỗ trợ");
     }
 
+    /** In ra log mà không lộ mã OTP/QR. */
     @Override
     public String toString() {
         return "ConfirmDeliveryRequest[photoFileId=" + photoFileId + ", credential=***]";

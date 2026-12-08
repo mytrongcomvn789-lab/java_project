@@ -22,6 +22,10 @@ public class OperationsRules {
     public record Findings(Double failureRate, long failureSample, Trend trend,
             List<String> warnings, List<Evidence> evidence) { }
 
+    /**
+     * Áp các công thức và ngưỡng lên số liệu để sinh nhận định có bằng chứng (tỷ lệ thất bại, xu hướng, tải trạm...) và
+     * cảnh báo.
+     */
     public Findings evaluate(OperationsDataset data) {
         var s = data.summary();
         var c = s.orders();
@@ -85,6 +89,7 @@ public class OperationsRules {
         return new Findings(failure, sample, trend, List.copyOf(warnings), List.copyOf(evidence));
     }
 
+    /** So sánh tổng số đơn nửa đầu và nửa sau của kỳ để thấy xu hướng tăng/giảm. */
     private static Trend trend(OperationsDataset data) {
         var daily = data.daily();
         int half = daily.size() / 2;
@@ -98,6 +103,7 @@ public class OperationsRules {
                 StatisticsFormulas.ratio(last - first, first));
     }
 
+    /** Định dạng tỷ lệ thành phần trăm hai chữ số thập phân; không có dữ liệu thì ghi rõ. */
     private static String percent(Double value) {
         return value == null ? "chưa có dữ liệu" : String.format(Locale.ROOT, "%.2f%%", value * 100);
     }

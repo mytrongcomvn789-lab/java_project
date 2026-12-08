@@ -23,6 +23,7 @@ public class DataSeeder implements CommandLineRunner {
         this.roleRepository = roleRepository;
     }
 
+    /** Khi khởi động: tạo đủ 5 vai trò nếu còn thiếu. */
     @Override
     public void run(String... args) {
         for (RoleName name : RoleName.values()) {

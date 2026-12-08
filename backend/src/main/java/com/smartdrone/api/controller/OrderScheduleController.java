@@ -37,6 +37,9 @@ public class OrderScheduleController {
         this.service = service;
     }
 
+    /**
+     * POST /v1/orders/{id}/schedules: điều phối viên đặt khung giờ giao cho đơn đã duyệt hoặc giao lại đơn thất bại.
+     */
     @PostMapping("/{id}/schedules")
     @Operation(summary = "Lên lịch đơn APPROVED hoặc giao lại đơn FAILED; bắt buộc If-Match và slotStart")
     public ResponseEntity<OrderDetail> schedule(JwtAuthenticationToken auth, @PathVariable UUID id,

@@ -24,6 +24,7 @@ public class OrderDeliveryProgressController {
     private final OrderDeliveryProgressService service;
     public OrderDeliveryProgressController(OrderDeliveryProgressService service) { this.service = service; }
 
+    /** POST /v1/orders/{id}/dispatch: nhân viên trạm xác nhận đơn đã xuất phát (IN_TRANSIT). */
     @PostMapping("/orders/{id}/dispatch")
     @Operation(summary = "DISPATCH: PREPARING → IN_TRANSIT; nhân viên trạm gửi; bắt buộc If-Match")
     public ResponseEntity<OrderDetail> dispatch(JwtAuthenticationToken auth, @PathVariable UUID id,
@@ -33,6 +34,7 @@ public class OrderDeliveryProgressController {
         return ok(detail);
     }
 
+    /** POST /v1/orders/{id}/arrive: nhân viên trạm xác nhận đơn đã tới trạm nhận (AWAITING_PICKUP). */
     @PostMapping("/orders/{id}/arrive")
     @Operation(summary = "ARRIVE: IN_TRANSIT → AWAITING_PICKUP; nhân viên trạm nhận; bắt buộc If-Match")
     public ResponseEntity<OrderDetail> arrive(JwtAuthenticationToken auth, @PathVariable UUID id,
@@ -42,6 +44,7 @@ public class OrderDeliveryProgressController {
         return ok(detail);
     }
 
+    /** Trả chi tiết đơn kèm no-store và ETag phiên bản mới. */
     private static ResponseEntity<OrderDetail> ok(OrderDetail detail) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .eTag(IfMatchVersion.format(detail.version())).body(detail);

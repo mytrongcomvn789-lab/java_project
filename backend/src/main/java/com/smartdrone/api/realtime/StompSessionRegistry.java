@@ -34,23 +34,28 @@ public class StompSessionRegistry {
         this.clock = clock;
     }
 
+    /** Lưu socket vừa mở theo sessionId. */
     public void attach(WebSocketSession session) {
         sockets.put(session.getId(), session);
     }
 
+    /** Xóa socket và thông tin xác thực của phiên đã đóng. */
     public void detach(String sessionId) {
         sockets.remove(sessionId);
         authenticated.remove(sessionId);
     }
 
+    /** Ghi nhận phiên đã xác thực (người dùng, vai trò, hạn token). */
     public void authenticate(String sessionId, SessionInfo info) {
         authenticated.put(sessionId, info);
     }
 
+    /** Tìm thông tin xác thực của một phiên; chưa CONNECT thì rỗng. */
     public Optional<SessionInfo> find(String sessionId) {
         return sessionId == null ? Optional.empty() : Optional.ofNullable(authenticated.get(sessionId));
     }
 
+    /** Định kỳ đóng các phiên WebSocket có token đã hết hạn. */
     @Scheduled(fixedDelayString = "${app.realtime.expiry-sweep-interval:PT10S}",
                initialDelayString = "${app.realtime.expiry-sweep-interval:PT10S}")
     public void closeExpired() {

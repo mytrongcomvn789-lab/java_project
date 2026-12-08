@@ -31,6 +31,10 @@ public class OperationsAnalyticsService {
         this.reader = reader; this.rules = rules; this.narrative = narrative; this.ai = ai; this.clock = clock;
     }
 
+    /**
+     * Phân tích vận hành cho quản lý hậu cần: tính số liệu và nhận định bằng Java, AI chỉ xếp ưu tiên; lỗi hoặc không
+     * có đơn thì dùng bản xác định.
+     */
     public AiResult analyze(UUID actor, RoleName role, LocalDate from, LocalDate to, DateBasis basis, UUID station) {
         if (role != RoleName.LOGISTICS_MANAGER) throw new ApiException(ErrorCode.FORBIDDEN);
         var data = reader.read(actor, from, to, basis, station);

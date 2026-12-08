@@ -47,6 +47,9 @@ public class OrderSummaryService {
         this.guard = guard; this.ai = ai; this.verifier = verifier; this.fallback = fallback; this.clock = clock;
     }
 
+    /**
+     * Tóm tắt đơn: lấy dữ kiện trong phạm vi quyền, nhờ AI viết rồi kiểm chứng số liệu; lỗi thì dùng tóm tắt xác định.
+     */
     public AiResult summarize(UUID userId, RoleName role, UUID orderId) {
         var order = guard.orderForSummary(userId, role, orderId);
         var facts = OrderSummaryFacts.from(order, clock.instant());

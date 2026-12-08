@@ -25,11 +25,13 @@ public final class ChargingRules {
         return Math.min(d.getTargetPercent(), d.getStartPercent() + PERCENT_PER_MINUTE * minutes);
     }
 
+    /** Mức pin hiện tại (làm tròn xuống) của drone đang cắm sạc; thiết bị trống thì null. */
     public static Integer currentPercent(ChargingDevice d, Instant now) {
         Double p = exactPercent(d, now);
         return p == null ? null : (int) Math.floor(p + 1e-9);
     }
 
+    /** Trạng thái thiết bị sạc: bảo trì, trống, đang sạc hoặc đã đầy theo mức cần sạc. */
     public static ChargerState state(ChargingDevice d, Instant now) {
         if (d.isMaintenance()) return ChargerState.MAINTENANCE;
         Double p = exactPercent(d, now);
@@ -66,6 +68,7 @@ public final class ChargingRules {
         return Math.round((25.0 + 0.15 * p) * 10.0) / 10.0;
     }
 
+    /** Thiết bị còn kết nối không: có nhịp tim trong khoảng thời gian cho phép. */
     public static boolean online(ChargingDevice d, Instant now) {
         Instant hb = d.getLastHeartbeatAt();
         return hb != null && !hb.isBefore(now.minus(HEARTBEAT_WINDOW));

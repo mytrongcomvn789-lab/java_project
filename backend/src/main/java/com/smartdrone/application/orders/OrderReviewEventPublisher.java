@@ -13,6 +13,7 @@ public class OrderReviewEventPublisher {
     private final ApplicationEventPublisher publisher;
     public OrderReviewEventPublisher(ApplicationEventPublisher publisher) { this.publisher = publisher; }
 
+    /** Đăng ký phát sự kiện duyệt/từ chối đơn sau khi transaction commit; bắt buộc đang trong transaction. */
     public void afterCommit(OrderReviewedEvent event) {
         if (!TransactionSynchronizationManager.isActualTransactionActive()
                 || !TransactionSynchronizationManager.isSynchronizationActive()) {

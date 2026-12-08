@@ -19,6 +19,7 @@ public final class AccountDtos {
 
     public record AccountView(UUID id, String email, String fullName, String phone,
                               RoleName role, boolean enabled, Instant createdAt) {
+        /** Dựng dữ liệu tài khoản trả về từ entity người dùng. */
         public static AccountView from(User u) {
             return new AccountView(u.getId(), u.getEmail(), u.getFullName(), u.getPhone(),
                     u.getRole().getName(), u.isEnabled(), u.getCreatedAt());

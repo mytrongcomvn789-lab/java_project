@@ -25,6 +25,7 @@ public record PackageProperties(
         }
     }
 
+    /** Bắt buộc giới hạn kiện hàng phải được cấu hình và lớn hơn 0, nếu không thì dừng khởi động. */
     private static void requirePositive(String name, Number value) {
         if (value == null || value.doubleValue() <= 0) {
             throw new IllegalStateException("app.order-package." + name + " chưa được cấu hình (phải > 0)");

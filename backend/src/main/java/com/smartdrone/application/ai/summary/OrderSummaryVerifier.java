@@ -27,6 +27,7 @@ public class OrderSummaryVerifier {
 
     public record Summary(String summary, List<String> highlights) { }
 
+    /** Kiểm chứng tóm tắt của AI: đúng cấu trúc và mọi con số xuất hiện đều có trong dữ kiện gốc. */
     public Summary verify(JsonNode model, OrderSummaryFacts facts) {
         Set<String> allowed = numbers(facts.toPromptText());
         JsonNode s = model.path("summary");
@@ -45,6 +46,7 @@ public class OrderSummaryVerifier {
         return new Summary(summary, List.copyOf(highlights));
     }
 
+    /** Câu chứa link, email, dấu phân cách dữ liệu, hoặc con số không có trong dữ kiện thì coi là không hợp lệ. */
     private static void check(String text, Set<String> allowed) {
         if (FORBIDDEN.matcher(text).find()) throw invalid();
         for (String n : numbers(text)) {
@@ -52,6 +54,7 @@ public class OrderSummaryVerifier {
         }
     }
 
+    /** Lấy tập các con số trong văn bản (bỏ số 0 đầu để "03" và "3" là một). */
     private static Set<String> numbers(String text) {
         Set<String> out = new HashSet<>();
         Matcher m = NUMBER.matcher(text);
@@ -59,10 +62,12 @@ public class OrderSummaryVerifier {
         return out;
     }
 
+    /** Bỏ ký tự điều khiển và khoảng trắng hai đầu. */
     private static String clean(String text) {
         return text.replaceAll("[\\p{Cntrl}&&[^\\n\\t]]", "").strip();
     }
 
+    /** Lỗi kết quả AI không hợp lệ. */
     private static ApiException invalid() {
         return new ApiException(ErrorCode.AI_RESPONSE_INVALID);
     }

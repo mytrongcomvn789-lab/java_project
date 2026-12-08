@@ -25,9 +25,11 @@ public class PricingService {
         this.policies = policies; this.stations = stations; this.audit = audit;
     }
 
+    /** Bảng giá đang áp dụng; chưa có trong DB thì dùng bảng giá demo mặc định. */
     @Transactional(readOnly = true)
     public PricingPolicy currentPolicy() { return policies.findById(1).orElseGet(PricingPolicy::demoDefault); }
 
+    /** Cập nhật bảng giá sau khi kiểm tra khoảng giá trị hợp lệ, ghi audit. */
     @Transactional
     public PricingPolicy updatePolicy(long base, long medium, long bulky, long perKm) {
         if (base < 0 || medium < 0 || bulky < medium || perKm < 0 || base > 1_000_000
@@ -43,6 +45,7 @@ public class PricingService {
         return policy;
     }
 
+    /** Báo giá đơn: phí cơ bản + phí theo loại kiện + phí theo km giữa hai trạm. */
     @Transactional(readOnly = true)
     public PriceQuote quote(double fromLat, double fromLon, double toLat, double toLon,
                             UUID pickupId, UUID dropoffId, PackageInput pkg) {
@@ -107,6 +110,7 @@ public class PricingService {
         return pairs;
     }
 
+    /** Khoảng cách giữa trạm gửi và trạm nhận; thiếu tọa độ thì ước lượng và đánh dấu giá gần đúng. */
     private RouteDistance routeDistance(UUID pickupId, UUID dropoffId) {
         if (pickupId == null || dropoffId == null)
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "Cần chọn đủ hai trạm để tính cước");
@@ -125,6 +129,10 @@ public class PricingService {
         return new RouteDistance(km, false, pickup.getName(), dropoff.getName());
     }
 
+    /**
+     * Phân loại kiện (SMALL, MEDIUM, BULKY) theo khối lượng tính cước (lớn hơn giữa cân thật và thể tích quy đổi) và
+     * cạnh dài nhất.
+     */
     public static String tier(PackageInput pkg) {
         double volume = pkg.lengthCm() * pkg.widthCm() * pkg.heightCm();
         double chargeableKg = Math.max(pkg.weightGrams() / 1000.0, volume / 5000.0);
@@ -134,10 +142,12 @@ public class PricingService {
         return "BULKY";
     }
 
+    /** Trạm có tọa độ dùng được không (số hữu hạn và khác điểm 0,0). */
     private static boolean hasCoordinates(Station s) {
         return Double.isFinite(s.getLatitude()) && Double.isFinite(s.getLongitude())
                 && !(s.getLatitude() == 0 && s.getLongitude() == 0);
     }
+    /** Khoảng cách đường chim bay (km) giữa hai tọa độ theo công thức haversine. */
     private static double haversine(double a, double b, double c, double d) {
         double x = Math.toRadians(c - a), y = Math.toRadians(d - b);
         double h = Math.pow(Math.sin(x / 2), 2) + Math.cos(Math.toRadians(a))

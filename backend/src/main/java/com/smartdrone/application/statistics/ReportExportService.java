@@ -51,6 +51,7 @@ public class ReportExportService {
         this.clock = clock;
     }
 
+    /** Xuất báo cáo thống kê ra file Excel gồm 4 sheet: thông tin, tổng hợp, theo ngày, tải trạm. */
     @Transactional(readOnly = true)
     public ReportFile excel(UUID actorId, StatisticsPeriod period, Instant at) {
         var summary = statistics.summary(actorId, period);
@@ -70,6 +71,7 @@ public class ReportExportService {
         }
     }
 
+    /** Xuất báo cáo thống kê ra file PDF khổ A4 ngang, dùng font Noto Sans để hiển thị tiếng Việt. */
     @Transactional(readOnly = true)
     public ReportFile pdf(UUID actorId, StatisticsPeriod period, Instant at) {
         var summary = statistics.summary(actorId, period);
@@ -145,6 +147,7 @@ public class ReportExportService {
         }
     }
 
+    /** Sheet "Thông tin": tiêu đề, khoảng ngày, múi giờ, mốc ngày, trạm và thời điểm xuất. */
     private void createMetadataSheet(Workbook wb, OrderStatsSummary summary, StatisticsPeriod period, Instant generatedAt) {
         Sheet sheet = wb.createSheet("Thông tin");
         int r = 0;
@@ -160,6 +163,7 @@ public class ReportExportService {
         sheet.setColumnWidth(0, 6000); sheet.setColumnWidth(1, 14000);
     }
 
+    /** Sheet "Tổng hợp": số đơn theo nhóm trạng thái, các tỷ lệ, số lần giao và thời gian giao. */
     private void createSummarySheet(Workbook wb, OrderStatsSummary s) {
         Sheet sheet = wb.createSheet("Tổng hợp");
         int r = 0;
@@ -185,6 +189,7 @@ public class ReportExportService {
         sheet.setColumnWidth(0, 9000); sheet.setColumnWidth(1, 5000);
     }
 
+    /** Sheet "Theo ngày": mỗi dòng là số đơn theo trạng thái của một ngày. */
     private void createDailySheet(Workbook wb, List<DailyOrderStats> daily) {
         Sheet sheet = wb.createSheet("Theo ngày");
         Row header = sheet.createRow(0);
@@ -204,6 +209,7 @@ public class ReportExportService {
         for (int i = 0; i < headers.length; i++) sheet.autoSizeColumn(i);
     }
 
+    /** Sheet "Tải trạm": sức chứa, chỗ đã đặt, còn trống, đang xử lý và mức sử dụng của từng trạm. */
     private void createStationSheet(Workbook wb, List<StationLoadStat> stations) {
         Sheet sheet = wb.createSheet("Tải trạm");
         Row header = sheet.createRow(0);
@@ -224,6 +230,7 @@ public class ReportExportService {
         for (int i = 0; i < headers.length; i++) sheet.autoSizeColumn(i);
     }
 
+    /** Thêm một dòng nhãn/giá trị vào sheet (số ghi dạng số, còn lại dạng chữ) và trả chỉ số dòng kế tiếp. */
     private int addSheetRow(Sheet sheet, int rowIndex, String label, Object value) {
         Row row = sheet.createRow(rowIndex);
         safeText(row.createCell(0), label);
@@ -233,6 +240,7 @@ public class ReportExportService {
         return rowIndex + 1;
     }
 
+    /** Tô màu, căn giữa và kẻ viền cho dòng tiêu đề của bảng. */
     private void styleHeader(Workbook wb, Row row) {
         CellStyle style = wb.createCellStyle();
         style.setFillForegroundColor(IndexedColors.LIGHT_BLUE.getIndex());
@@ -242,6 +250,7 @@ public class ReportExportService {
         for (Cell cell : row) cell.setCellStyle(style);
     }
 
+    /** Ghi chữ vào ô Excel, thêm dấu ' trước chuỗi bắt đầu bằng = + - @ để chống chèn công thức. */
     private static void safeText(Cell cell, String text) {
         String value = safe(text);
         if (value.startsWith("=") || value.startsWith("+") || value.startsWith("-") || value.startsWith("@")) {
@@ -250,12 +259,15 @@ public class ReportExportService {
         cell.setCellValue(value);
     }
 
+    /** Chuỗi null thành chuỗi rỗng. */
     private static String safe(String value) { return value == null ? "" : value; }
 
+    /** Định dạng thời điểm theo giờ Việt Nam dd/MM/yyyy HH:mm:ss. */
     private static String formatInstant(Instant instant) {
         return ZonedDateTime.ofInstant(instant, StatisticsPeriod.ZONE).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"));
     }
 
+    /** Dòng mô tả phạm vi báo cáo (khoảng ngày, múi giờ, mốc ngày, trạm, thời điểm xuất) in trên đầu PDF. */
     private static String metadataText(OrderStatsSummary s, StatisticsPeriod p, Instant generatedAt) {
         return "Khoảng thời gian: " + p.from() + " đến " + p.to()
                 + " | Múi giờ: " + s.timezone() + " | Mốc ngày: " + s.dateBasis()
@@ -263,8 +275,10 @@ public class ReportExportService {
                 + " | Thời điểm xuất: " + formatInstant(generatedAt);
     }
 
+    /** Nạp font PDF kiểu thường với cỡ chữ cho trước. */
     private static Font pdfFont(String path, float size) throws Exception { return pdfFont(path, size, Font.NORMAL); }
 
+    /** Nạp font TrueType từ resource để PDF hiển thị được tiếng Việt. */
     private static Font pdfFont(String path, float size, int style) throws Exception {
         try (var input = ReportExportService.class.getResourceAsStream(path)) {
             if (input == null) throw new IllegalStateException("Không tìm thấy font PDF: " + path);
@@ -275,10 +289,12 @@ public class ReportExportService {
         }
     }
 
+    /** Thêm một dòng nhãn/giá trị vào bảng PDF. */
     private static void addPdfRow(PdfPTable table, String label, String value, Font font, boolean header) {
         addPdfCell(table, label, font, header); addPdfCell(table, value, font, header);
     }
 
+    /** Thêm một ô vào bảng PDF; ô tiêu đề được tô xám và căn giữa. */
     private static void addPdfCell(PdfPTable table, String value, Font font, boolean header) {
         PdfPCell cell = new PdfPCell(new Phrase(safe(value), font));
         cell.setPadding(4);
@@ -286,6 +302,8 @@ public class ReportExportService {
         table.addCell(cell);
     }
 
+    /** Định dạng tỷ lệ thành phần trăm; không có dữ liệu thì ghi rõ. */
     private static String percent(Double value) { return value == null ? "Không có dữ liệu" : String.format(java.util.Locale.US, "%.2f%%", value * 100); }
+    /** Định dạng số giây hai chữ số thập phân; không có dữ liệu thì ghi rõ. */
     private static String seconds(Double value) { return value == null ? "Không có dữ liệu" : String.format(java.util.Locale.US, "%.2f", value); }
 }

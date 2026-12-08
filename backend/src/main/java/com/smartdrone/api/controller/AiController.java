@@ -66,6 +66,7 @@ public class AiController {
                                    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                    DateBasis dateBasis, UUID stationId) { }
 
+    /** GET /v1/ai/orders/{id}/eta: ước tính thời gian giao của đơn (đơn phải nằm trong phạm vi người xem). */
     @GetMapping("/orders/{id}/eta")
     @PreAuthorize("hasAnyRole('CUSTOMER','DISPATCHER','STATION_OPERATOR')")
     @Operation(summary = "7.2: ETA bản công thức (khoảng cách ÷ vận tốc + chờ trạm), không dùng AI/ML")
@@ -73,6 +74,7 @@ public class AiController {
         return ok(eta.estimate(user(auth), role(auth), id));
     }
 
+    /** POST /v1/ai/orders/{id}/summary: tóm tắt tiến trình đơn hàng bằng AI, có fallback xác định. */
     @PostMapping("/orders/{id}/summary")
     @PreAuthorize("hasAnyRole('CUSTOMER','DISPATCHER','STATION_OPERATOR')")
     @Operation(summary = "7.3: Tóm tắt giao hàng từ timeline đơn, kiểm chứng đầu ra và fallback xác định")
@@ -80,6 +82,7 @@ public class AiController {
         return ok(summaries.summarize(user(auth), role(auth), id));
     }
 
+    /** POST /v1/ai/chat: khách hàng hỏi trợ lý AI, có thể gắn với một đơn và một hội thoại. */
     @PostMapping("/chat")
     @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(summary = "7.4: Chatbot khách hàng, hội thoại riêng và dữ liệu đơn theo quyền")
@@ -87,6 +90,7 @@ public class AiController {
         return ok(chat.chat(user(auth), role(auth), request.conversationId(), request.orderId(), request.message()));
     }
 
+    /** POST /v1/ai/analytics: quản lý hậu cần xin phân tích vận hành theo khoảng ngày và trạm. */
     @PostMapping("/analytics")
     @PreAuthorize("hasRole('LOGISTICS_MANAGER')")
     @Operation(summary = "7.5: Phân tích vận hành theo quyền, số liệu xác minh và fallback")
@@ -95,14 +99,17 @@ public class AiController {
                 request.dateBasis(), request.stationId()));
     }
 
+    /** Trả kết quả AI với Cache-Control: no-store. */
     private static ResponseEntity<AiResult> ok(AiResult body) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }
 
+    /** Lấy id người dùng từ JWT. */
     private static UUID user(JwtAuthenticationToken auth) {
         return UUID.fromString(auth.getName());
     }
 
+    /** Lấy vai trò từ quyền ROLE_* của token; không có thì trả 403. */
     private static RoleName role(JwtAuthenticationToken auth) {
         return auth.getAuthorities().stream().map(a -> a.getAuthority())
                 .filter(a -> a.startsWith("ROLE_")).map(a -> RoleName.valueOf(a.substring(5)))

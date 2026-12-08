@@ -22,6 +22,7 @@ public class ChatConversation {
     @Lob @Nationalized @Column(nullable = false) private String history = "[]";
 
     protected ChatConversation() { }
+    /** Tạo hội thoại mới của một khách, có thể gắn với một đơn; hết hạn sau 24 giờ. */
     public ChatConversation(UUID ownerId, UUID orderId, Instant now) {
         this.id = UUID.randomUUID(); this.ownerId = ownerId; this.orderId = orderId;
         this.expiresAt = now.plusSeconds(86400);
@@ -34,7 +35,10 @@ public class ChatConversation {
     public Instant getBusyUntil() { return busyUntil; }
     public int getTurns() { return turns; }
     public String getHistory() { return history; }
+    /** Giữ hội thoại cho một lượt đang xử lý (lease) đến thời điểm cho trước. */
     public void reserve(UUID lease, Instant until) { this.lease = lease; this.busyUntil = until; }
+    /** Kết thúc lượt: lưu lịch sử mới, tăng số lượt và nhả lease. */
     public void finish(String history) { this.history = history; turns++; release(); }
+    /** Nhả lease để lượt sau dùng được hội thoại. */
     public void release() { lease = null; busyUntil = null; }
 }

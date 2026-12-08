@@ -20,6 +20,7 @@ public record OrderListQuery(UUID orderId, OrderStatus status, Instant from, Ins
     private static final int MAX_TEXT = 64;
     private static final Set<String> SORT_FIELDS = Set.of("createdAt", "updatedAt", "status"); // danh sách cho phép
 
+    /** Kiểm tra và chuyển tham số query của danh sách đơn thành bộ lọc; sai định dạng thì báo lỗi 400. */
     public static OrderListQuery of(String code, String status, String from, String to, String stationId,
                                     int page, int pageSize, String sort) {
         if (page < 1 || pageSize < 1 || pageSize > MAX_PAGE_SIZE || (long) (page - 1) * pageSize > Integer.MAX_VALUE) {
@@ -35,6 +36,7 @@ public record OrderListQuery(UUID orderId, OrderStatus status, Instant from, Ins
                 uuid("stationId", stationId), page, pageSize, sort(sort));
     }
 
+    /** Đọc tham số dạng UUID; rỗng thì null, sai định dạng thì báo lỗi. */
     private static UUID uuid(String name, String v) {
         if (blank(v)) return null;
         try {
@@ -44,6 +46,7 @@ public record OrderListQuery(UUID orderId, OrderStatus status, Instant from, Ins
         }
     }
 
+    /** Đọc tham số trạng thái đơn (không phân biệt hoa thường). */
     private static OrderStatus status(String v) {
         if (blank(v)) return null;
         try {
@@ -53,6 +56,7 @@ public record OrderListQuery(UUID orderId, OrderStatus status, Instant from, Ins
         }
     }
 
+    /** Đọc tham số thời gian theo ISO-8601 UTC. */
     private static Instant instant(String name, String v) {
         if (blank(v)) return null;
         try {
@@ -84,10 +88,13 @@ public record OrderListQuery(UUID orderId, OrderStatus status, Instant from, Ins
         return Sort.by(new Sort.Order(dir, field), Sort.Order.asc("id"));
     }
 
+    /** Chặn tham số quá dài và bỏ khoảng trắng hai đầu. */
     private static String limit(String name, String v) {
         if (v.length() > MAX_TEXT) throw bad(name + " quá dài");
         return v.trim();
     }
+    /** Chuỗi null hoặc chỉ có khoảng trắng. */
     private static boolean blank(String v) { return v == null || v.isBlank(); }
+    /** Lỗi 400 VALIDATION_ERROR với thông báo cho trước. */
     private static ApiException bad(String m) { return new ApiException(ErrorCode.VALIDATION_ERROR, m); }
 }

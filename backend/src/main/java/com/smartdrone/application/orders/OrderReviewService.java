@@ -62,6 +62,7 @@ public class OrderReviewService {
         return review(actorId, orderId, version, OrderAction.APPROVE, null, pickupStationId, dropoffStationId);
     }
 
+    /** Điều phối viên từ chối đơn đang chờ duyệt, lý do dài 1–500 ký tự. */
     @Transactional
     public OrderDetail reject(UUID actorId, UUID orderId, long version, String reason) {
         if (reason == null || reason.isBlank() || reason.length() > 500) {
@@ -89,6 +90,7 @@ public class OrderReviewService {
                                      List<StationSuggestionService.Candidate> forPickup,
                                      List<StationSuggestionService.Candidate> forDropoff) { }
 
+    /** Tính thử giá đơn nếu đổi sang cặp trạm khác, không lưu gì. */
     @Transactional(readOnly = true)
     public PriceQuote previewPrice(UUID actorId, UUID orderId, UUID pickup, UUID dropoff) {
         Order order = load(actorId, orderId);
@@ -96,6 +98,7 @@ public class OrderReviewService {
         return reprice(order, pickup, dropoff);
     }
 
+    /** Đề xuất giá mới cho khách khi cặp trạm mới làm tăng giá; khách phải đồng ý trước khi duyệt. */
     @Transactional
     public OrderDetail proposePrice(UUID actorId, UUID orderId, long version, UUID pickup, UUID dropoff) {
         Order order = load(actorId, orderId);
@@ -115,12 +118,14 @@ public class OrderReviewService {
                         .map(StatusHistoryView::from).toList());
     }
 
+    /** Tìm đơn trong phạm vi của điều phối viên; không thấy thì 404. */
     private Order load(UUID actorId, UUID orderId) {
         var scope = scopes.resolve(actorId, RoleName.DISPATCHER);
         return orders.findOne(OrderSpecs.inScope(scope).and(OrderSpecs.hasId(orderId)))
                 .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND));
     }
 
+    /** Bước chung duyệt/từ chối: chốt cặp trạm (khi duyệt), chuyển trạng thái, ghi audit và phát sự kiện sau commit. */
     private OrderDetail review(UUID actorId, UUID orderId, long version, OrderAction action, String reason,
                                UUID pickupStationId, UUID dropoffStationId) {
         var order = load(actorId, orderId);
@@ -172,6 +177,7 @@ public class OrderReviewService {
                 && next.totalFee() <= agreed.totalFee();
     }
 
+    /** Tính lại giá theo cặp trạm mới; đơn cũ chưa có giá thì trả null. */
     private PriceQuote reprice(Order order, UUID pickup, UUID dropoff) {
         if (order.getPrice() == null || order.getPickup() == null) return null; // đơn cũ không có giá
         return pricing.reprice(order.getPrice(), order.getPickup().getLatitude(),
@@ -179,6 +185,7 @@ public class OrderReviewService {
                 order.getRecipient().getLongitude(), pickup, dropoff);
     }
 
+    /** Kiểm tra cặp trạm: đủ hai trạm, khác nhau, và cả hai đang hoạt động. */
     private void validateStations(UUID p, UUID d) {
         if (p == null || d == null) throw new ApiException(ErrorCode.VALIDATION_ERROR, "Cần chọn cả hai trạm");
         if (p.equals(d)) {

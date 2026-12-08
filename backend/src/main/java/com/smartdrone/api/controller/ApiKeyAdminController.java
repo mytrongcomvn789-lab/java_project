@@ -37,6 +37,7 @@ public class ApiKeyAdminController {
         this.service = service;
     }
 
+    /** POST /v1/admin/api-keys: cấp API key mới; khóa thô chỉ trả về đúng một lần trong response này. */
     @PostMapping
     @Operation(summary = "Cấp API key mới. secret chỉ xuất hiện trong response này, không đọc lại được sau.")
     public ResponseEntity<ApiKeyIssued> issue(@Valid @RequestBody CreateApiKeyRequest request,
@@ -47,6 +48,7 @@ public class ApiKeyAdminController {
         return ResponseEntity.created(location).cacheControl(CacheControl.noStore()).body(issued);
     }
 
+    /** GET /v1/admin/api-keys: danh sách API key (không có khóa thô), có phân trang. */
     @GetMapping
     @Operation(summary = "Danh sách API key (không có secret), page từ 1, pageSize tối đa 100")
     public ResponseEntity<ApiKeyPage> list(@RequestParam(defaultValue = "1") int page,
@@ -54,6 +56,7 @@ public class ApiKeyAdminController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.list(page, pageSize));
     }
 
+    /** POST /v1/admin/api-keys/{id}/revoke: thu hồi API key, trả 204. */
     @PostMapping("/{id}/revoke")
     @Operation(summary = "Thu hồi ngay lập tức; mọi request sau đó bằng key này bị từ chối")
     public ResponseEntity<Void> revoke(@PathVariable UUID id, JwtAuthenticationToken auth) {
@@ -61,6 +64,7 @@ public class ApiKeyAdminController {
         return ResponseEntity.noContent().build();
     }
 
+    /** POST /v1/admin/api-keys/{id}/rotate: đổi khóa mới cho API key, trả khóa thô mới một lần. */
     @PostMapping("/{id}/rotate")
     @Operation(summary = "Đổi secret, giữ nguyên scope; secret cũ ngưng hoạt động ngay")
     public ResponseEntity<ApiKeyIssued> rotate(@PathVariable UUID id, JwtAuthenticationToken auth) {

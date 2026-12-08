@@ -42,6 +42,7 @@ public class NotificationReconciler {
         this.lookbackHours = lookbackHours;
     }
 
+    /** Định kỳ tìm các lần đổi trạng thái chưa có thông báo (bị sót do lỗi) và tạo bù. */
     @Scheduled(fixedDelayString = "${app.notifications.reconcile-interval:PT30S}",
                initialDelayString = "${app.notifications.reconcile-interval:PT30S}")
     public void reconcile() {

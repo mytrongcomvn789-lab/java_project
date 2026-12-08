@@ -18,6 +18,7 @@ public class AiCircuitBreaker {
         this.props = props;
     }
 
+    /** Có được gọi nhà cung cấp AI không: đang ngắt mạch thì từ chối; hết thời gian ngắt thì cho thử một lượt. */
     public synchronized boolean allow() {
         if (openUntil == null) return true;
         if (clock.instant().isBefore(openUntil)) return false;
@@ -26,11 +27,13 @@ public class AiCircuitBreaker {
         return true;
     }
 
+    /** Gọi thành công: xóa số lần lỗi và đóng mạch. */
     public synchronized void onSuccess() {
         failures = 0;
         openUntil = null;
     }
 
+    /** Gọi lỗi: tăng số lần lỗi, đủ ngưỡng thì ngắt mạch trong một khoảng thời gian. */
     public synchronized void onFailure() {
         if (++failures >= props.breaker().failureThreshold()) {
             openUntil = clock.instant().plus(props.breaker().openDuration());

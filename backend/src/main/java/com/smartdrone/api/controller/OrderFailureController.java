@@ -26,6 +26,7 @@ public class OrderFailureController {
     private final OrderFailureService service;
     public OrderFailureController(OrderFailureService service) { this.service = service; }
 
+    /** POST /v1/orders/{id}/fail: điều phối viên ghi nhận giao thất bại kèm mã lý do. */
     @PostMapping("/{id}/fail")
     @Operation(summary = "FAIL: SCHEDULED/PREPARING/IN_TRANSIT/AWAITING_PICKUP → FAILED; bắt buộc If-Match và reasonCode")
     public ResponseEntity<OrderDetail> fail(JwtAuthenticationToken auth, @PathVariable UUID id,
@@ -35,6 +36,7 @@ public class OrderFailureController {
                 request.reasonCode(), request.note()));
     }
 
+    /** POST /v1/orders/{id}/return: điều phối viên bắt đầu hoàn hàng cho đơn đã thất bại. */
     @PostMapping("/{id}/return")
     @Operation(summary = "START_RETURN: FAILED → RETURNING; bắt buộc If-Match và lý do")
     public ResponseEntity<OrderDetail> startReturn(JwtAuthenticationToken auth, @PathVariable UUID id,
@@ -44,6 +46,7 @@ public class OrderFailureController {
                 IfMatchVersion.parse(ifMatch), request.reason()));
     }
 
+    /** Trả chi tiết đơn kèm no-store và ETag phiên bản mới. */
     private ResponseEntity<OrderDetail> response(OrderDetail detail) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.ETAG, IfMatchVersion.format(detail.version())).body(detail);

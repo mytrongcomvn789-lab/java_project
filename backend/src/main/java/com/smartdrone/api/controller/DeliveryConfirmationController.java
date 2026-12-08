@@ -42,6 +42,9 @@ public class DeliveryConfirmationController {
         this.queries = queries;
     }
 
+    /**
+     * POST /v1/orders/{id}/confirmations: nhân viên trạm xác nhận đã giao hàng (mã OTP/QR và ảnh), bắt buộc If-Match.
+     */
     @PostMapping("/orders/{id}/confirmations")
     @PreAuthorize("hasRole('STATION_OPERATOR')")
     @Operation(summary = "CONFIRM: AWAITING_PICKUP → DELIVERED; bắt buộc If-Match, otp|qrToken, photoFileId")
@@ -57,6 +60,7 @@ public class DeliveryConfirmationController {
         return response.body(result.view());
     }
 
+    /** GET /v1/orders/{id}/confirmation: xem bằng chứng giao hàng của đơn (trong phạm vi người xem). */
     @GetMapping("/orders/{id}/confirmation")
     @PreAuthorize("hasAnyRole('CUSTOMER','DISPATCHER','STATION_OPERATOR','LOGISTICS_MANAGER')")
     @Operation(summary = "Bằng chứng giao hàng (thời điểm, người xác nhận, photoFileId); ảnh lấy qua /files/{id}/download-link")
@@ -65,6 +69,7 @@ public class DeliveryConfirmationController {
                 .body(queries.find(UUID.fromString(auth.getName()), role(auth), id));
     }
 
+    /** Lấy vai trò từ quyền ROLE_* của token; không có thì trả 403. */
     private static RoleName role(JwtAuthenticationToken auth) {
         return auth.getAuthorities().stream()
                 .map(a -> a.getAuthority())

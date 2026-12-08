@@ -113,6 +113,7 @@ public class DemoDataSeeder implements CommandLineRunner {
             new Sample(OrderStatus.FAILED, 2, 3, 60, -120),
             new Sample(OrderStatus.RETURNING, 3, 0, 70, -600));
 
+    /** Tạo tài khoản demo cho 5 vai trò, trạm mẫu, phân công nhân viên và đơn mẫu (chỉ profile demo). */
     @Override
     @Transactional
     public void run(String... args) {
@@ -144,6 +145,7 @@ public class DemoDataSeeder implements CommandLineRunner {
         log.info("Dữ liệu demo sẵn sàng. Mật khẩu chung các tài khoản *@demo.local: {}", DEMO_PASSWORD);
     }
 
+    /** Tạo tài khoản demo nếu chưa có; tài khoản cũ mang tên hỏng hoặc tên demo cũ thì đổi sang tên mới. */
     private User ensureUser(String email, String fullName, RoleName role) {
         var existing = users.findByEmail(email);
         if (existing.isPresent()) {
@@ -179,6 +181,7 @@ public class DemoDataSeeder implements CommandLineRunner {
         return stations.save(new Station(name, lat, lng, 4, address));
     }
 
+    /** Tạo các đơn mẫu ở nhiều trạng thái khác nhau kèm kiện hàng, lần giao và lịch sử trạng thái. */
     private void createSampleOrders(User customer, User dispatcher, List<Station> st) {
         Instant now = Instant.now(clock);
         int n = 0;
@@ -237,6 +240,7 @@ public class DemoDataSeeder implements CommandLineRunner {
         log.info("Dữ liệu demo: đã tạo {} đơn mẫu.", SAMPLES.size());
     }
 
+    /** Dựng một dòng lịch sử trạng thái cho đơn mẫu. */
     private OrderStatusHistory history(UUID orderId, long version, OrderStatus from, OrderStatus to,
             OrderAction action, UUID actorId, RoleName actorRole, String reason, UUID attemptId, Instant at) {
         return new OrderStatusHistory(orderId, version, from, to, action, actorId, actorRole, ChangeSource.API,

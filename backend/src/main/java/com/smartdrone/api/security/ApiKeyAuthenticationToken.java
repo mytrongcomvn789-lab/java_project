@@ -13,6 +13,7 @@ import com.smartdrone.domain.enums.IntegrationScope;
 public class ApiKeyAuthenticationToken extends AbstractAuthenticationToken {
     private final UUID keyId;
 
+    /** Đối tượng xác thực cho API key: mang id khóa và các scope dưới dạng quyền SCOPE_*. */
     public ApiKeyAuthenticationToken(UUID keyId, Set<IntegrationScope> scopes) {
         super(scopes.stream().map(s -> new SimpleGrantedAuthority("SCOPE_" + s.name())).toList());
         this.keyId = keyId;

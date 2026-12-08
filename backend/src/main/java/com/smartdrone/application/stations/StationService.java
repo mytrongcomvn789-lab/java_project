@@ -37,6 +37,7 @@ public class StationService implements StationDirectory {
         this.audit = audit;
     }
 
+    /** Danh sách mọi trạm, sắp theo tên. */
     @Transactional(readOnly = true)
     @PreAuthorize("hasAnyRole('CUSTOMER','DISPATCHER','STATION_OPERATOR','LOGISTICS_MANAGER','SYSTEM_ADMIN')")
     public List<StationView> list() {
@@ -44,6 +45,7 @@ public class StationService implements StationDirectory {
                 .stream().map(StationView::from).toList();
     }
 
+    /** Tạo trạm mới và ghi audit. */
     @Transactional
     @PreAuthorize("hasRole('LOGISTICS_MANAGER')")
     public StationView create(StationInput input) {
@@ -53,6 +55,7 @@ public class StationService implements StationDirectory {
         return StationView.from(station);
     }
 
+    /** Sửa thông tin trạm và ghi audit. */
     @Transactional
     @PreAuthorize("hasRole('LOGISTICS_MANAGER')")
     public StationView update(UUID id, StationInput input) {
@@ -63,6 +66,7 @@ public class StationService implements StationDirectory {
         return StationView.from(saved);
     }
 
+    /** Đổi trạng thái trạm (nhân viên chỉ đổi trạm được phân công), ghi lịch sử trạng thái và audit. */
     @Transactional
     @PreAuthorize("hasAnyRole('LOGISTICS_MANAGER','STATION_OPERATOR')")
     public StationView changeStatus(UUID actorId, RoleName actorRole, UUID id, StationStatusInput input) {
@@ -84,17 +88,20 @@ public class StationService implements StationDirectory {
         return StationView.from(saved);
     }
 
+    /** Trạm có tồn tại và đang hoạt động không. */
     @Override
     @Transactional(readOnly = true)
     public boolean isActive(UUID stationId) {
         return stations.existsByIdAndStatus(stationId, StationStatus.ACTIVE);
     }
 
+    /** Mô tả ngắn nội dung trạm để ghi audit. */
     private static String describe(StationInput input) {
         return "name=" + input.name() + ", address=" + input.address()
                 + ", capacity=" + input.capacity();
     }
 
+    /** Lỗi không tìm thấy trạm. */
     private static ApiException notFound() {
         return new ApiException(ErrorCode.RESOURCE_NOT_FOUND);
     }

@@ -22,6 +22,7 @@ public class OrderReceiptController {
     private final OrderReceiptService service;
     public OrderReceiptController(OrderReceiptService service) { this.service = service; }
 
+    /** GET /v1/station-receipts: danh sách đơn đang chờ trạm của nhân viên tiếp nhận kiện. */
     @GetMapping("/station-receipts")
     @Operation(summary = "Đơn SCHEDULED tại trạm gửi được phân công; phân trang và lọc")
     public ResponseEntity<OrderPage> list(JwtAuthenticationToken auth,
@@ -33,6 +34,7 @@ public class OrderReceiptController {
                 UUID.fromString(auth.getName()), OrderListQuery.of(code, "SCHEDULED", from, to, stationId,
                         page, pageSize, sort)));
     }
+    /** GET /v1/orders/{id}/receipt-context: thông tin đối chiếu khi tiếp nhận kiện, kèm ETag. */
     @GetMapping("/orders/{id}/receipt-context")
     @Operation(summary = "Chi tiết đơn, mã kiện và lần giao để nhân viên kiểm tra trước khi nhận")
     public ResponseEntity<ReceiptContext> context(JwtAuthenticationToken auth, @PathVariable UUID id) {
@@ -40,6 +42,7 @@ public class OrderReceiptController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .eTag(IfMatchVersion.format(context.order().version())).body(context);
     }
+    /** POST /v1/orders/{id}/receipts: xác nhận trạm đã nhận kiện, đơn chuyển sang PREPARING. */
     @PostMapping("/orders/{id}/receipts")
     @Operation(summary = "RECEIVE: SCHEDULED → PREPARING; bắt buộc If-Match, attemptId, packageId")
     public ResponseEntity<OrderDetail> receive(JwtAuthenticationToken auth, @PathVariable UUID id,

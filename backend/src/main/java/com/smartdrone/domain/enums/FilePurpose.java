@@ -13,5 +13,6 @@ public enum FilePurpose {
     }
 
     public String keyPrefix() { return keyPrefix; }
+    /** Vai trò này có được tải tệp cho mục đích này không. */
     public boolean allows(RoleName role) { return role == uploaderRole; }
 }

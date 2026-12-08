@@ -41,6 +41,7 @@ public final class DispatchPlanner {
     private DispatchPlanner() { }
 
     public record Geo(double lat, double lon) {
+        /** Khoảng cách đường chim bay (km) tới một điểm khác. */
         double km(Geo other) { return GeoDistance.haversineKm(lat, lon, other.lat, other.lon); }
     }
 
@@ -56,13 +57,19 @@ public final class DispatchPlanner {
     public record Plan(Outcome outcome, DroneCandidate drone, UUID chargerId, String chargerCode, double repositionKm,
                        double flightKm, int consumptionPercent, int batteryAtDeparture, Instant departureAt,
                        Instant arrivalAt, long waitMinutes, String waitReason) {
+        /** Kế hoạch có gán được drone không (sẵn sàng ngay hoặc phải chờ). */
         public boolean assignable() { return outcome == Outcome.READY || outcome == Outcome.WAITING; }
 
+        /** Kế hoạch rỗng khi không gán được drone, chỉ giữ quãng đường bay. */
         static Plan none(Outcome outcome, double flightKm) {
             return new Plan(outcome, null, null, null, 0, flightKm, 0, 0, null, null, 0, WAIT_NONE);
         }
     }
 
+    /**
+     * Chọn drone tốt nhất cho chặng: tính pin cần, thời gian sạc, bay tới trạm gửi và chỗ sạc ở trạm đích để ra giờ đi,
+     * giờ đến và lý do chờ.
+     */
     public static Plan plan(UUID pickupStationId, Geo pickup, Geo dropoff, List<DroneCandidate> drones,
             List<DestinationDevice> devices, Instant now, double speedKmh) {
         double flightKm = pickup.km(dropoff);
@@ -117,6 +124,7 @@ public final class DispatchPlanner {
                 flightKm, consumption, battery, departure, arrival, wait, reason);
     }
 
+    /** Số phút bay cho quãng đường với vận tốc cho trước, làm tròn lên. */
     private static long minutesFor(double km, double speedKmh) {
         return (long) Math.ceil(km / speedKmh * 60.0);
     }

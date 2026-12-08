@@ -96,6 +96,10 @@ public class AuthService {
         return toProfile(user);
     }
 
+    /**
+     * Đăng nhập: so mật khẩu (băm giả khi email không tồn tại để không lộ email qua thời gian), báo khóa sau khi mật
+     * khẩu đúng, rồi cấp token.
+     */
     @Transactional
     public TokenResponse login(LoginRequest request) {
         String email = normalizeEmail(request.email());
@@ -163,10 +167,12 @@ public class AuthService {
                 });
     }
 
+    /** Id người dùng dạng chuỗi để ghi audit; không có thì null. */
     private static String idOf(User user) {
         return user == null || user.getId() == null ? null : user.getId().toString();
     }
 
+    /** Cấp cặp token: refresh token ngẫu nhiên chỉ lưu bản băm, access token là JWT ngắn hạn. */
     private TokenResponse issueTokens(User user) {
         Instant now = clock.instant();
         String rawRefreshToken = TokenHasher.newOpaqueToken();
@@ -184,6 +190,7 @@ public class AuthService {
                 toProfile(user));
     }
 
+    /** So mật khẩu với bản băm BCrypt; mật khẩu quá 72 byte thì coi là sai. */
     private boolean passwordMatches(String rawPassword, String hash) {
         if (passwordTooLongForBcrypt(rawPassword)) {
             return false;
@@ -191,18 +198,22 @@ public class AuthService {
         return passwordEncoder.matches(rawPassword, hash);
     }
 
+    /** Mật khẩu dài quá giới hạn 72 byte mà BCrypt xử lý được. */
     private static boolean passwordTooLongForBcrypt(String password) {
         return password.getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_BYTES;
     }
 
+    /** Chuẩn hóa email: bỏ khoảng trắng và chuyển chữ thường. */
     private static String normalizeEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
     }
 
+    /** Chuỗi rỗng thành null, còn lại bỏ khoảng trắng hai đầu. */
     private static String blankToNull(String value) {
         return (value == null || value.isBlank()) ? null : value.trim();
     }
 
+    /** Dựng hồ sơ người dùng trả về. */
     private static UserProfile toProfile(User user) {
         return new UserProfile(
                 user.getId(),

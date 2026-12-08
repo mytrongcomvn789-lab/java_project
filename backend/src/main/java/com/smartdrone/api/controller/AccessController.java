@@ -38,6 +38,7 @@ public class AccessController {
         this.service = service;
     }
 
+    /** GET /v1/me/permissions: trả vai trò của người đang đăng nhập và danh sách endpoint vai trò đó được gọi. */
     @GetMapping("/me/permissions")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Vai trò và chính sách endpoint của tài khoản hiện tại",
@@ -47,6 +48,7 @@ public class AccessController {
         return noStore(new MyPermissions(UUID.fromString(authentication.getName()), role, endpoints(role)));
     }
 
+    /** GET /v1/roles: liệt kê mọi vai trò kèm tên hiển thị và các endpoint được phép. */
     @GetMapping("/roles")
     @PreAuthorize("hasRole('SYSTEM_ADMIN')")
     @Operation(summary = "Admin xem 5 vai trò và ma trận quyền")
@@ -55,6 +57,7 @@ public class AccessController {
                 .map(role -> new RoleAccess(role, label(role), endpoints(role))).toList());
     }
 
+    /** GET /v1/users: danh sách tài khoản có phân trang (bản quản trị truy cập đời cũ). */
     @GetMapping("/users")
     @Operation(summary = "Admin xem danh sách tài khoản (page từ 1, pageSize tối đa 100)")
     public ResponseEntity<UserAccessPage> users(@RequestParam(defaultValue = "1") int page,
@@ -62,6 +65,7 @@ public class AccessController {
         return noStore(service.list(page, pageSize));
     }
 
+    /** PATCH /v1/users/{id}/access: đổi vai trò hoặc khóa/mở một tài khoản (bản quản trị truy cập đời cũ). */
     @PatchMapping("/users/{id}/access")
     @Operation(summary = "Admin cấp/đổi vai trò hoặc khóa/mở khóa tài khoản khác",
             description = "Thu hồi refresh token khi quyền thay đổi. JWT cũ sai role hoặc tài khoản bị khóa bị từ chối ngay ở request sau.")
@@ -70,11 +74,13 @@ public class AccessController {
         return noStore(service.update(UUID.fromString(authentication.getName()), id, request));
     }
 
+    /** Lấy các endpoint mà một vai trò được gọi, đọc từ RbacPolicy. */
     private static List<EndpointAccess> endpoints(RoleName role) {
         return RbacPolicy.rules().stream().filter(rule -> rule.roles().contains(role))
                 .map(rule -> new EndpointAccess(rule.method().name(), rule.path())).toList();
     }
 
+    /** Tên tiếng Việt của vai trò để hiển thị. */
     private static String label(RoleName role) {
         return switch (role) {
             case CUSTOMER -> "Khách hàng";
@@ -85,6 +91,7 @@ public class AccessController {
         };
     }
 
+    /** Trả 200 kèm Cache-Control: no-store để trình duyệt không lưu dữ liệu quyền. */
     private static <T> ResponseEntity<T> noStore(T value) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(value);
     }

@@ -36,6 +36,7 @@ public final class PermissionCatalog {
 
     public static final Map<RoleName, Set<String>> DEFAULTS = defaults();
 
+    /** Bộ quyền mặc định của từng vai trò, nạp lần đầu khi khởi tạo dữ liệu. */
     private static Map<RoleName, Set<String>> defaults() {
         Map<RoleName, Set<String>> m = new LinkedHashMap<>();
         m.put(CUSTOMER, Set.of("ORDER_CREATE", "ORDER_VIEW", "ADDRESS_MANAGE", "STATION_VIEW"));
@@ -47,6 +48,7 @@ public final class PermissionCatalog {
         return m;
     }
 
+    /** Tên tiếng Việt của vai trò. */
     public static String displayName(RoleName role) {
         return switch (role) {
             case CUSTOMER -> "Khách hàng";
@@ -57,6 +59,7 @@ public final class PermissionCatalog {
         };
     }
 
+    /** Mô tả ngắn công việc của từng vai trò. */
     public static String description(RoleName role) {
         return switch (role) {
             case CUSTOMER -> "Tạo yêu cầu, theo dõi và xác nhận nhận hàng";

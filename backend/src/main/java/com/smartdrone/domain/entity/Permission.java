@@ -32,11 +32,13 @@ public class Permission {
     public String getGroupName() { return groupName; }
     public String getLabel() { return label; }
 
+    /** Hai quyền bằng nhau khi cùng mã quyền. */
     @Override
     public boolean equals(Object o) {
         return o instanceof Permission p && code.equals(p.code);
     }
 
+    /** Mã băm theo mã quyền, khớp với equals. */
     @Override
     public int hashCode() { return code.hashCode(); }
 }

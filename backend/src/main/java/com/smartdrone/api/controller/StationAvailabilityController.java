@@ -36,6 +36,7 @@ public class StationAvailabilityController {
         this.service = service;
     }
 
+    /** GET /v1/stations/{id}/availability: các khung giờ trong ngày của trạm kèm số chỗ đã dùng và còn trống. */
     @GetMapping("/{id}/availability")
     @PreAuthorize("hasAnyRole('DISPATCHER','STATION_OPERATOR','LOGISTICS_MANAGER')")
     @Operation(summary = "Chỗ còn trống từng slot trong ngày (date dạng yyyy-MM-dd, giờ Việt Nam; bỏ trống = hôm nay); trạm ngoài phạm vi → 404")
@@ -45,6 +46,7 @@ public class StationAvailabilityController {
                 .body(service.get(UUID.fromString(auth.getName()), roleOf(auth), id, date));
     }
 
+    /** Lấy vai trò từ quyền ROLE_* của token; không có thì trả 403. */
     private static RoleName roleOf(JwtAuthenticationToken auth) {
         return auth.getAuthorities().stream().map(a -> a.getAuthority())
                 .filter(a -> a.startsWith("ROLE_")).map(a -> RoleName.valueOf(a.substring(5)))

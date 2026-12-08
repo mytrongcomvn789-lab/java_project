@@ -15,10 +15,12 @@ public final class NotificationTemplates {
 
     private NotificationTemplates() { }
 
+    /** Mã đơn rút gọn để hiển thị (8 ký tự đầu của id, viết hoa). */
     public static String shortCode(UUID orderId) {
         return "#" + orderId.toString().substring(0, 8).toUpperCase();
     }
 
+    /** Tiêu đề và nội dung thông báo cho từng sự kiện đổi trạng thái đơn. */
     public static Content render(String event, OrderStatus status, UUID orderId) {
         String code = shortCode(orderId);
         return switch (event == null ? "" : event) {

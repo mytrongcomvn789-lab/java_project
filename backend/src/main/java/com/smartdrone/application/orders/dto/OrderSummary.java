@@ -11,6 +11,7 @@ public record OrderSummary(UUID id, OrderStatus status, String statusLabel,
                            String recipientName, String recipientAddressLine,
                            String packageDescription, Integer packageWeightGrams,
                            Instant createdAt, Instant updatedAt) {
+    /** Dựng dòng tóm tắt đơn cho danh sách từ entity và gói hàng. */
     public static OrderSummary from(Order o, PackageView pkg) {
         return new OrderSummary(o.getId(), o.getStatus(), o.getStatus().label(),
                 o.getPickupStationId(), o.getDropoffStationId(),

@@ -59,6 +59,7 @@ public class AuditLog {
 
     protected AuditLog() { }
 
+    /** Tạo một dòng nhật ký thao tác: ai làm, vai trò, hành động, đối tượng, mô tả, IP, traceId và thời điểm. */
     public AuditLog(UUID actorId, String actorEmail, String actorRole, String action,
             String targetType, String targetId, String detail, String ipAddress, String traceId,
             Instant occurredAt) {

@@ -107,6 +107,7 @@ public class DroneDispatchService {
         return viewOf(order, role != RoleName.CUSTOMER, Instant.now(clock), stationNames(List.of(order)));
     }
 
+    /** Bảng điều phối: đội drone kèm pin và vị trí, cùng các đơn đang chờ hoặc đang bay của trạm được phân công. */
     @Transactional(readOnly = true)
     public DispatchBoardView board(UUID actorId, RoleName role) {
         Instant now = Instant.now(clock);
@@ -337,6 +338,7 @@ public class DroneDispatchService {
         }
     }
 
+    /** Khối lượng kiện (gram) của từng đơn. */
     private Map<UUID, Integer> weightsOf(Collection<UUID> orderIds) {
         return packages.findByOrderIdIn(orderIds).stream().collect(
                 Collectors.toMap(OrderPackage::getOrderId, OrderPackage::getWeightGrams, (x, y) -> x));
@@ -397,10 +399,12 @@ public class DroneDispatchService {
         };
     }
 
+    /** Thiết bị sạc đang trống hay không. */
     private static boolean isFree(ChargingDevice d, Instant now) {
         return ChargingRules.state(d, now) == ChargerState.EMPTY;
     }
 
+    /** Mức pin hiện tại của drone; đang sạc thì tính theo tiến độ sạc của thiết bị. */
     private int currentBattery(Drone d, Instant now) {
         if (d.getStatus() == DroneStatus.CHARGING) {
             var onDevice = devices.findByDroneId(d.getId()).map(c -> ChargingRules.currentPercent(c, now));
@@ -409,6 +413,7 @@ public class DroneDispatchService {
         return d.getBatteryPercent();
     }
 
+    /** Map id trạm → tên trạm (lấy mọi trạm vì cần cả trạm xuất phát của drone). */
     private Map<UUID, String> stationNames(List<Order> list) {
         var ids = new java.util.HashSet<UUID>();
         list.forEach(o -> { ids.add(o.getPickupStationId()); ids.add(o.getDropoffStationId()); });
@@ -417,6 +422,10 @@ public class DroneDispatchService {
                 (x, y) -> x, HashMap::new));
     }
 
+    /**
+     * Dựng thông tin điều phối của đơn: kế hoạch đã gán, hoặc xem trước kế hoạch dự kiến; khách không thấy mã drone và
+     * thiết bị sạc.
+     */
     private DispatchView viewOf(Order order, boolean staff, Instant now, Map<UUID, String> names) {
         String status = order.getStatus().name();
         var existing = assignments.findFirstByOrderIdAndStatusIn(order.getId(),
@@ -485,6 +494,7 @@ public class DroneDispatchService {
         return seconds <= 0 ? 0 : (seconds + 59) / 60;
     }
 
+    /** Câu giải thích tiếng Việt cho từng lý do chờ hoặc không gán được drone. */
     static String message(String reason) {
         return switch (reason == null ? "" : reason) {
             case DispatchPlanner.WAIT_NONE -> "Drone sẵn sàng, có thể khởi hành ngay.";

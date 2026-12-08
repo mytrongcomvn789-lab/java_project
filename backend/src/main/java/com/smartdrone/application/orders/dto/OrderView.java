@@ -24,6 +24,7 @@ public record OrderView(
         Instant createdAt,
         Instant updatedAt) {
 
+    /** Dựng dữ liệu trả về của đơn từ entity và gói hàng. */
     public static OrderView from(Order o, PackageView pkg) {
         return new OrderView(o.getId(), o.getVersion(), o.getStatus(), o.getStatus().label(),
                 o.getPickupStationId(), o.getDropoffStationId(),

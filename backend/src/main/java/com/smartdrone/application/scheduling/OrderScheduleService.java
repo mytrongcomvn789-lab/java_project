@@ -64,6 +64,10 @@ public class OrderScheduleService {
         this.clock = clock;
     }
 
+    /**
+     * Điều phối viên đặt khung giờ cho đơn: kiểm tra khung giờ, trạm hoạt động, số lần giao, khóa và giữ chỗ ở hai trạm
+     * rồi chuyển sang SCHEDULED.
+     */
     @Transactional
     public OrderDetail schedule(UUID actorId, UUID orderId, long version, Instant slotStart) {
         Instant now = Instant.now(clock);

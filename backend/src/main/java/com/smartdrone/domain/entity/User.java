@@ -72,6 +72,7 @@ public class User {
     public String getPhone() { return phone; }
     public boolean isEnabled() { return enabled; }
     public long getAccessVersion() { return accessVersion; }
+    /** Làm mọi access token cũ của người dùng mất hiệu lực bằng cách tăng accessVersion. */
     public void invalidateAccessTokens() { accessVersion++; }
     public Instant getCreatedAt() { return createdAt; }
     public Role getRole() { return role; }

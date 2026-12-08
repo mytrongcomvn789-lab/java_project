@@ -54,6 +54,9 @@ public class OrderTrackingService {
         this.scopes = scopes; this.staffScope = staffScope; this.clock = clock;
     }
 
+    /**
+     * Dữ liệu theo dõi đơn: vị trí drone theo giai đoạn, trạm hai đầu, lần giao hiện tại và dòng thời gian trạng thái.
+     */
     @Transactional(readOnly = true)
     public TrackingView get(UUID actorId, RoleName role, UUID orderId) {
         var scope = scopes.resolve(actorId, role);
@@ -90,6 +93,7 @@ public class OrderTrackingService {
                 props.maxAttempts(), Instant.now(clock));
     }
 
+    /** Đổi một dòng lịch sử thành mốc thời gian; khách không thấy ghi chú nội bộ, chỉ thấy lý do từ chối/thất bại. */
     private static TrackingView.TimelineEntry entry(OrderStatusHistory h, Map<UUID, Integer> attemptNos, RoleName role) {
         // Ghi chú nội bộ của nhân viên không gửi cho khách; khách chỉ thấy lý do từ chối/thất bại.
         boolean showReason = role != RoleName.CUSTOMER || h.getAction() == OrderAction.REJECT || h.getAction() == OrderAction.FAIL;

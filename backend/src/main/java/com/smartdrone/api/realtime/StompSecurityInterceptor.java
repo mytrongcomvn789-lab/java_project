@@ -55,6 +55,10 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
         this.clock = clock;
     }
 
+    /**
+     * Kiểm tra mọi khung STOMP gửi lên: CONNECT phải có JWT hợp lệ, SUBSCRIBE phải đúng quyền kênh, các lệnh khác bị
+     * chặn.
+     */
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
         StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
@@ -70,6 +74,7 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
         return message;
     }
 
+    /** Xác thực JWT trong khung CONNECT, đối chiếu tài khoản còn hoạt động rồi lưu thông tin phiên vào registry. */
     private void authenticate(StompHeaderAccessor accessor) {
         String sessionId = accessor.getSessionId();
         String header = accessor.getFirstNativeHeader(HttpHeaders.AUTHORIZATION);
@@ -103,6 +108,10 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
                 new StompSessionRegistry.SessionInfo(UUID.fromString(authentication.getName()), role, jwt.getExpiresAt()));
     }
 
+    /**
+     * Kiểm tra quyền đăng ký kênh: phiên còn hạn, kênh thông báo chỉ của chính khách, kênh đơn hàng phải trong phạm vi
+     * được xem.
+     */
     private void authorizeSubscribe(StompHeaderAccessor accessor) {
         StompSessionRegistry.SessionInfo who = sessions.find(accessor.getSessionId())
                 .orElseThrow(() -> reject(ErrorCode.AUTH_REQUIRED));
@@ -128,6 +137,7 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
         }
     }
 
+    /** Tạo lỗi STOMP mang mã lỗi; client nhận khung ERROR với message là mã này. */
     private static MessagingException reject(ErrorCode code) {
         return new MessagingException(code.name());
     }

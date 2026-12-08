@@ -36,6 +36,7 @@ public class AdminSettingsService {
         this.clock = clock;
     }
 
+    /** Danh sách cấu hình hệ thống: giá trị đang lưu, hoặc giá trị mặc định nếu chưa lưu. */
     @Transactional(readOnly = true)
     public SettingsResponse list() {
         Map<String, SystemSetting> stored = new LinkedHashMap<>();
@@ -50,6 +51,7 @@ public class AdminSettingsService {
         return new SettingsResponse(views);
     }
 
+    /** Lưu nhiều cấu hình một lần: kiểm tra hết trước, chỉ lưu khi tất cả hợp lệ, rồi ghi audit. */
     @Transactional
     public SettingsResponse update(UUID actorId, Map<String, String> values) {
         // Validate toàn bộ trước, chỉ lưu khi tất cả hợp lệ.

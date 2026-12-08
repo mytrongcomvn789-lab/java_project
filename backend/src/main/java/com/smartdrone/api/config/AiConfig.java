@@ -25,6 +25,10 @@ import com.smartdrone.infrastructure.service.GeminiAiProvider;
 public class AiConfig {
     private static final Logger log = LoggerFactory.getLogger(AiConfig.class);
 
+    /**
+     * Chọn nhà cung cấp AI theo cấu hình: có khóa thì dùng Gemini, không khóa thì Mock (chỉ ở profile dev/test) hoặc
+     * tắt hẳn.
+     */
     @Bean
     public AiProvider aiProvider(AiProperties props, Environment env, Clock clock) {
         boolean devProfile = env.acceptsProfiles(Profiles.of("dev", "test", "h2", "demo"));
@@ -38,16 +42,19 @@ public class AiConfig {
         };
     }
 
+    /** Tạo provider gọi Gemini thật; chỉ ghi log tên model, không bao giờ in khóa. */
     private static AiProvider gemini(AiProperties props, Clock clock) {
         log.info("AI provider: Gemini, model={}", props.gemini().model()); // không in khóa
         return new GeminiAiProvider(props.gemini(), clock);
     }
 
+    /** Tạo provider giả lập (Mock) cho dev/test; kết quả không phải AI thật. */
     private static AiProvider mock(Clock clock) {
         log.warn("AI provider: MOCK (chỉ dev/test; kết quả KHÔNG phải AI thật)");
         return new MockAiProvider(clock);
     }
 
+    /** Tạo provider "đã tắt" kèm lý do; mọi lời gọi /v1/ai/** sẽ trả AI_NOT_CONFIGURED hoặc fallback. */
     private static AiProvider disabled(String reason) {
         log.warn("AI provider: DISABLED ({}). /v1/ai/** trả AI_NOT_CONFIGURED hoặc fallback.", reason);
         return new DisabledAiProvider();

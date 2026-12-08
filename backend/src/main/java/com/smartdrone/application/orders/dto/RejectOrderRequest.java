@@ -4,6 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 public record RejectOrderRequest(
+    /** Từ chối mọi trường JSON lạ để client không gửi nhầm dữ liệu mà tưởng đã được xử lý. */
         @NotBlank(message = "Vui lòng nhập lý do từ chối")
         @Size(max = 500, message = "Lý do từ chối tối đa 500 ký tự") String reason) {
     @com.fasterxml.jackson.annotation.JsonAnySetter

@@ -38,6 +38,7 @@ public record StatisticsPeriod(LocalDate from, LocalDate to, Instant start, Inst
                 basis != null ? basis : DateBasis.CREATED, stationId);
     }
 
+    /** Số ngày trong kỳ, tính cả ngày đầu và ngày cuối. */
     public int days() {
         return (int) (to.toEpochDay() - from.toEpochDay() + 1);
     }

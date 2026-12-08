@@ -64,6 +64,9 @@ public class StatisticsService {
         return StatisticsPeriod.of(from, to, basis, stationId, clock);
     }
 
+    /**
+     * Tổng hợp số đơn theo trạng thái, tỷ lệ, lần giao và thời gian giao trong kỳ, chỉ trong các trạm được phép xem.
+     */
     @Transactional(readOnly = true)
     public OrderStatsSummary summary(UUID actorId, StatisticsPeriod p) {
         Set<UUID> ids = allowedStations(actorId, p.stationId());
@@ -88,6 +91,7 @@ public class StatisticsService {
                 StatisticsFormulas.deliveryTime(durations, counts.delivered()));
     }
 
+    /** Số đơn theo trạng thái cho từng ngày trong kỳ; ngày không có đơn vẫn có dòng 0. */
     @Transactional(readOnly = true)
     public List<DailyOrderStats> daily(UUID actorId, StatisticsPeriod p) {
         Set<UUID> ids = allowedStations(actorId, p.stationId());
@@ -131,6 +135,7 @@ public class StatisticsService {
                 .toList();
     }
 
+    /** Số liệu tải của một trạm trong khung giờ: chỗ đã đặt, còn trống, số kiện đang xử lý và mức sử dụng. */
     private StationLoadStat stat(Station s, Instant slotStart, Instant slotEnd,
             Map<UUID, Long> preparing, Map<UUID, Long> waiting) {
         long booked = attempts.countActiveOverlapping(s.getId(), slotStart, slotEnd);
@@ -153,6 +158,7 @@ public class StatisticsService {
         return ids.contains(stationId) ? Set.of(stationId) : Set.of();
     }
 
+    /** Đổi danh sách đếm kiện theo trạm thành map stationId → số kiện. */
     private static Map<UUID, Long> toMap(List<StationPackageCount> rows) {
         return rows.stream().collect(Collectors.toMap(StationPackageCount::stationId, StationPackageCount::packages));
     }

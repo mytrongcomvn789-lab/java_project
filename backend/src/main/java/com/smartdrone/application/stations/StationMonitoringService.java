@@ -53,6 +53,10 @@ public class StationMonitoringService {
         this.charging = charging;
     }
 
+    /**
+     * Giám sát trạm: trạng thái, chỗ giữ trong khung giờ hiện tại, số kiện theo nhóm và thiết bị sạc; nhân viên chỉ
+     * thấy trạm của mình.
+     */
     @Transactional(readOnly = true)
     public List<StationMonitoringView> monitor(UUID actorId, RoleName role, StationStatus statusFilter) {
         // null nghĩa là được xem mọi trạm (quản lý); vai trò khác chỉ xem trạm được phân công.
@@ -77,6 +81,7 @@ public class StationMonitoringService {
                 .toList();
     }
 
+    /** Dựng dữ liệu giám sát của một trạm từ các bộ đếm kiện và thông tin sạc. */
     private StationMonitoringView view(Station s, Map<UUID, Long> scheduled, Map<UUID, Long> preparing,
             Map<UUID, Long> inbound, Map<UUID, Long> waitingPickup, Instant slotStart, Instant slotEnd,
             StationChargingOverview chargerData) {
@@ -101,6 +106,7 @@ public class StationMonitoringService {
         return Instant.ofEpochSecond(Math.floorDiv(now, step) * step);
     }
 
+    /** Đổi danh sách đếm kiện theo trạm thành map stationId → số kiện. */
     private static Map<UUID, Long> toMap(List<StationPackageCount> rows) {
         return rows.stream().collect(Collectors.toMap(StationPackageCount::stationId, StationPackageCount::packages));
     }

@@ -35,14 +35,17 @@ public record ScheduleProperties(
         }
     }
 
+    /** Độ dài một khung giờ. */
     public Duration slotLength() {
         return Duration.ofMinutes(slotMinutes);
     }
 
+    /** Thời gian tối thiểu từ hiện tại tới đầu khung giờ được đặt. */
     public Duration minLead() {
         return Duration.ofMinutes(minLeadMinutes);
     }
 
+    /** Số ngày tối đa được đặt trước. */
     public Duration maxAhead() {
         return Duration.ofDays(maxDaysAhead);
     }

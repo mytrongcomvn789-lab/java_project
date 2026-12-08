@@ -20,6 +20,7 @@ public class NotificationRealtimePublisher {
         this.messaging = messaging;
     }
 
+    /** Đẩy thông báo vào kênh riêng của khách; lỗi chỉ ghi log. */
     public void publish(UUID userId, NotificationView view) {
         try {
             messaging.convertAndSend(NotificationChannel.destination(userId), NotificationRealtimeEvent.created(view));

@@ -16,5 +16,6 @@ public final class ImageSignature {
         return null;
     }
 
+    /** Đổi byte có dấu thành số 0–255. */
     private static int u(byte b) { return b & 0xFF; }
 }

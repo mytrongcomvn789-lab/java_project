@@ -20,6 +20,7 @@ public record TransitionCommand(
         UUID confirmationFileId,  // có thể null (ảnh xác nhận giao hàng)
         FailureReason reasonCode  // có thể null (chỉ dùng cho FAIL, 4.8)
 ) {
+    /** Constructor rút gọn khi không có mã lý do. */
     public TransitionCommand(OrderAction action, UUID actorId, RoleName actorRole, long expectedVersion,
                              String reason, UUID attemptId, UUID confirmationFileId) {
         this(action, actorId, actorRole, expectedVersion, reason, attemptId, confirmationFileId, null);

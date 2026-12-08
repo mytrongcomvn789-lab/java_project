@@ -46,6 +46,10 @@ public class AiService {
         this.budget = budget; this.breaker = breaker; this.props = props; this.audit = audit; this.clock = clock;
     }
 
+    /**
+     * Cổng chung gọi AI: kiểm vai trò, giới hạn tần suất, ngân sách token, ngắt mạch, dựng prompt, gọi provider, kiểm
+     * tra kết quả và ghi nhật ký.
+     */
     public AiResult run(UUID userId, RoleName role, AiTask task, List<AiDataBlock> blocks) {
         if (!task.isAllowedFor(role)) throw new ApiException(ErrorCode.FORBIDDEN);
         UUID requestId = UUID.randomUUID();
@@ -80,6 +84,9 @@ public class AiService {
         }
     }
 
+    /**
+     * Xử lý khi gọi AI lỗi: trả lại token đã giữ, tính vào ngắt mạch, rồi trả kết quả fallback (nếu bật) hoặc ném lỗi.
+     */
     private AiResult handleFailure(AiTask task, UUID userId, UUID requestId, ApiException ex, long start,
                                    AiResponse response, AiBudget.Reservation reservation, boolean countBreaker) {
         if (response != null) reservation.settle(response.usage().totalTokens()); else reservation.release();
@@ -95,12 +102,16 @@ public class AiService {
         throw failure;
     }
 
+    /** Ghi nhật ký cho lần gọi thất bại rồi trả lại lỗi để ném. */
     private ApiException fail(AiTask task, UUID userId, UUID requestId, ApiException ex, long start, AiResponse resp) {
         record(task, userId, requestId, ex.getErrorCode() == null ? "ERROR" : ex.getErrorCode().name(), resp,
                 elapsedMs(start));
         return ex;
     }
 
+    /**
+     * Ghi log và audit metadata của một lần gọi AI (tác vụ, kết quả, model, token, độ trễ), không ghi nội dung prompt.
+     */
     private void record(AiTask task, UUID userId, UUID requestId, String outcome, AiResponse resp, long latencyMs) {
         int tokens = resp == null ? 0 : resp.usage().totalTokens();
         String model = resp == null ? "-" : resp.model();
@@ -116,6 +127,7 @@ public class AiService {
         }
     }
 
+    /** Số mili giây đã trôi qua từ mốc bắt đầu. */
     private static long elapsedMs(long startNanos) {
         return (System.nanoTime() - startNanos) / 1_000_000;
     }

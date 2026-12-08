@@ -12,6 +12,7 @@ public final class GeoDistance {
                 && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && !(lat == 0 && lon == 0);
     }
 
+    /** Khoảng cách đường chim bay (km) giữa hai tọa độ theo công thức haversine. */
     public static double haversineKm(double lat1, double lon1, double lat2, double lon2) {
         double dLat = Math.toRadians(lat2 - lat1);
         double dLon = Math.toRadians(lon2 - lon1);
