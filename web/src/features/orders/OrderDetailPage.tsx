@@ -25,6 +25,7 @@ import OrderFailurePanel from "./OrderFailurePanel";
 import PickupCodePanel from "./PickupCodePanel";
 import ConfirmDeliveryPanel from "./ConfirmDeliveryPanel";
 import DeliveryEvidencePanel from "./DeliveryEvidencePanel";
+import CustomerOrderDetail from "./CustomerOrderDetail";
 
 const AI_ORDER_ROLES = ["CUSTOMER", "DISPATCHER", "STATION_OPERATOR"];
 
@@ -45,7 +46,18 @@ const ROLE_NAMES: Record<string, string> = {
 const stationLabel = (stations: Map<string, Station>, id: string | null) =>
   id ? (stations.get(id)?.name ?? `${id.slice(0, 8)}…`) : "Chờ điều phối xác nhận";
 
+// Khách hàng (tài khoản thật) có trang riêng gọn hơn; nhân viên giữ trang đầy đủ thao tác vận hành.
 export default function OrderDetailPage() {
+  const { id = "" } = useParams();
+  const { isDemo, user } = useAuth();
+  const location = useLocation();
+  if (user?.role === "CUSTOMER" && !isDemo)
+    return <CustomerOrderDetail key={id} id={id}
+      initialNotice={(location.state as { notice?: string } | null)?.notice} />;
+  return <StaffOrderDetail />;
+}
+
+function StaffOrderDetail() {
   const { id = "" } = useParams();
   const { isDemo, user } = useAuth();
   const location = useLocation();

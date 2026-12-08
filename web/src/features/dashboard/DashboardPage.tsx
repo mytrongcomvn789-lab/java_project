@@ -221,8 +221,8 @@ export default function DashboardPage() {
   return (
     <div className="dashboard">
       <PageHeader
-        title="Dashboard"
-        subtitle="Tổng quan đơn hàng và tải trạm; số liệu do backend tổng hợp (API 5.1)."
+        title="Tổng quan"
+        subtitle="Đơn hàng, tỷ lệ giao và tải trạm trong khoảng thời gian đã chọn."
         crumbs={["Trang chủ", "Dashboard"]}
       />
 

@@ -26,7 +26,12 @@ public final class OrderRequestFingerprint {
                 String.valueOf(p.lengthCm()),
                 String.valueOf(p.widthCm()),
                 String.valueOf(p.heightCm()),
-                p.photoFileIds().stream().map(UUID::toString).collect(Collectors.joining(",")));
+                p.photoFileIds().stream().map(UUID::toString).collect(Collectors.joining(",")))
+                + (r.pickupMethod() == com.smartdrone.domain.enums.PickupMethod.HOME_PICKUP ? "HOME_PICKUP" : "")
+                + (r.dropOffStationId() != null ? "" + r.dropOffStationId() : "")
+                + (r.recipient() == null ? "" : "" + String.join("", r.recipient().name(),
+                        r.recipient().phone(), r.recipient().addressLine(),
+                        String.valueOf(r.recipient().latitude()), String.valueOf(r.recipient().longitude())));
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
                     .digest(canonical.getBytes(StandardCharsets.UTF_8));

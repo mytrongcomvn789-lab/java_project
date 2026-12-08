@@ -32,6 +32,12 @@ public class AddressController {
                 .body(service.list(userId(auth), page, pageSize));
     }
 
+    @GetMapping("/geocode")
+    @Operation(summary = "Tìm tọa độ của một địa chỉ (dùng khi khách nhập địa chỉ người nhận trực tiếp)")
+    public ResponseEntity<com.smartdrone.application.addresses.Geocoder.Point> geocode(@RequestParam("q") String query) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.geocode(query));
+    }
+
     /** POST /v1/addresses: thêm địa chỉ mới cho khách, trả 201 kèm header Location. */
     @PostMapping
     @Operation(summary = "Thêm địa chỉ của tôi")

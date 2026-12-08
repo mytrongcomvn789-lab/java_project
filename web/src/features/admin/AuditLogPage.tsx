@@ -154,7 +154,7 @@ export default function AuditLogPage() {
     <>
       <PageHeader
         crumbs={["Trang chủ", "Audit Log"]}
-        title="Audit Log"
+        title="Nhật ký hệ thống"
         subtitle="Truy vết các thao tác quan trọng của người dùng và hệ thống."
       />
 

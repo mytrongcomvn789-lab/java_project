@@ -12,6 +12,7 @@ interface Props {
 const METHOD_LABEL: Record<DeliveryConfirmation["method"], string> = {
   OTP: "Mã OTP",
   QR: "Mã QR",
+  PHONE: "Đối chiếu 4 số cuối SĐT người nhận",
 };
 
 // Bằng chứng giao hàng của đơn DELIVERED: thời điểm, cách xác nhận, người xác nhận, ghi chú, ảnh.

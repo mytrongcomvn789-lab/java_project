@@ -15,7 +15,7 @@ export interface DeliveryConfirmation {
   id: string;
   orderId: string;
   orderVersion: number;
-  method: "OTP" | "QR";
+  method: "OTP" | "QR" | "PHONE";
   confirmedBy: string;
   stationId: string;
   photoFileId: string;
@@ -23,8 +23,8 @@ export interface DeliveryConfirmation {
   confirmedAt: string;
 }
 
-// Đúng MỘT trong hai: backend trả 400 nếu gửi cả hai hoặc không gửi cái nào.
-export type PickupCredential = { otp: string } | { qrToken: string };
+// Đúng MỘT cách: 4 số cuối SĐT người nhận (mặc định), hoặc OTP / QR khách mở trên app. Gửi thừa/thiếu → 400.
+export type PickupCredential = { recipientPhoneLast4: string } | { otp: string } | { qrToken: string };
 
 export const deliveryConfirmationService = {
   pickupCode: async (orderId: string): Promise<PickupCode> =>

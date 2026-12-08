@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import PageHeader from '../../components/ui/PageHeader';
+import '../customer/customer-pages.css';
 import { useAuth } from '../auth/AuthContext';
 import { orderService } from '../../lib/orderService';
 import { newIdempotencyKey, type OrderRequestBody } from '../../lib/orderForm';
@@ -10,11 +10,12 @@ import OrderForm from './OrderForm';
 export default function CreateOrderPage() {
   const { user, isDemo } = useAuth();
   const header = (
-    <PageHeader
-      crumbs={['Trang chủ', 'Tạo yêu cầu giao hàng']}
-      title="Tạo yêu cầu giao hàng"
-      subtitle="Gửi yêu cầu giao hàng mới bằng drone."
-    />
+    <header className="cx-head cx-page-head">
+      <div>
+        <h1>Tạo đơn giao hàng</h1>
+        <p>Drone giao từ trạm gần bạn tới trạm gần người nhận.</p>
+      </div>
+    </header>
   );
   if (isDemo)
     return (

@@ -390,4 +390,77 @@ class DeliveryConfirmationIntegrationTest {
                 new RecipientSnapshot("R", "0901234567", "A", 10.7, 106.7), Instant.now()));
         assertEquals(409, call("GET", "/orders/" + pendingOrder.getId() + "/pickup-code", customer.token(), null).statusCode());
     }
+
+    // ----- Nhân viên trạm nhận xác nhận bằng 4 số cuối SĐT người nhận (người gửi không xác nhận thay) -----
+
+    private Map<String, Object> phoneBody(String last4) {
+        return Map.of("recipientPhoneLast4", last4, "photoFileId", photoId);
+    }
+
+    @Test void operatorConfirmsWithRecipientPhoneLast4WithoutAnyCode() throws Exception {
+        long v = version(orderId);
+        var r = confirm(operator, orderId, v, phoneBody("4567")); // người nhận 0901234567
+        assertEquals(200, r.statusCode(), r.body());
+        assertEquals(OrderStatus.DELIVERED, orders.findById(orderId).orElseThrow().getStatus());
+        var saved = confirmations.findByOrderId(orderId).orElseThrow();
+        assertEquals(ConfirmationMethod.PHONE, saved.getMethod());
+        assertNull(saved.getChallengeId());
+        assertEquals(FileStatus.ATTACHED, storedFiles.findById(photoId).orElseThrow().getStatus());
+        var last = history.findByOrderIdOrderByOrderVersionAsc(orderId).getLast();
+        assertEquals(OrderAction.CONFIRM, last.getAction());
+        assertEquals(RoleName.STATION_OPERATOR, last.getActorRole());
+        // gửi lại y hệt: trả kết quả cũ, không giao lần hai
+        var again = confirm(operator, orderId, v, phoneBody("4567"));
+        assertEquals(200, again.statusCode(), again.body());
+        assertEquals(1, confirmCount(orderId));
+    }
+
+    @Test void wrongPhoneDigitsOrBadInputDoNotCompleteTheOrder() throws Exception {
+        long v = version(orderId);
+        assertEquals(422, confirm(operator, orderId, v, phoneBody("0000")).statusCode());
+        assertEquals(400, confirm(operator, orderId, v, phoneBody("45a7")).statusCode());
+        assertEquals(400, confirm(operator, orderId, v,
+                Map.of("recipientPhoneLast4", "4567", "otp", "123456", "photoFileId", photoId)).statusCode());
+        assertEquals(400, confirm(operator, orderId, v, Map.of("recipientPhoneLast4", "4567")).statusCode());
+        // trạm gửi / người gửi không xác nhận được
+        assertEquals(404, confirm(pickupOnly, orderId, v, phoneBody("4567")).statusCode());
+        assertEquals(403, confirm(customer, orderId, v, phoneBody("4567")).statusCode());
+        assertUntouched(v);
+    }
+
+    @Test void customerCanNoLongerMarkTheOrderReceived() throws Exception {
+        long v = version(orderId);
+        var r = call("POST", "/orders/" + orderId + "/received", customer.token(), null, "If-Match", "\"" + v + "\"");
+        assertTrue(r.statusCode() == 403 || r.statusCode() == 404, r.statusCode() + " " + r.body());
+        assertUntouched(v);
+    }
+
+    @Test void customerReportsIssueAndOrderFails() throws Exception {
+        long v = version(orderId);
+        var blank = call("POST", "/orders/" + orderId + "/issues", customer.token(), Map.of("note", " "),
+                "If-Match", "\"" + v + "\"");
+        assertEquals(400, blank.statusCode(), blank.body());
+
+        var r = call("POST", "/orders/" + orderId + "/issues", customer.token(), Map.of("note", "Hộp bị móp"),
+                "If-Match", "\"" + v + "\"");
+        assertEquals(200, r.statusCode(), r.body());
+        assertEquals(OrderStatus.FAILED, orders.findById(orderId).orElseThrow().getStatus());
+        var last = history.findByOrderIdOrderByOrderVersionAsc(orderId).getLast();
+        assertEquals(OrderAction.FAIL, last.getAction());
+        assertTrue(last.getReason().contains("Hộp bị móp"));
+    }
+
+    @Test void onlyTheOwnerCanReportAndOnlyWhileAwaitingPickup() throws Exception {
+        long v = version(orderId);
+        var note = Map.of("note", "Không thấy kiện");
+        assertEquals(404, call("POST", "/orders/" + orderId + "/issues", actor(RoleName.CUSTOMER).token(), note,
+                "If-Match", "\"" + v + "\"").statusCode());
+        assertEquals(403, call("POST", "/orders/" + orderId + "/issues", operator.token(), note,
+                "If-Match", "\"" + v + "\"").statusCode());
+        var pendingOrder = orders.saveAndFlush(new Order(customer.user().getId(), pickup.getId(), dropoff.getId(),
+                new RecipientSnapshot("R", "0901234567", "A", 10.7, 106.7), Instant.now()));
+        assertEquals(409, call("POST", "/orders/" + pendingOrder.getId() + "/issues", customer.token(), note,
+                "If-Match", "\"" + pendingOrder.getVersion() + "\"").statusCode());
+        assertUntouched(v);
+    }
 }

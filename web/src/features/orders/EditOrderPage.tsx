@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import PageHeader from '../../components/ui/PageHeader';
+import '../customer/customer-pages.css';
 import { useAuth } from '../auth/AuthContext';
 import { ApiRequestError } from '../../lib/apiClient';
 import { ifMatchOf, orderService, type OrderDetail } from '../../lib/orderService';
@@ -41,11 +41,12 @@ export default function EditOrderPage() {
   }, [id, retry, allowed]);
 
   const header = (
-    <PageHeader
-      crumbs={['Trang chủ', 'Đơn giao hàng', 'Sửa đơn']}
-      title="Sửa yêu cầu giao hàng"
-      subtitle="Chỉ sửa được khi đơn còn đang chờ duyệt."
-    />
+    <header className="cx-head cx-page-head">
+      <div>
+        <h1>Sửa đơn giao hàng</h1>
+        <p>Chỉ sửa được khi đơn còn đang chờ duyệt.</p>
+      </div>
+    </header>
   );
   const back = <Link to={`/deliveries/${id}`}>← Về chi tiết đơn</Link>;
 
@@ -79,6 +80,8 @@ export default function EditOrderPage() {
         key={`${order.id}:${order.version}`}
         initial={{
           pkg: order.package ? fromPackageView(order.package) : EMPTY_PACKAGE_FORM,
+          pickupMethod: order.pickupMethod,
+          dropOffStationId: order.pickupMethod === 'HOME_PICKUP' ? null : order.suggestedPickupStationId,
         }}
         currentPickup={order.pickup}
         currentRecipient={order.recipient}

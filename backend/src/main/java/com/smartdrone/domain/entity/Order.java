@@ -76,6 +76,11 @@ public class Order implements StatefulOrder {
     @Embedded
     private RecipientSnapshot recipient;
 
+    // Cách kiện tới trạm gửi. Null ở đơn tạo trước khi có lựa chọn này: coi như khách tự mang tới.
+    @Enumerated(EnumType.STRING)
+    @Column(name = "pickup_method", length = 20)
+    private com.smartdrone.domain.enums.PickupMethod pickupMethod;
+
     // Nơi lấy hàng (nhà khách). Null với đơn cũ.
     @Embedded
     private PickupSnapshot pickup;
@@ -202,6 +207,16 @@ public class Order implements StatefulOrder {
     public UUID getSuggestedDropoffStationId() { return suggestedDropoffStationId; }
     public RecipientSnapshot getRecipient() { return recipient; }
     public PickupSnapshot getPickup() { return pickup; }
+    /** Cách kiện tới trạm gửi; đơn cũ chưa có thì là khách tự mang tới. */
+    public com.smartdrone.domain.enums.PickupMethod getPickupMethod() {
+        return pickupMethod == null ? com.smartdrone.domain.enums.PickupMethod.DROP_OFF : pickupMethod;
+    }
+
+    /** Đổi cách kiện tới trạm gửi (khi tạo hoặc sửa đơn còn chờ duyệt). */
+    public void choosePickupMethod(com.smartdrone.domain.enums.PickupMethod method, Instant now) {
+        this.pickupMethod = method == null ? com.smartdrone.domain.enums.PickupMethod.DROP_OFF : method;
+        this.updatedAt = now;
+    }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
     public UUID getProposedPickupStationId() { return proposedPickupStationId; }

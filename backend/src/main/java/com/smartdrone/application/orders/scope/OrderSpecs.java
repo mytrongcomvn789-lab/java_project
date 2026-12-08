@@ -43,7 +43,26 @@ public final class OrderSpecs {
         if (f.from() != null) parts.add(createdFrom(f.from()));
         if (f.to() != null) parts.add(createdBefore(f.to()));
         if (f.stationId() != null) parts.add(atStation(f.stationId()));
+        if (f.customerId() != null) parts.add((root, q, cb) -> cb.equal(root.get("customerId"), f.customerId()));
+        if (f.text() != null) parts.add(matchesText(f.text()));
         return Specification.allOf(parts);
+    }
+
+    /** Ô tìm của nhân viên: đầu mã đơn ("#A1F3", "a1f3c2d0") hoặc một phần tên / số điện thoại / địa chỉ người nhận. */
+    private static Specification<Order> matchesText(String text) {
+        String t = text.strip().toLowerCase(java.util.Locale.ROOT);
+        String code = t.startsWith("#") ? t.substring(1) : t;
+        String like = "%" + t.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"; // '!' là ký tự thoát
+        return (root, q, cb) -> {
+            List<jakarta.persistence.criteria.Predicate> any = new ArrayList<>();
+            if (code.matches("[0-9a-f-]{4,36}")) {
+                any.add(cb.like(cb.lower(root.get("id").as(String.class)), code + "%"));
+            }
+            any.add(cb.like(cb.lower(root.get("recipient").get("name")), like, '!'));
+            any.add(cb.like(root.get("recipient").get("phone"), like, '!'));
+            any.add(cb.like(cb.lower(root.get("recipient").get("addressLine")), like, '!'));
+            return cb.or(any.toArray(jakarta.persistence.criteria.Predicate[]::new));
+        };
     }
 
     /** Điều kiện lọc theo trạng thái đơn. */

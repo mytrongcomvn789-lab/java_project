@@ -1,9 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
-import PageHeader from "../../components/ui/PageHeader";
+import { PencilLine, Plus, Power, Search, X } from "lucide-react";
 import { ApiRequestError } from "../../lib/apiClient";
-import { stationService, type Station, type StationInput } from "../../lib/stationService";
+import { stationService, type Station, type StationInput, type StationStatus } from "../../lib/stationService";
 import { useAuth } from "../auth/AuthContext";
-import "./stations.css";
+import "../orders/orders.css";
+
+const PAGE_SIZE = 25;
+const STATUS_LABEL: Record<StationStatus, string> = { ACTIVE: "Hoạt động", MAINTENANCE: "Bảo trì", INACTIVE: "Ngừng" };
+const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
 
 type FormValues = Record<keyof StationInput, string>;
 type FormErrors = Partial<Record<keyof FormValues, string>>;
@@ -34,6 +38,9 @@ export default function StationsPage() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState<StationStatus | "">("");
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     let active = true;
@@ -110,58 +117,106 @@ export default function StationsPage() {
 
   function field(name: keyof FormValues, label: string, type = "text", extra: Record<string, unknown> = {}) {
     const error = fieldErrors[name];
-    return <label className="station-field" key={name} htmlFor={`station-${name}`}>
-      <span>{label} *</span>
+    return <div className="ch-field" key={name}>
+      <label htmlFor={`station-${name}`}>{label} *</label>
       <input id={`station-${name}`} name={name} type={type} required value={values[name]} disabled={busy}
         aria-invalid={!!error} aria-describedby={error ? `station-${name}-error` : undefined}
         onChange={event => setValues(current => ({ ...current, [name]: event.target.value }))} {...extra} />
-      {error && <span id={`station-${name}-error`} className="station-error">{error}</span>}
-    </label>;
+      {error && <p id={`station-${name}-error`} className="ch-field-error">{error}</p>}
+    </div>;
   }
 
-  return <div className="stations-page">
-    <PageHeader title="Danh sách trạm" subtitle="Thông tin vị trí, sức chứa vật lý và trạng thái hoạt động."
-      crumbs={["Trang chủ", "Danh sách trạm"]} />
-    {canManage && <div className="station-actions">
-      <button type="button" className="station-primary" disabled={busy} onClick={() => openForm(null)}>Thêm trạm</button>
-    </div>}
-    {message && <p role="status" className="station-success">{message}</p>}
-    {formError && !showForm && <p role="alert" className="station-error">{formError}</p>}
-    {showForm && <form className="station-panel" onSubmit={save}>
-      <h3>{editing ? "Sửa trạm" : "Thêm trạm"}</h3>
-      <div className="station-form-grid">
-        {field("name", "Tên trạm", "text", { maxLength: 200 })}
-        {field("address", "Địa chỉ", "text", { maxLength: 300, placeholder: "Số nhà, đường, phường, quận, thành phố" })}
-        {field("capacity", "Sức chứa (số drone tối đa cùng lúc)", "number", { min: 1, step: 1 })}
+  const q = fold(query.trim());
+  const shown = (stations ?? [])
+    .filter(st => !status || st.status === status)
+    .filter(st => !q || fold(`${st.name} ${st.address ?? ""}`).includes(q))
+    .sort((a, b) => a.name.localeCompare(b.name, "vi"));
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+  const visible = shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const countOf = (st: StationStatus) => (stations ?? []).filter(x => x.status === st).length;
+
+  return <div className="ch cx">
+    <header className="cx-head">
+      <div>
+        <h1>{canManage ? "Quản lý trạm" : "Danh sách trạm"}</h1>
+        <p>{stations ? `${stations.length} trạm` : "Đang tải…"} · vị trí, sức chứa và trạng thái hoạt động</p>
       </div>
-      <p className="station-hint">Sức chứa là số drone tối đa có thể đỗ đồng thời; chưa bao gồm lịch hoặc giữ chỗ theo khung giờ.</p>
-      {formError && <p role="alert" className="station-error">{formError}</p>}
-      <div className="station-actions">
-        <button className="station-primary" disabled={busy}>{busy ? "Đang lưu…" : "Lưu trạm"}</button>
-        <button type="button" disabled={busy} onClick={() => setShowForm(false)}>Hủy</button>
-      </div>
-    </form>}
-    {loadError ? <div className="station-panel" role="alert">{loadError}
-      <button type="button" onClick={() => setRevision(value => value + 1)}>Thử tải lại</button></div>
-      : stations === null ? <p role="status">Đang tải danh sách trạm…</p>
-      : stations.length === 0 ? <div className="station-panel"><h3>Chưa có trạm</h3><p>Danh sách hiện chưa có dữ liệu.</p></div>
-      : <div className="station-grid">
-        {stations.map(station => <article className="station-panel" key={station.id}>
-          <div className="station-heading">
-            <h3>{station.name}</h3>
-            <span className={`station-status ${station.status.toLowerCase()}`}>
-              {station.status === "ACTIVE" ? "Đang hoạt động" : station.status === "MAINTENANCE" ? "Đang bảo trì" : "Ngừng hoạt động"}
-            </span>
-          </div>
-          <p className="station-address">{station.address ?? "Chưa có địa chỉ"}</p>
-          <p>Sức chứa: {station.capacity} drone cùng lúc</p>
-          {canManage && <div className="station-actions">
-            <button type="button" disabled={busy} onClick={() => openForm(station)}>Sửa thông tin</button>
-            <button type="button" disabled={busy} onClick={() => void toggleStatus(station)}>
-              {station.status === "ACTIVE" ? "Ngừng hoạt động" : "Kích hoạt"}
+      {canManage && <button type="button" className="ch-btn primary inline" disabled={busy} onClick={() => openForm(null)}>
+        <Plus size={16} aria-hidden="true" /> Thêm trạm
+      </button>}
+    </header>
+
+    {message && <div className="ch-success" role="status">{message} <button type="button" className="so-dismiss" onClick={() => setMessage("")}>Đóng</button></div>}
+    {formError && !showForm && <div className="ch-alert" role="alert">{formError}</div>}
+
+    <section className="ch-card cx-orders" aria-label="Danh sách trạm">
+      <div className="cx-toolbar">
+        <div className="ch-search-row cx-search">
+          <label htmlFor="st-q" className="ch-sr">Tìm trạm</label>
+          <Search size={16} aria-hidden="true" />
+          <input id="st-q" value={query} onChange={e => { setQuery(e.target.value); setPage(1); }} placeholder="Tìm theo tên trạm hoặc địa chỉ" />
+        </div>
+        <div className="ch-chips" role="group" aria-label="Trạng thái">
+          <button type="button" aria-pressed={!status} className={!status ? "on" : ""} onClick={() => { setStatus(""); setPage(1); }}>
+            Tất cả<span className="ch-count">{stations?.length ?? 0}</span>
+          </button>
+          {(["ACTIVE", "MAINTENANCE", "INACTIVE"] as StationStatus[]).map(st => (
+            <button key={st} type="button" aria-pressed={status === st} className={status === st ? "on" : ""} onClick={() => { setStatus(st); setPage(1); }}>
+              {STATUS_LABEL[st]}<span className="ch-count">{countOf(st)}</span>
             </button>
-          </div>}
-        </article>)}
-      </div>}
+          ))}
+        </div>
+      </div>
+
+      {loadError ? <div className="ch-alert" role="alert">{loadError} <button type="button" onClick={() => setRevision(value => value + 1)}>Thử lại</button></div>
+        : stations === null ? <p className="ch-muted ch-pad">Đang tải danh sách trạm…</p>
+        : shown.length === 0 ? <p className="ch-muted ch-pad">Không có trạm nào khớp bộ lọc.</p>
+        : <ul className="cx-list">
+          {visible.map(station => <li key={station.id} className="st-row">
+            <span className="sm-name">
+              <strong>{station.name}</strong>
+              <small>{station.address ?? "Chưa có địa chỉ"}</small>
+            </span>
+            <span className={`sm-pill ${station.status.toLowerCase()}`}>{STATUS_LABEL[station.status]}</span>
+            <span className="st-cap"><strong>{station.capacity}</strong> drone cùng lúc</span>
+            {canManage ? <span className="adr-actions st-actions">
+              <button type="button" className="adr-icon" disabled={busy} onClick={() => openForm(station)}>
+                <PencilLine size={15} aria-hidden="true" /> Sửa
+              </button>
+              <button type="button" className={`adr-icon ${station.status === "ACTIVE" ? "danger" : ""}`} disabled={busy} onClick={() => void toggleStatus(station)}>
+                <Power size={15} aria-hidden="true" /> {station.status === "ACTIVE" ? "Ngừng" : "Kích hoạt"}
+              </button>
+            </span> : <span />}
+          </li>)}
+        </ul>}
+
+      {pages > 1 && <nav className="cx-pager" aria-label="Phân trang">
+        <button type="button" className="ch-btn ghost" disabled={page === 1} onClick={() => setPage(p => p - 1)}>Trang trước</button>
+        <span>Trang {page} / {pages} · {shown.length} trạm</span>
+        <button type="button" className="ch-btn ghost" disabled={page >= pages} onClick={() => setPage(p => p + 1)}>Trang sau</button>
+      </nav>}
+    </section>
+
+    {showForm && <div className="rv-backdrop" onMouseDown={e => e.target === e.currentTarget && !busy && setShowForm(false)}>
+      <form className="rv-dialog" role="dialog" aria-modal="true" aria-labelledby="st-form-title" onSubmit={save}>
+        <header className="rv-head">
+          <div><h2 id="st-form-title">{editing ? `Sửa ${editing.name}` : "Thêm trạm"}</h2>
+            <small>Sức chứa là số drone tối đa đỗ đồng thời, chưa tính lịch giữ chỗ theo khung giờ.</small></div>
+          <button type="button" className="rv-close" aria-label="Đóng" disabled={busy} onClick={() => setShowForm(false)}><X size={18} /></button>
+        </header>
+        <div className="rv-body">
+          <div className="adr-form-grid">
+            {field("name", "Tên trạm", "text", { maxLength: 200, placeholder: "Trạm + tên phường" })}
+            {field("capacity", "Sức chứa (drone cùng lúc)", "number", { min: 1, step: 1 })}
+          </div>
+          {field("address", "Địa chỉ", "text", { maxLength: 300, placeholder: "Số nhà, đường, phường, thành phố" })}
+          {formError && <p role="alert" className="ch-field-error">{formError}</p>}
+          <div className="cu-edit-actions">
+            <button type="button" className="ch-btn ghost" disabled={busy} onClick={() => setShowForm(false)}>Hủy</button>
+            <button className="ch-btn primary inline" disabled={busy}>{busy ? "Đang lưu…" : "Lưu trạm"}</button>
+          </div>
+        </div>
+      </form>
+    </div>}
   </div>;
 }

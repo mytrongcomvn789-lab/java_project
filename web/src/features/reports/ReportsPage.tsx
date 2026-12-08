@@ -28,6 +28,7 @@ export default function ReportsPage() {
   const [daily, setDaily] = useState<DailyOrderStats[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [hideEmpty, setHideEmpty] = useState(true); // ẩn ngày không có đơn cho bảng gọn
 
   useEffect(() => {
     stationService.list().then(setStations).catch(() => setStations([]));
@@ -79,7 +80,12 @@ export default function ReportsPage() {
         <section className="report-summary">{cards.map(([label, value]) => <div className="card report-stat" key={label}><span>{label}</span><strong>{value}</strong></div>)}</section>
         <section className="card report-table-card">
           <div className="report-meta"><strong>Múi giờ:</strong> {summary.timezone} · <strong>Mốc:</strong> {summary.dateBasis === "CREATED" ? "Ngày tạo" : "Ngày hoàn tất"} · <strong>Tỷ lệ giao:</strong> {percent(summary.rates.successRate)} · <strong>Tỷ lệ hoàn:</strong> {percent(summary.rates.returnRate)}</div>
-          <div className="table-wrap"><table className="report-table"><thead><tr><th>Ngày</th><th>Tổng</th><th>Chờ</th><th>Đang xử lý</th><th>Đã giao</th><th>Thất bại</th><th>Hoàn</th><th>Hủy</th></tr></thead><tbody>{daily.map((d) => <tr key={d.date}><td>{d.date}</td><td>{d.orders.total}</td><td>{d.orders.pending}</td><td>{d.orders.inProgress}</td><td>{d.orders.delivered}</td><td>{d.orders.failed}</td><td>{d.orders.returning + d.orders.returned}</td><td>{d.orders.cancelled}</td></tr>)}</tbody></table></div>
+          <label className="report-hide"><input type="checkbox" checked={hideEmpty} onChange={(e) => setHideEmpty(e.target.checked)} /> Ẩn ngày không có đơn ({daily.filter((d) => d.orders.total === 0).length} ngày)</label>
+          <div className="table-wrap"><table className="report-table"><thead><tr><th>Ngày</th><th>Tổng</th><th>Chờ</th><th>Đang xử lý</th><th>Đã giao</th><th>Thất bại</th><th>Hoàn</th><th>Hủy</th></tr></thead><tbody>{daily.filter((d) => !hideEmpty || d.orders.total > 0).map((d) => {
+            const cells = [d.orders.total, d.orders.pending, d.orders.inProgress, d.orders.delivered, d.orders.failed, d.orders.returning + d.orders.returned, d.orders.cancelled];
+            return <tr key={d.date}><td>{new Date(`${d.date}T00:00:00`).toLocaleDateString("vi-VN", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" })}</td>{cells.map((v, i) => <td key={i} className={v === 0 ? "zero" : ""}>{v}</td>)}</tr>;
+          })}</tbody></table>
+          {hideEmpty && daily.every((d) => d.orders.total === 0) && <p className="muted">Không có ngày nào có đơn trong khoảng này.</p>}</div>
         </section>
       </>}
     </div>

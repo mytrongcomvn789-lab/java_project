@@ -47,6 +47,22 @@ public class StationSuggestionService {
 
     /** Chọn trạm gửi và trạm nhận gợi ý. Cần ít nhất 2 trạm ACTIVE, nếu không từ chối đơn. */
     @Transactional(readOnly = true)
+    /**
+     * Cặp trạm khi khách tự mang kiện tới trạm đã chọn: trạm đó phải đang hoạt động;
+     * trạm nhận là trạm gần người nhận nhất, khác trạm gửi.
+     */
+    public Route routeFromChosenStation(UUID pickupStationId, double dropLat, double dropLon) {
+        if (!stations.existsByIdAndStatus(pickupStationId, StationStatus.ACTIVE)) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR,
+                    "Trạm bạn chọn không tồn tại hoặc đang tạm ngừng, vui lòng chọn trạm khác");
+        }
+        UUID dropoff = nearest(dropLat, dropLon).stream()
+                .map(Candidate::stationId).filter(id -> !id.equals(pickupStationId)).findFirst()
+                .orElseThrow(() -> new ApiException(ErrorCode.VALIDATION_ERROR,
+                        "Hiện chưa đủ trạm đang hoạt động để nhận đơn, vui lòng thử lại sau"));
+        return new Route(pickupStationId, dropoff);
+    }
+
     public Route suggestRoute(double pickupLat, double pickupLon, double dropLat, double dropLon) {
         List<Candidate> forPickup = nearest(pickupLat, pickupLon);
         if (forPickup.size() < 2) {

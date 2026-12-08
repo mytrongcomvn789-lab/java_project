@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import ImageUploader from "../../components/ui/ImageUploader";
 import { explainConfirmError } from "../../lib/deliveryConfirmationErrors";
-import { deliveryConfirmationService } from "../../lib/deliveryConfirmationService";
+import { deliveryConfirmationService, type PickupCredential } from "../../lib/deliveryConfirmationService";
 import type { OrderDetail } from "../../lib/orderService";
 
 interface Props {
@@ -10,14 +10,29 @@ interface Props {
   onReload: () => void;
 }
 
-type Mode = "otp" | "qr";
+type Mode = "phone" | "otp" | "qr";
 
-// Nhân viên trạm nhận: nhập OTP (hoặc dán nội dung QR) + tải ảnh bằng chứng → CONFIRM.
-// Backend kiểm tra lại quyền, trạm, mã, ảnh và phiên bản (If-Match); UI chỉ chặn gửi thiếu.
+const MODES: { value: Mode; label: string }[] = [
+  { value: "phone", label: "4 số cuối SĐT" },
+  { value: "otp", label: "Mã OTP" },
+  { value: "qr", label: "Mã QR" },
+];
+
+/** Che số điện thoại, giữ 3 số đầu: nhân viên phải hỏi người nhận 4 số cuối chứ không đọc được trên màn hình. */
+function maskPhone(phone: string) {
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length < 7) return "•••";
+  return `${digits.slice(0, 3)} ••• ${"•".repeat(4)}`;
+}
+
+/**
+ * Nhân viên TRẠM NHẬN trao kiện cho người nhận rồi xác nhận: đơn tự sang Đã giao, người gửi không phải làm gì.
+ * Mặc định đối chiếu 4 số cuối điện thoại người nhận + ảnh lúc trao kiện; OTP/QR vẫn dùng được nếu khách có mã.
+ * Backend kiểm tra lại quyền, trạm, thông tin người nhận, ảnh và phiên bản (If-Match); UI chỉ chặn gửi thiếu.
+ */
 export default function ConfirmDeliveryPanel({ order, onConfirmed, onReload }: Props) {
-  const [mode, setMode] = useState<Mode>("otp");
-  const [otp, setOtp] = useState("");
-  const [qrToken, setQrToken] = useState("");
+  const [mode, setMode] = useState<Mode>("phone");
+  const [code, setCode] = useState("");
   const [note, setNote] = useState("");
   const [photoFileId, setPhotoFileId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -25,13 +40,18 @@ export default function ConfirmDeliveryPanel({ order, onConfirmed, onReload }: P
   const [mustReload, setMustReload] = useState(false);
   const inFlight = useRef(false);
 
-  const credentialReady = mode === "otp" ? otp.trim().length >= 4 : qrToken.trim().length > 0;
+  const value = code.trim();
+  const credentialReady = mode === "phone" ? /^\d{4}$/.test(value) : mode === "otp" ? value.length >= 4 : value.length > 0;
   const canSubmit = credentialReady && !!photoFileId && !busy && !mustReload;
   // Nút bị khóa thì nói rõ còn thiếu gì, thay vì chỉ làm mờ nút.
   const missing = [
-    !credentialReady && (mode === "otp" ? "nhập mã OTP (ít nhất 4 số)" : "dán nội dung mã QR"),
-    !photoFileId && "tải ảnh xác nhận lên",
+    !credentialReady &&
+      (mode === "phone" ? "nhập 4 số cuối điện thoại người nhận" : mode === "otp" ? "nhập mã OTP" : "dán nội dung mã QR"),
+    !photoFileId && "tải ảnh lúc trao kiện",
   ].filter(Boolean);
+
+  const credential = (): PickupCredential =>
+    mode === "phone" ? { recipientPhoneLast4: value } : mode === "otp" ? { otp: value } : { qrToken: value };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -40,21 +60,13 @@ export default function ConfirmDeliveryPanel({ order, onConfirmed, onReload }: P
     setBusy(true);
     setError("");
     try {
-      await deliveryConfirmationService.confirm(
-        order,
-        mode === "otp" ? { otp: otp.trim() } : { qrToken: qrToken.trim() },
-        photoFileId,
-        note,
-      );
-      onConfirmed("Đã xác nhận giao hàng. Đơn chuyển sang Đã giao.");
+      await deliveryConfirmationService.confirm(order, credential(), photoFileId, note);
+      onConfirmed("Đã xác nhận giao cho người nhận. Đơn chuyển sang Đã giao.");
     } catch (err) {
       const info = explainConfirmError(err);
       setError(info.message);
       setMustReload(info.mustReload);
-      if (info.clearCode) {
-        setOtp("");
-        setQrToken("");
-      }
+      if (info.clearCode) setCode("");
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -63,94 +75,63 @@ export default function ConfirmDeliveryPanel({ order, onConfirmed, onReload }: P
 
   return (
     <section className="card customer-panel" aria-label="Xác nhận giao hàng">
-      <h3>Xác nhận giao hàng</h3>
-      <p>
-        Nhập mã khách đưa và chụp ảnh lúc giao. Nhập sai nhiều lần sẽ làm mã bị khóa.
-      </p>
+      <h3>Xác nhận đã giao cho người nhận</h3>
+      <dl className="rc-facts">
+        <div><dt>Người nhận</dt><dd>{order.recipient.name}</dd></div>
+        <div><dt>Điện thoại</dt><dd className="mono">{maskPhone(order.recipient.phone)}</dd></div>
+      </dl>
 
-      {error && (
-        <p role="alert" className="customer-error">
-          {error}
-        </p>
-      )}
+      {error && <p role="alert" className="ch-field-error">{error}</p>}
 
       {mustReload ? (
-        <button type="button" onClick={onReload}>
-          Tải lại đơn
-        </button>
+        <button type="button" onClick={onReload}>Tải lại đơn</button>
       ) : (
-        <form onSubmit={(e) => void submit(e)} style={{ display: "grid", gap: 12, maxWidth: 420 }}>
-          <div role="radiogroup" aria-label="Cách xác nhận" className="customer-actions">
-            <label>
-              <input
-                type="radio"
-                name="confirm-mode"
-                checked={mode === "otp"}
-                onChange={() => setMode("otp")}
-                disabled={busy}
-              />{" "}
-              Nhập OTP
-            </label>
-            <label>
-              <input
-                type="radio"
-                name="confirm-mode"
-                checked={mode === "qr"}
-                onChange={() => setMode("qr")}
-                disabled={busy}
-              />{" "}
-              Dán nội dung QR
-            </label>
+        <form className="cf-form" onSubmit={(e) => void submit(e)}>
+          <div className="ch-chips" role="radiogroup" aria-label="Cách đối chiếu người nhận">
+            {MODES.map((m) => (
+              <button key={m.value} type="button" role="radio" aria-checked={mode === m.value}
+                className={mode === m.value ? "on" : ""} disabled={busy}
+                onClick={() => { setMode(m.value); setCode(""); setError(""); }}>
+                {m.label}
+              </button>
+            ))}
           </div>
 
-          {mode === "otp" ? (
-            <label>
-              Mã OTP
+          <label className="cf-field">
+            <span>
+              {mode === "phone"
+                ? "Hỏi người nhận 4 số cuối số điện thoại"
+                : mode === "otp" ? "Mã OTP khách đưa" : "Nội dung mã QR"}
+            </span>
+            {mode === "qr" ? (
+              <input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" maxLength={200} disabled={busy} />
+            ) : (
               <input
-                value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 8))}
+                className="cf-code"
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, mode === "phone" ? 4 : 8))}
                 inputMode="numeric"
                 autoComplete="off"
-                maxLength={8}
+                placeholder={mode === "phone" ? "••••" : ""}
+                maxLength={mode === "phone" ? 4 : 8}
                 disabled={busy}
-                style={{ display: "block", width: "100%", fontSize: 20, letterSpacing: 3 }}
               />
-            </label>
-          ) : (
-            <label>
-              Nội dung mã QR
-              <input
-                value={qrToken}
-                onChange={(e) => setQrToken(e.target.value)}
-                autoComplete="off"
-                maxLength={200}
-                disabled={busy}
-                style={{ display: "block", width: "100%" }}
-              />
-            </label>
-          )}
+            )}
+          </label>
 
-          <div>
-            <p style={{ margin: "0 0 4px" }}>Ảnh xác nhận (JPEG, PNG hoặc WebP)</p>
+          <div className="cf-field">
+            <span>Ảnh lúc trao kiện (JPEG, PNG hoặc WebP)</span>
             <ImageUploader purpose="CONFIRMATION_PHOTO" onUploaded={setPhotoFileId} />
           </div>
 
-          <label>
-            Ghi chú (không bắt buộc)
-            <textarea
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              maxLength={500}
-              rows={2}
-              disabled={busy}
-              style={{ display: "block", width: "100%" }}
-            />
+          <label className="cf-field">
+            <span>Ghi chú (không bắt buộc)</span>
+            <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} disabled={busy}
+              placeholder="Ví dụ: người nhận ủy quyền cho người nhà, đã kiểm tra CCCD" />
           </label>
 
           {!busy && missing.length > 0 && (
-            <p className="muted" role="status">
-              Để xác nhận, bạn cần {missing.join(" và ")}.
-            </p>
+            <p className="muted" role="status">Để xác nhận, bạn cần {missing.join(" và ")}.</p>
           )}
           <div className="customer-actions">
             <button type="submit" className="customer-primary" disabled={!canSubmit}>

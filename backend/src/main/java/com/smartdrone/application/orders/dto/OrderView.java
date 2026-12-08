@@ -21,6 +21,7 @@ public record OrderView(
         RecipientView recipient,
         @JsonProperty("package") PackageView packageInfo,
         PriceQuote price,
+        com.smartdrone.domain.enums.PickupMethod pickupMethod,
         Instant createdAt,
         Instant updatedAt) {
 
@@ -28,6 +29,6 @@ public record OrderView(
     public static OrderView from(Order o, PackageView pkg) {
         return new OrderView(o.getId(), o.getVersion(), o.getStatus(), o.getStatus().label(),
                 o.getPickupStationId(), o.getDropoffStationId(),
-                PickupView.from(o.getPickup()), RecipientView.from(o.getRecipient()), pkg, o.getPrice(), o.getCreatedAt(), o.getUpdatedAt());
+                PickupView.from(o.getPickup()), RecipientView.from(o.getRecipient()), pkg, o.getPrice(), o.getPickupMethod(), o.getCreatedAt(), o.getUpdatedAt());
     }
 }

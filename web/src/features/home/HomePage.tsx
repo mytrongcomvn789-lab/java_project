@@ -1,6 +1,6 @@
 import { Check, Package, TriangleAlert, Truck } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import PageHeader from "../../components/ui/PageHeader";
 import StatusBadge from "../../components/ui/StatusBadge";
 import { useAuth } from "../auth/AuthContext";
@@ -44,9 +44,20 @@ const FLOW_NOTES: Partial<Record<RoleName, string>> = {
 
 // Khách hàng (tài khoản thật) có trang chủ riêng: theo dõi đơn, tạo đơn nhanh, đơn gần đây.
 // Vai trò khác và chế độ demo (không gọi backend) giữ trang tổng quan chung.
+const HOME_REDIRECT: Partial<Record<RoleName, string>> = {
+  LOGISTICS_MANAGER: "/dashboard",
+  DISPATCHER: "/deliveries",
+  STATION_OPERATOR: "/station/parcels",
+  SYSTEM_ADMIN: "/admin/users",
+};
+
 export default function HomePage() {
   const { user, isDemo } = useAuth();
   if (user?.role === "CUSTOMER" && !isDemo) return <CustomerHome />;
+  // Không có trang chủ riêng: quản lý vào "Tổng quan" (Dashboard), điều phối vào "Chờ duyệt",
+  // nhân viên trạm vào "Tiếp nhận kiện". Logo và đường dẫn "/" đều đưa tới đó.
+  const start = user && !isDemo ? HOME_REDIRECT[user.role] : undefined;
+  if (start) return <Navigate to={start} replace />;
   return <GeneralHome />;
 }
 

@@ -12,7 +12,14 @@ import com.smartdrone.application.common.ErrorCode;
 import com.smartdrone.domain.enums.OrderStatus;
 
 public record OrderListQuery(UUID orderId, OrderStatus status, Instant from, Instant to,
-                             UUID stationId, int page, int pageSize, Sort sort) {
+                             UUID stationId, int page, int pageSize, Sort sort,
+                             String text, UUID customerId) {
+
+    /** Tìm tự do (mã đơn rút gọn, tên / số điện thoại / địa chỉ người nhận) và lọc theo khách; null = không lọc. */
+    public OrderListQuery(UUID orderId, OrderStatus status, Instant from, Instant to,
+                          UUID stationId, int page, int pageSize, Sort sort) {
+        this(orderId, status, from, to, stationId, page, pageSize, sort, null, null);
+    }
 
     public static final int DEFAULT_PAGE_SIZE = 20;
     public static final int MAX_PAGE_SIZE = 100;
@@ -23,6 +30,11 @@ public record OrderListQuery(UUID orderId, OrderStatus status, Instant from, Ins
     /** Kiểm tra và chuyển tham số query của danh sách đơn thành bộ lọc; sai định dạng thì báo lỗi 400. */
     public static OrderListQuery of(String code, String status, String from, String to, String stationId,
                                     int page, int pageSize, String sort) {
+        return of(code, status, from, to, stationId, page, pageSize, sort, null, null);
+    }
+
+    public static OrderListQuery of(String code, String status, String from, String to, String stationId,
+                                    int page, int pageSize, String sort, String text, String customerId) {
         if (page < 1 || pageSize < 1 || pageSize > MAX_PAGE_SIZE || (long) (page - 1) * pageSize > Integer.MAX_VALUE) {
             throw bad("page phải từ 1 và offset không vượt 2147483647; pageSize từ 1 đến " + MAX_PAGE_SIZE);
         }
@@ -32,8 +44,9 @@ public record OrderListQuery(UUID orderId, OrderStatus status, Instant from, Ins
             if (!f.isBefore(t)) throw bad("from phải trước to");
             if (Duration.between(f, t).compareTo(MAX_RANGE) > 0) throw bad("Khoảng thời gian tối đa 366 ngày");
         }
+        String q = blank(text) ? null : limit("q", text);
         return new OrderListQuery(uuid("code", code), status(status), f, t,
-                uuid("stationId", stationId), page, pageSize, sort(sort));
+                uuid("stationId", stationId), page, pageSize, sort(sort), q, uuid("customerId", customerId));
     }
 
     /** Đọc tham số dạng UUID; rỗng thì null, sai định dạng thì báo lỗi. */

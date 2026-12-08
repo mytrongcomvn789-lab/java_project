@@ -96,8 +96,10 @@ public class OrderController {
             @RequestParam(required = false) String stationId,
             @RequestParam(required = false) String sort,
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int pageSize) {
-        OrderListQuery query = OrderListQuery.of(code, status, from, to, stationId, page, pageSize, sort);
+            @RequestParam(defaultValue = "20") int pageSize,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String customerId) {
+        OrderListQuery query = OrderListQuery.of(code, status, from, to, stationId, page, pageSize, sort, q, customerId);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(queries.list(userId(auth), roleOf(auth), query));
     }
