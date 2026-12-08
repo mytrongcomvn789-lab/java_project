@@ -1,0 +1,6 @@
+# Giữ kiểu xuống dòng cố định cho file chạy trong container Linux (CRLF làm script bash/nginx lỗi)
+# và cho script PowerShell trên Windows, bất kể cấu hình core.autocrlf của từng máy.
+*.sh        text eol=lf
+Dockerfile  text eol=lf
+*.conf      text eol=lf
+*.ps1       text eol=crlf
