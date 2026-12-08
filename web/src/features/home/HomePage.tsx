@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import PageHeader from "../../components/ui/PageHeader";
 import StatusBadge from "../../components/ui/StatusBadge";
 import { useAuth } from "../auth/AuthContext";
+import CustomerHome from "./CustomerHome";
 import { checkHealth } from "../../lib/healthService";
 import {
   HOME_STAT_ROLES,
@@ -41,7 +42,15 @@ const FLOW_NOTES: Partial<Record<RoleName, string>> = {
     "Bạn không xử lý đơn giao hàng mà quản trị tài khoản, vai trò, cấu hình hệ thống và theo dõi Audit Log.",
 };
 
+// Khách hàng (tài khoản thật) có trang chủ riêng: theo dõi đơn, tạo đơn nhanh, đơn gần đây.
+// Vai trò khác và chế độ demo (không gọi backend) giữ trang tổng quan chung.
 export default function HomePage() {
+  const { user, isDemo } = useAuth();
+  if (user?.role === "CUSTOMER" && !isDemo) return <CustomerHome />;
+  return <GeneralHome />;
+}
+
+function GeneralHome() {
   const { user, isDemo } = useAuth();
   const [api, setApi] = useState<Status>({ state: "loading", message: "" });
   const [stats, setStats] = useState<HomeStats | null>(null);
