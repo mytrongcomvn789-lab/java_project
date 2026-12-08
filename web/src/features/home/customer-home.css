@@ -141,31 +141,20 @@
 .ch-track-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .ch-track-head h2 { font-size: 20px; font-variant-numeric: tabular-nums; }
 
-/* Khu bản đồ: để trống, chờ chốt giải pháp bản đồ. */
+/* Khu bản đồ: bản đồ tuyến bay phủ kín, nhãn giờ dự kiến và tuyến trạm nằm đè lên trên. */
 .ch-map {
   position: relative;
   margin: 14px -20px 0;
-  height: 190px;
-  background-color: #eef3f3;
-  background-image:
-    linear-gradient(rgba(7, 59, 69, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(7, 59, 69, 0.05) 1px, transparent 1px);
-  background-size: 28px 28px;
+  height: 240px;
+  background: #eef3f3;
   border-top: 1px solid var(--ch-line);
   border-bottom: 1px solid var(--ch-line);
 }
-.ch-map-blank {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 6px;
-  color: #8aa0a8;
-  font-size: 13px;
-}
+.ch-map > .drm { position: absolute; inset: 0; }
+.ch-map-loading { display: grid; place-items: center; height: 100%; font-size: 13px; color: #8aa0a8; }
 .ch-eta, .ch-route {
   position: absolute;
+  z-index: 3;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -179,7 +168,7 @@
 }
 .ch-eta { left: 12px; top: 12px; font-weight: 600; color: var(--dark); }
 .ch-eta svg { color: var(--ch-orange); }
-.ch-route { right: 12px; bottom: 12px; color: var(--muted); }
+.ch-route { left: 12px; top: 46px; color: var(--muted); }
 .ch-route span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .ch-track-body {

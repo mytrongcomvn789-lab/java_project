@@ -1,97 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ApiRequestError } from '../../lib/apiClient';
+import { dispatchService, type DispatchView } from '../../lib/dispatchService';
 import {
   mergeTimeline,
   trackingService,
-  type StationPoint,
   type Tracking,
 } from '../../lib/trackingService';
 
 const POLL_MS = 10000; // Tạm dùng REST định kỳ; thay bằng kênh realtime 4.3 khi nhánh đó được merge.
 const when = (v: string) => new Date(v).toLocaleString('vi-VN');
-const has = (p: StationPoint) => p.latitude !== null && p.longitude !== null;
-
-/** Sơ đồ đơn giản (không phải bản đồ nền): hai trạm theo toạ độ thật, vị trí drone chỉ là mô phỏng. */
-function RouteMap({ t }: { t: Tracking }) {
-  const W = 360,
-    H = 140,
-    pad = 36;
-  if (!has(t.pickup) || !has(t.dropoff)) {
-    return (
-      <p role="alert">
-        Thiếu toạ độ {!has(t.pickup) ? 'trạm gửi' : ''}
-        {!has(t.pickup) && !has(t.dropoff) ? ' và ' : ''}
-        {!has(t.dropoff) ? 'trạm nhận' : ''}, chưa thể vẽ tuyến.
-      </p>
-    );
-  }
-  const lats = [t.pickup.latitude!, t.dropoff.latitude!],
-    lngs = [t.pickup.longitude!, t.dropoff.longitude!];
-  const span = (a: number[]) => Math.max(Math.max(...a) - Math.min(...a), 1e-6);
-  const pt = (s: StationPoint) => ({
-    x: pad + ((s.longitude! - Math.min(...lngs)) / span(lngs)) * (W - 2 * pad),
-    y:
-      H -
-      pad -
-      ((s.latitude! - Math.min(...lats)) / span(lats)) * (H - 2 * pad),
-  });
-  const a = pt(t.pickup),
-    b = pt(t.dropoff);
-  const phase = t.position.phase;
-  const drone =
-    phase === 'AT_PICKUP'
-      ? a
-      : phase === 'AT_DROPOFF'
-        ? b
-        : phase === 'IN_FLIGHT'
-          ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
-          : null;
-  return (
-    <svg
-      viewBox={`0 0 ${W} ${H}`}
-      role="img"
-      aria-label="Sơ đồ tuyến giữa trạm gửi và trạm nhận"
-      style={{ width: '100%', maxWidth: 480 }}
-    >
-      <line
-        x1={a.x}
-        y1={a.y}
-        x2={b.x}
-        y2={b.y}
-        stroke="currentColor"
-        strokeDasharray="6 4"
-      />
-      <circle cx={a.x} cy={a.y} r={7} fill="#2563eb" />
-      <circle cx={b.x} cy={b.y} r={7} fill="#16a34a" />
-      <text
-        x={a.x < W / 2 ? a.x - 8 : a.x + 8}
-        y={a.y - 12}
-        textAnchor={a.x < W / 2 ? 'start' : 'end'}
-        fontSize={11}
-      >
-        Gửi: {t.pickup.name ?? '—'}
-      </text>
-      <text
-        x={b.x < W / 2 ? b.x - 8 : b.x + 8}
-        y={b.y + 22}
-        textAnchor={b.x < W / 2 ? 'start' : 'end'}
-        fontSize={11}
-      >
-        Nhận: {t.dropoff.name ?? '—'}
-      </text>
-      {drone && (
-        <rect
-          x={drone.x - 6}
-          y={drone.y - 6}
-          width={12}
-          height={12}
-          fill="#f59e0b"
-          stroke="#000"
-        />
-      )}
-    </svg>
-  );
-}
+// Thư viện bản đồ khá nặng: chỉ tải khi mở phần theo dõi.
+const DroneRouteMap = lazy(() => import('../../components/map/DroneRouteMap'));
 
 interface Props {
   orderId: string;
@@ -104,6 +23,8 @@ export default function OrderTrackingPanel({
   onVersionChange,
 }: Props) {
   const [t, setT] = useState<Tracking | null>(null);
+  // Giờ cất cánh / đến dự kiến của chuyến (để drone trên bản đồ di chuyển theo thời gian); không có thì bỏ qua.
+  const [flight, setFlight] = useState<DispatchView | null>(null);
   const [offline, setOffline] = useState(false);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
@@ -129,6 +50,7 @@ export default function OrderTrackingPanel({
       if (lastVersion.current !== null && lastVersion.current !== next.version)
         onVersionChangeRef.current?.(next.version);
       lastVersion.current = next.version;
+      dispatchService.forOrder(orderId).then(setFlight).catch(() => setFlight(null));
     } catch (e) {
       const status = e instanceof ApiRequestError ? e.status : undefined;
       if (status === 404)
@@ -201,10 +123,20 @@ export default function OrderTrackingPanel({
         Cập nhật định kỳ 10 giây qua REST (chưa phải realtime). Tải lúc{' '}
         {when(t.generatedAt)}.
       </p>
-      <RouteMap t={t} />
+      <div className="tracking-map">
+        <Suspense fallback={<p className="muted">Đang tải bản đồ…</p>}>
+          <DroneRouteMap
+            pickup={t.pickup}
+            dropoff={t.dropoff}
+            status={t.status}
+            departureAt={flight?.plannedDepartureAt}
+            arrivalAt={flight?.plannedArrivalAt}
+          />
+        </Suspense>
+      </div>
       <p className="muted">
         {t.position.simulated
-          ? 'Vị trí drone trên sơ đồ là MÔ PHỎNG (điểm giữa tuyến), không phải GPS thật.'
+          ? 'Vị trí drone là MÔ PHỎNG theo giờ cất cánh và giờ đến dự kiến của chuyến, không phải GPS thật.'
           : t.map.note}
       </p>
       {(canDispatch || canArrive) && (
