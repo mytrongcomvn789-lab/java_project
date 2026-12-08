@@ -52,6 +52,9 @@ public class AdminAccountService {
         this.clock = clock;
     }
 
+    /**
+     * Danh sách tài khoản: tìm theo tên/email/số điện thoại, lọc vai trò và trạng thái, mới nhất trước, có phân trang.
+     */
     @Transactional(readOnly = true)
     public AccountPage list(String search, RoleName role, Boolean enabled, int page, int pageSize) {
         if (page < 1 || pageSize < 1 || pageSize > 100) {
@@ -79,6 +82,7 @@ public class AdminAccountService {
         return new AccountPage(result.map(AccountView::from).getContent(), page, pageSize, result.getTotalElements());
     }
 
+    /** Quản trị viên tạo tài khoản mới: kiểm tra mật khẩu, email trùng, băm mật khẩu và ghi audit. */
     @Transactional
     public AccountView create(UUID actorId, CreateAccountRequest req) {
         if (req.password().getBytes(StandardCharsets.UTF_8).length > 72) {
@@ -102,6 +106,7 @@ public class AdminAccountService {
         return AccountView.from(user);
     }
 
+    /** Sửa thông tin và vai trò tài khoản; đổi vai trò thì làm token cũ mất hiệu lực và thu hồi mọi phiên. */
     @Transactional
     public AccountView update(UUID actorId, UUID userId, UpdateAccountRequest req) {
         lockAdmins();
@@ -132,6 +137,7 @@ public class AdminAccountService {
         return AccountView.from(target);
     }
 
+    /** Khóa hoặc mở khóa tài khoản; không cho tự khóa mình hay khóa quản trị viên cuối cùng. */
     @Transactional
     public AccountView setEnabled(UUID actorId, UUID userId, boolean enabled) {
         lockAdmins();
@@ -169,6 +175,7 @@ public class AdminAccountService {
         }
     }
 
+    /** Thoát ký tự đặc biệt của LIKE (\, %, _) để tìm kiếm đúng chữ người dùng nhập. */
     private static String escapeLike(String s) {
         return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }

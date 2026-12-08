@@ -115,10 +115,12 @@ public class StatisticsQueries {
         return seconds;
     }
 
+    /** Điều kiện ngày theo mốc: ngày tạo đơn, hoặc ngày đơn kết thúc. */
     private static String orderInRange(DateBasis basis) {
         return basis == DateBasis.CREATED ? CREATED_IN_RANGE : COMPLETED_IN_RANGE;
     }
 
+    /** Gán tham số chung (danh sách trạm, khoảng thời gian, trạng thái kết thúc) cho truy vấn thống kê. */
     private static void bind(Query q, DateBasis basis, Set<UUID> ids, Instant s, Instant e) {
         q.setParameter("ids", ids);
         q.setParameter("s", s);
@@ -128,6 +130,7 @@ public class StatisticsQueries {
         }
     }
 
+    /** Đổi kết quả số từ SQL thành long; null thành 0. */
     private static long num(Object o) {
         return o == null ? 0L : ((Number) o).longValue();
     }

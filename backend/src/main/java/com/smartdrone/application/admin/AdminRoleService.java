@@ -41,6 +41,7 @@ public class AdminRoleService {
         this.audit = audit;
     }
 
+    /** Danh mục toàn bộ quyền và quyền hiện tại của từng vai trò. */
     @Transactional(readOnly = true)
     public RoleCatalog catalog() {
         List<PermissionView> perms = PermissionCatalog.ALL.stream()
@@ -53,6 +54,7 @@ public class AdminRoleService {
         return new RoleCatalog(perms, views);
     }
 
+    /** Cập nhật danh sách quyền của một vai trò (trừ SYSTEM_ADMIN) và ghi audit phần thêm/bớt. */
     @Transactional
     public RoleView updatePermissions(UUID actorId, RoleName name, List<String> codes) {
         // SYSTEM_ADMIN luôn có toàn bộ quyền, không cho sửa để không thể tự khóa quyền quản trị.
@@ -86,6 +88,7 @@ public class AdminRoleService {
         return toView(role);
     }
 
+    /** Dựng dữ liệu vai trò: tên hiển thị, mô tả, có bị khóa không, số người dùng và các mã quyền. */
     private RoleView toView(Role role) {
         RoleName n = role.getName();
         List<String> codes = role.getPermissions().stream().map(Permission::getCode).sorted().toList();
@@ -93,6 +96,7 @@ public class AdminRoleService {
                 n == RoleName.SYSTEM_ADMIN, users.countByRoleName(n), codes);
     }
 
+    /** Sắp xếp tập chuỗi thành danh sách theo thứ tự chữ cái. */
     private static List<String> sorted(Set<String> s) {
         return s.stream().sorted().toList();
     }

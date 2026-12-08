@@ -33,6 +33,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    /** Đổi lỗi nghiệp vụ ApiException thành JSON lỗi chuẩn (code, message, traceId) đúng HTTP status. */
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<Object> handleApiException(ApiException ex) {
         if (ex.getErrorCode() != null) {
@@ -53,6 +54,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return build(ErrorCode.FORBIDDEN, ErrorCode.FORBIDDEN.getDefaultMessage(), null);
     }
 
+    /** Lỗi xác thực lọt tới controller: trả 401 AUTH_REQUIRED. */
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<Object> handleAuthentication(AuthenticationException ex) {
         return build(ErrorCode.AUTH_REQUIRED, ErrorCode.AUTH_REQUIRED.getDefaultMessage(), null);
@@ -80,6 +82,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return build(ErrorCode.DATA_CONFLICT, ErrorCode.DATA_CONFLICT.getDefaultMessage(), null);
     }
 
+    /** Lỗi không lường trước: ghi log kèm traceId, trả 500 với thông báo chung, không lộ chi tiết nội bộ. */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Object> handleUnexpected(Exception ex) {
         String traceId = TraceContext.current();
@@ -94,6 +97,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return respond(problem);
     }
 
+    /** Lỗi validate body (@Valid): trả 400 kèm danh sách lỗi theo từng trường. */
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
@@ -106,6 +110,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return build(ErrorCode.VALIDATION_ERROR, detail, errors);
     }
 
+    /** Body không đọc được (JSON sai cú pháp, sai kiểu): trả 400 VALIDATION_ERROR. */
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
@@ -126,6 +131,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return super.handleExceptionInternal(ex, body, headers, statusCode, request);
     }
 
+    /** Dựng ProblemDetail chuẩn từ mã lỗi, nội dung và danh sách lỗi theo trường (nếu có). */
     private ResponseEntity<Object> build(ErrorCode code, String detail, List<Map<String, String>> errors) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(code.getStatus(), detail);
         problem.setTitle(code.getDefaultMessage());
@@ -138,6 +144,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return respond(problem);
     }
 
+    /** Trả ProblemDetail với Content-Type application/problem+json. */
     private ResponseEntity<Object> respond(ProblemDetail problem) {
         return ResponseEntity.status(problem.getStatus())
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)

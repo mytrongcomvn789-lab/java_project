@@ -16,6 +16,10 @@ public class OperationsNarrative {
     public record Narrative(List<String> insightIds, List<String> insights,
             List<String> recommendationIds, List<String> recommendations) { }
 
+    /**
+     * Lấy các ID nhận định/khuyến nghị AI chọn, chỉ nhận ID có trong bằng chứng hiện tại, rồi dùng nội dung do server
+     * viết.
+     */
     public Narrative select(JsonNode model, List<OperationsRules.Evidence> evidence) {
         var allowed = evidence.stream().collect(Collectors.toMap(OperationsRules.Evidence::id, Function.identity()));
         var insights = ids(model.path("insights"), allowed);
@@ -25,6 +29,7 @@ public class OperationsNarrative {
                 recommendations, recommendations.stream().map(id -> allowed.get(id).recommendation()).toList());
     }
 
+    /** Bản xác định khi không dùng được AI: giữ nguyên mọi nhận định và khuyến nghị theo thứ tự của luật. */
     public Narrative fallback(List<OperationsRules.Evidence> evidence) {
         return new Narrative(evidence.stream().map(OperationsRules.Evidence::id).toList(),
                 evidence.stream().map(OperationsRules.Evidence::text).toList(),
@@ -32,6 +37,7 @@ public class OperationsNarrative {
                 evidence.stream().map(OperationsRules.Evidence::recommendation).distinct().toList());
     }
 
+    /** Đọc danh sách ID từ JSON của AI; ID lạ hoặc sai kiểu thì coi kết quả không hợp lệ. */
     private static List<String> ids(JsonNode array, Map<String, OperationsRules.Evidence> allowed) {
         if (!array.isArray() || array.size() > 20) throw new ApiException(ErrorCode.AI_RESPONSE_INVALID);
         var result = new LinkedHashSet<String>();

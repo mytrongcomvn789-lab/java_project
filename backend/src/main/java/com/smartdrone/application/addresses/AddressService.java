@@ -24,6 +24,7 @@ public class AddressService {
         this.addresses = addresses; this.users = users; this.clock = clock; this.geocoder = geocoder;
     }
 
+    /** Danh sách địa chỉ chưa xóa của khách, mới nhất trước, có phân trang. */
     @Transactional(readOnly = true)
     public AddressPage list(UUID ownerId, int page, int pageSize) {
         if (page < 1 || pageSize < 1 || pageSize > 100) {
@@ -34,6 +35,7 @@ public class AddressService {
         return new AddressPage(result.map(AddressView::from).getContent(), page, pageSize, result.getTotalElements());
     }
 
+    /** Thêm địa chỉ mới cho khách: dùng tọa độ client gửi, không có thì tìm từ địa chỉ chữ. */
     @Transactional
     public AddressView create(UUID ownerId, AddressInput input) {
         var owner = users.findById(ownerId).orElseThrow(AddressService::notFound);
@@ -42,6 +44,7 @@ public class AddressService {
         return AddressView.from(addresses.saveAndFlush(address));
     }
 
+    /** Sửa địa chỉ của chính khách (khóa bản ghi khi sửa); chỉ tìm lại tọa độ khi địa chỉ chữ đổi và client không gửi tọa độ. */
     @Transactional
     public AddressView update(UUID ownerId, UUID addressId, AddressInput input) {
         var address = addresses.findActiveForUpdate(addressId, ownerId).orElseThrow(AddressService::notFound);
@@ -49,6 +52,7 @@ public class AddressService {
         return AddressView.from(addresses.saveAndFlush(address));
     }
 
+    /** Xóa mềm địa chỉ của chính khách; đơn cũ vẫn giữ bản sao địa chỉ nên không bị ảnh hưởng. */
     @Transactional
     public void delete(UUID ownerId, UUID addressId) {
         var address = addresses.findActiveForUpdate(addressId, ownerId).orElseThrow(AddressService::notFound);
@@ -77,5 +81,6 @@ public class AddressService {
         address.update(input.label(), input.recipientName(), input.phone(), input.addressLine(),
                 lat, lng, clock.instant());
     }
+    /** Lỗi không tìm thấy địa chỉ (hoặc không phải của khách này). */
     private static ApiException notFound() { return new ApiException(ErrorCode.RESOURCE_NOT_FOUND); }
 }

@@ -24,6 +24,10 @@ public class ChatHistoryStore {
     }
     public record Ticket(UUID conversationId, UUID ownerId, UUID orderId, UUID lease, String history) { }
 
+    /**
+     * Mở lượt chat: tạo hội thoại mới hoặc khóa hội thoại cũ của chính chủ, kiểm tra hạn, cấp lease và trả tối đa 3
+     * lượt gần nhất.
+     */
     @Transactional
     public Ticket begin(UUID owner, UUID id, UUID requestedOrder) {
         Instant now = clock.instant();
@@ -43,6 +47,7 @@ public class ChatHistoryStore {
         return new Ticket(c.getId(), owner, c.getOrderId(), lease, c.getHistory());
     }
 
+    /** Lưu câu hỏi và câu trả lời vào lịch sử, chỉ khi lease còn khớp (tránh ghi đè bởi response cũ). */
     @Transactional
     public void complete(Ticket ticket, String question, String reply) {
         ChatConversation c = ownedLease(ticket);
@@ -55,6 +60,7 @@ public class ChatHistoryStore {
         c.finish(json.writeValueAsString(history));
     }
 
+    /** Bỏ lượt chat bị lỗi: nhả lease nếu vẫn là lượt hiện tại. */
     @Transactional
     public void abandon(Ticket ticket) {
         repository.lockOwned(ticket.conversationId(), ticket.ownerId()).ifPresent(c -> {
@@ -62,6 +68,7 @@ public class ChatHistoryStore {
         });
     }
 
+    /** Khóa hội thoại của chính chủ và kiểm tra lease còn khớp; không khớp thì báo xung đột. */
     private ChatConversation ownedLease(Ticket ticket) {
         ChatConversation c = repository.lockOwned(ticket.conversationId(), ticket.ownerId())
             .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND));
@@ -70,6 +77,7 @@ public class ChatHistoryStore {
         return c;
     }
 
+    /** Xóa các hội thoại đã hết hạn. */
     @Scheduled(fixedDelay = 3600000)
     @Transactional
     public void purgeExpired() { repository.deleteExpired(clock.instant()); }

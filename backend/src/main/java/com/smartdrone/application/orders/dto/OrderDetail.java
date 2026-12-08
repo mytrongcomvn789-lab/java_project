@@ -15,6 +15,7 @@ public record OrderDetail(UUID id, long version, OrderStatus status, String stat
                           List<StatusHistoryView> history, Instant createdAt, Instant updatedAt,
                           PriceQuote price, PriceQuote proposedPrice, boolean proposedPriceAccepted,
                           UUID proposedPickupStationId, UUID proposedDropoffStationId) {
+    /** Constructor rút gọn cho đơn không có thông tin giá (giữ tương thích code và test cũ). */
     public OrderDetail(UUID id, long version, OrderStatus status, String statusLabel,
                        UUID pickupStationId, UUID dropoffStationId, PickupView pickup,
                        RecipientView recipient, PackageView packageInfo, List<StatusHistoryView> history,
@@ -22,6 +23,7 @@ public record OrderDetail(UUID id, long version, OrderStatus status, String stat
         this(id, version, status, statusLabel, pickupStationId, dropoffStationId, pickup,
                 recipient, packageInfo, history, createdAt, updatedAt, null, null, false, null, null);
     }
+    /** Dựng chi tiết đơn từ entity, gói hàng và lịch sử trạng thái, gồm cả giá và đề xuất giá. */
     public static OrderDetail from(Order o, PackageView pkg, List<StatusHistoryView> history) {
         return new OrderDetail(o.getId(), o.getVersion(), o.getStatus(), o.getStatus().label(),
                 o.getPickupStationId(), o.getDropoffStationId(), PickupView.from(o.getPickup()), RecipientView.from(o.getRecipient()),

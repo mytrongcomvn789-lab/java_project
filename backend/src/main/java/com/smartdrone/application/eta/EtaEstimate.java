@@ -15,6 +15,7 @@ public record EtaEstimate(boolean computed, String reason, Instant etaAt, Long m
     public static final String REASON_SPEED_INVALID = "SPEED_INVALID";
     public static final String REASON_WAIT_INVALID = "WAIT_INVALID";
 
+    /** Kết quả ETA khi không tính được, kèm lý do. */
     static EtaEstimate failed(String reason, Instant now) {
         return new EtaEstimate(false, reason, null, null, null, null, null, METHOD, now, List.of());
     }

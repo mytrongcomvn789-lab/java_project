@@ -59,6 +59,7 @@ public class StationSuggestionService {
         return new Route(pickup, dropoff);
     }
 
+    /** Khoảng cách (km) từ một tọa độ tới trạm theo công thức haversine; thiếu tọa độ thì null. */
     private static Double distance(Double lat, Double lon, Station s) {
         if (lat == null || lon == null || !hasCoordinates(s)) return null;
         double r = 6371.0; // bán kính Trái Đất (km), công thức haversine
@@ -70,6 +71,7 @@ public class StationSuggestionService {
         return r * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
+    /** Trạm có tọa độ hợp lệ không (trong giới hạn và khác điểm 0,0). */
     private static boolean hasCoordinates(Station s) {
         return Double.isFinite(s.getLatitude()) && Double.isFinite(s.getLongitude())
                 && Math.abs(s.getLatitude()) <= 90 && Math.abs(s.getLongitude()) <= 180

@@ -45,10 +45,12 @@ public class Station {
 
     protected Station() { }
 
+    /** Tạo trạm mới chưa có địa chỉ chữ. */
     public Station(String name, double latitude, double longitude, int capacity) {
         this(name, latitude, longitude, capacity, null);
     }
 
+    /** Tạo trạm mới với tọa độ, tên, sức chứa và địa chỉ. */
     public Station(String name, double latitude, double longitude, int capacity, String address) {
         this.latitude = latitude;
         this.longitude = longitude;
@@ -67,6 +69,13 @@ public class Station {
         this.address = address;
     }
 
+    /** Dời trạm tới tọa độ mới (dùng khi gộp trạm demo cũ vào trạm phường). */
+    public void relocate(double latitude, double longitude) {
+        this.latitude = latitude;
+        this.longitude = longitude;
+    }
+
+    /** Đổi trạng thái hoạt động của trạm. */
     public void changeStatus(StationStatus status) {
         this.status = status;
     }

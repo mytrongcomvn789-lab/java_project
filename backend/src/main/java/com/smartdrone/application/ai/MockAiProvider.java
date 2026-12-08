@@ -14,6 +14,7 @@ public class MockAiProvider implements AiProvider {
         this.clock = clock;
     }
 
+    /** Trả kết quả giả lập cố định cho từng tác vụ, đánh dấu [MOCK] để không bị nhầm là AI thật. */
     @Override
     public AiResponse generate(AiRequest request) {
         String text = switch (request.task()) {

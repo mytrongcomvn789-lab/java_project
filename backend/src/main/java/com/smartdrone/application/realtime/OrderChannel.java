@@ -13,6 +13,7 @@ public final class OrderChannel {
 
     private OrderChannel() { }
 
+    /** Kênh STOMP nhận sự kiện của một đơn. */
     public static String destination(UUID orderId) {
         return PREFIX + orderId;
     }

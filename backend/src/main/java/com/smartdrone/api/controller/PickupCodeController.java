@@ -30,6 +30,7 @@ public class PickupCodeController {
         this.service = service;
     }
 
+    /** GET /v1/orders/{id}/pickup-code: khách lấy mã nhận hàng OTP/QR hiện hành của đơn. */
     @GetMapping("/orders/{id}/pickup-code")
     @Operation(summary = "Mã OTP + QR nhận hàng của đơn AWAITING_PICKUP; dùng lại mã còn hạn, hết hạn thì cấp mới")
     public ResponseEntity<PickupCodeView> pickupCode(JwtAuthenticationToken auth, @PathVariable UUID id) {

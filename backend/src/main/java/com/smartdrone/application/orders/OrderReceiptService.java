@@ -40,11 +40,13 @@ public class OrderReceiptService {
         this.packages = packages; this.history = history; this.stations = stations; this.transitions = transitions;
     }
 
+    /** Điều kiện lọc đơn có trạm gửi thuộc trạm được phân công của nhân viên. */
     private Specification<Order> pickupScope(UUID actor) {
         var ids = stations.stationIdsFor(actor, RoleName.STATION_OPERATOR);
         return (root, query, cb) -> ids.isEmpty() ? cb.disjunction() : root.get("pickupStationId").in(ids);
     }
 
+    /** Danh sách đơn chờ tiếp nhận tại trạm gửi của nhân viên (chỉ đầu gửi, không gồm đầu nhận). */
     @Transactional(readOnly = true)
     public OrderPage list(UUID actor, OrderListQuery query) {
         // The normal order read scope includes both ends. Receipt must only allow the pickup end.
@@ -61,6 +63,7 @@ public class OrderReceiptService {
                 query.page(), query.pageSize(), page.getTotalElements());
     }
 
+    /** Thông tin đối chiếu khi tiếp nhận kiện: chi tiết đơn, tên khách, mã kiện và lần giao đang hiệu lực. */
     @Transactional(readOnly = true)
     public ReceiptContext context(UUID actor, UUID id) {
         var order = scopedOrder(actor, id);
@@ -70,6 +73,10 @@ public class OrderReceiptService {
                 active.size() == 1 ? ReceiptContext.Attempt.from(active.getFirst()) : null);
     }
 
+    /**
+     * Xác nhận trạm đã nhận kiện: kiểm tra phiên bản, lần giao, mã kiện rồi chuyển đơn sang PREPARING và kích hoạt điều
+     * phối drone.
+     */
     @Transactional
     public OrderDetail receive(UUID actor, UUID id, long version, ReceivePackageRequest request) {
         var order = scopedOrder(actor, id);
@@ -103,19 +110,23 @@ public class OrderReceiptService {
         return detail(order);
     }
 
+    /** Tìm đơn thuộc trạm gửi của nhân viên; không thấy thì 404. */
     private Order scopedOrder(UUID actor, UUID id) {
         return orders.findOne(pickupScope(actor).and(OrderSpecs.hasId(id)))
                 .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND));
     }
+    /** Các lần giao còn hiệu lực (ACTIVE) của đơn. */
     private List<DeliveryAttempt> activeAttempts(UUID id) {
         return attempts.findByOrderIdOrderByAttemptNoAsc(id).stream()
                 .filter(a -> a.getStatus() == AttemptStatus.ACTIVE).toList();
     }
+    /** Dựng chi tiết đơn kèm gói hàng và lịch sử trạng thái. */
     private OrderDetail detail(Order order) {
         return OrderDetail.from(order, packages.findByOrderId(order.getId()).orElse(null),
                 history.findByOrderIdOrderByOrderVersionAsc(order.getId()).stream()
                         .map(StatusHistoryView::from).toList());
     }
+    /** Lỗi khi lần giao không còn hiệu lực hoặc không khớp lịch của đơn. */
     private ApiException invalidAttempt() {
         return new ApiException(ErrorCode.INVALID_STATE_TRANSITION,
                 "Lần giao không còn hiệu lực hoặc chưa khớp lịch của đơn. Hãy tải lại và kiểm tra với điều phối viên.");

@@ -23,6 +23,7 @@ public final class TokenHasher {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
+    /** Băm SHA-256 và trả chuỗi hex; dùng để lưu refresh token và API key mà không lưu bản thô. */
     public static String sha256Hex(String value) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");

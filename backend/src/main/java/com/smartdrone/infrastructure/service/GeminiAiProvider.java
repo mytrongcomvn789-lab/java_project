@@ -49,10 +49,12 @@ public class GeminiAiProvider implements AiProvider {
     private final Sleeper sleeper;
     private final ObjectMapper mapper = new ObjectMapper();
 
+    /** Tạo provider Gemini dùng Thread.sleep khi chờ retry. */
     public GeminiAiProvider(AiProperties.Gemini cfg, Clock clock) {
         this(cfg, clock, d -> Thread.sleep(d.toMillis()));
     }
 
+    /** Tạo provider Gemini với HTTP client có timeout kết nối/đọc; sleeper thay được khi test. */
     GeminiAiProvider(AiProperties.Gemini cfg, Clock clock, Sleeper sleeper) {
         this.cfg = cfg;
         this.clock = clock;
@@ -63,6 +65,7 @@ public class GeminiAiProvider implements AiProvider {
         this.client = RestClient.builder().requestFactory(factory).baseUrl(trimSlash(cfg.baseUrl())).build();
     }
 
+    /** Gọi API generateContent của Gemini, retry có giới hạn với lỗi tạm thời, đổi lỗi thành mã AI_* và đọc kết quả. */
     @Override
     public AiResponse generate(AiRequest request) {
         if (!cfg.hasApiKey()) throw new ApiException(ErrorCode.AI_NOT_CONFIGURED);
@@ -108,6 +111,7 @@ public class GeminiAiProvider implements AiProvider {
 
     private record Failure(ErrorCode code, boolean retryable, Duration retryAfter) { }
 
+    /** Phân loại lỗi HTTP từ Gemini: mã lỗi trả về, có được retry không và chờ bao lâu. */
     private Failure classify(Raw r) {
         int s = r.status().value();
         if (s == 429) {
@@ -120,6 +124,7 @@ public class GeminiAiProvider implements AiProvider {
         return new Failure(ErrorCode.AI_PROVIDER_UNAVAILABLE, false, null); // 400/404/...: lỗi cấu hình hoặc request
     }
 
+    /** Đọc header Retry-After dạng số giây; dạng khác thì bỏ qua. */
     static Duration parseRetryAfter(String header) {
         if (header == null || header.isBlank()) return null;
         try {
@@ -130,12 +135,14 @@ public class GeminiAiProvider implements AiProvider {
         }
     }
 
+    /** Thời gian chờ trước lần retry: tăng gấp đôi mỗi lần, cộng thêm một khoảng ngẫu nhiên. */
     private Duration backoff(int attempt) {
         long base = cfg.retryBaseDelay().toMillis() << (attempt - 1);
         long jitter = ThreadLocalRandom.current().nextLong(base / 2 + 1);
         return Duration.ofMillis(base + jitter);
     }
 
+    /** Lỗi có phải do hết thời gian chờ không (xét cả các nguyên nhân lồng bên trong). */
     private static boolean isTimeout(Throwable t) {
         for (Throwable c = t; c != null; c = c.getCause()) {
             if (c instanceof HttpTimeoutException || c instanceof SocketTimeoutException) return true;
@@ -143,6 +150,7 @@ public class GeminiAiProvider implements AiProvider {
         return false;
     }
 
+    /** Dựng body JSON gửi Gemini: chỉ dẫn hệ thống, các khối dữ liệu, giới hạn token và yêu cầu trả JSON. */
     String buildBody(AiRequest r) {
         ObjectNode root = mapper.createObjectNode();
         root.putObject("systemInstruction").putArray("parts").addObject().put("text", r.systemInstruction());
@@ -157,6 +165,7 @@ public class GeminiAiProvider implements AiProvider {
         return mapper.writeValueAsString(root);
     }
 
+    /** Đọc phản hồi Gemini: lấy văn bản kết quả và số token đã dùng; sai cấu trúc thì AI_RESPONSE_INVALID. */
     private AiResponse parse(AiRequest request, String raw, long latencyMs) {
         JsonNode root;
         try {
@@ -182,6 +191,7 @@ public class GeminiAiProvider implements AiProvider {
                 latencyMs, clock.instant());
     }
 
+    /** Bỏ dấu / ở cuối URL. */
     private static String trimSlash(String s) {
         return s.endsWith("/") ? s.substring(0, s.length() - 1) : s;
     }

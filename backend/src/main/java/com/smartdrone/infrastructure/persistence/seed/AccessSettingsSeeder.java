@@ -42,12 +42,20 @@ public class AccessSettingsSeeder implements CommandLineRunner {
         this.clock = clock;
     }
 
+    /**
+     * Mỗi lần khởi động: thêm quyền còn thiếu, gán quyền mặc định cho vai trò (chỉ lần đầu) và tạo cấu hình mặc định.
+     */
     @Override
     @Transactional
     public void run(String... args) {
+        // Nhãn quyền luôn theo danh mục trong code (admin không sửa được nhãn), nên làm mới cả dòng đã có:
+        // DB cũ lưu cột varchar làm tiếng Việt thành dấu '?'.
         for (PermissionCatalog.Def d : PermissionCatalog.ALL) {
-            if (!permissions.existsById(d.code())) {
+            var existing = permissions.findById(d.code());
+            if (existing.isEmpty()) {
                 permissions.save(new Permission(d.code(), d.group(), d.label()));
+            } else if (existing.get().relabel(d.group(), d.label())) {
+                permissions.save(existing.get());
             }
         }
         List<Permission> all = permissions.findAll();
@@ -75,10 +83,14 @@ public class AccessSettingsSeeder implements CommandLineRunner {
         }
         roles.saveAll(withPerms);
 
+        // Giá trị cấu hình do admin chỉnh thì giữ nguyên; chỉ mô tả (theo code) được làm mới.
         for (SettingDefinitions.Def d : SettingDefinitions.ALL) {
-            if (!settings.existsById(d.key())) {
+            var existing = settings.findById(d.key());
+            if (existing.isEmpty()) {
                 settings.save(new SystemSetting(d.key(), d.defaultValue(), d.type(), d.description(),
                         null, clock.instant()));
+            } else if (existing.get().redescribe(d.description())) {
+                settings.save(existing.get());
             }
         }
     }

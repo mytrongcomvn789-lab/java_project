@@ -28,6 +28,7 @@ public class OrderTrackingController {
     private final OrderTrackingService service;
     public OrderTrackingController(OrderTrackingService service) { this.service = service; }
 
+    /** GET /v1/orders/{id}/tracking: tiến trình giao, vị trí drone, ETA và lịch sử trạng thái của đơn. */
     @GetMapping("/orders/{id}/tracking")
     @Operation(summary = "Timeline (tăng dần theo orderVersion), hai trạm kèm toạ độ, thao tác được phép; ngoài phạm vi → 404")
     public ResponseEntity<TrackingView> tracking(JwtAuthenticationToken auth, @PathVariable UUID id) {
@@ -36,6 +37,7 @@ public class OrderTrackingController {
                 .eTag(IfMatchVersion.format(view.version())).body(view);
     }
 
+    /** Lấy vai trò từ quyền ROLE_* của token; không có thì trả 403. */
     private static RoleName roleOf(JwtAuthenticationToken auth) {
         return auth.getAuthorities().stream().map(a -> a.getAuthority())
                 .filter(a -> a.startsWith("ROLE_")).map(a -> RoleName.valueOf(a.substring(5)))

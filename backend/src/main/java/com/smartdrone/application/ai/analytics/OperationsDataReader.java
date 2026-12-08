@@ -17,6 +17,7 @@ public class OperationsDataReader {
     public OperationsDataReader(StatisticsService statistics, Clock clock) {
         this.statistics = statistics; this.clock = clock;
     }
+    /** Đọc số liệu thống kê (tổng hợp, theo ngày, tải trạm) trong phạm vi được phân công để phân tích. */
     @Transactional(readOnly = true)
     public OperationsDataset read(UUID actor, LocalDate from, LocalDate to, DateBasis basis, UUID station) {
         var period = statistics.period(from, to, basis, station);

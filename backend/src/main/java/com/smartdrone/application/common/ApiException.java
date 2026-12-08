@@ -11,16 +11,19 @@ public class ApiException extends RuntimeException {
     private final HttpStatus status;
     private final ErrorCode errorCode; // null nếu dùng constructor (HttpStatus, String)
 
+    /** Lỗi nghiệp vụ chỉ có HTTP status và thông báo (không có mã ErrorCode). */
     public ApiException(HttpStatus status, String message) {
         super(message);
         this.status = status;
         this.errorCode = null;
     }
 
+    /** Lỗi nghiệp vụ theo mã ErrorCode, dùng thông báo mặc định của mã. */
     public ApiException(ErrorCode errorCode) {
         this(errorCode, errorCode.getDefaultMessage());
     }
 
+    /** Lỗi nghiệp vụ theo mã ErrorCode với thông báo riêng. */
     public ApiException(ErrorCode errorCode, String message) {
         super(message);
         this.status = errorCode.getStatus();

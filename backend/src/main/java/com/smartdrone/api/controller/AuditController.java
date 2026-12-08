@@ -29,6 +29,10 @@ public class AuditController {
         this.service = service;
     }
 
+    /**
+     * GET /v1/audit-events: tra cứu nhật ký thao tác theo hành động, người làm, đối tượng và khoảng thời gian, có phân
+     * trang.
+     */
     @GetMapping("/audit-events")
     @Operation(summary = "Admin tra cứu audit log (mới nhất trước; page từ 1, pageSize tối đa 100)",
             description = "Lọc tùy chọn theo action, actorId, targetType, targetId và khoảng thời gian [from, to) "

@@ -57,11 +57,13 @@ public class OrderDeliveryProgressService {
         this.stations = stations; this.transitions = transitions; this.events = events;
     }
 
+    /** Nhân viên trạm gửi xác nhận đơn đã xuất phát (PREPARING → IN_TRANSIT). */
     @Transactional
     public OrderDetail dispatch(UUID actor, UUID orderId, long version, DeliveryProgressRequest request) {
         return dispatchAs(actor, RoleName.STATION_OPERATOR, orderId, version, request);
     }
 
+    /** Nhân viên trạm nhận xác nhận đơn đã tới nơi (IN_TRANSIT → AWAITING_PICKUP). */
     @Transactional
     public OrderDetail arrive(UUID actor, UUID orderId, long version, DeliveryProgressRequest request) {
         return arriveAs(actor, RoleName.STATION_OPERATOR, orderId, version, request);
@@ -73,11 +75,19 @@ public class OrderDeliveryProgressService {
         return advance(actor, role, orderId, version, request, OrderAction.DISPATCH, OrderStatus.PREPARING, true);
     }
 
+    /**
+     * Xác nhận đơn đã tới trạm nhận với vai trò cụ thể (nhân viên trạm, hoặc điều phối viên khi thao tác cả chuyến
+     * bay).
+     */
     @Transactional
     public OrderDetail arriveAs(UUID actor, RoleName role, UUID orderId, long version, DeliveryProgressRequest request) {
         return advance(actor, role, orderId, version, request, OrderAction.ARRIVE, OrderStatus.IN_TRANSIT, false);
     }
 
+    /**
+     * Bước chung cho khởi hành/đến nơi: kiểm tra vai trò, phạm vi trạm, phiên bản và lần giao rồi chuyển trạng thái,
+     * báo cho điều phối drone.
+     */
     private OrderDetail advance(UUID actor, RoleName role, UUID orderId, long version, DeliveryProgressRequest request,
             OrderAction action, OrderStatus expected, boolean pickupEnd) {
         if (role != RoleName.STATION_OPERATOR && role != RoleName.DISPATCHER) throw new ApiException(ErrorCode.FORBIDDEN);
@@ -107,6 +117,7 @@ public class OrderDeliveryProgressService {
                 entries.stream().map(StatusHistoryView::from).toList());
     }
 
+    /** Điều kiện lọc đơn thuộc trạm được phân công ở đầu gửi (pickupEnd) hoặc đầu nhận. */
     private Specification<Order> atEnd(UUID actor, RoleName role, boolean pickupEnd) {
         var ids = stations.stationIdsFor(actor, role);
         String column = pickupEnd ? "pickupStationId" : "dropoffStationId";
@@ -129,6 +140,7 @@ public class OrderDeliveryProgressService {
         return attempt;
     }
 
+    /** Chuẩn hóa ghi chú: rỗng thì null, quá 500 ký tự thì báo lỗi. */
     private static String note(DeliveryProgressRequest request) {
         if (request == null || request.note() == null || request.note().isBlank()) return null;
         if (request.note().length() > 500) {
@@ -137,6 +149,7 @@ public class OrderDeliveryProgressService {
         return request.note().strip();
     }
 
+    /** Lỗi khi lần giao không còn hiệu lực hoặc không khớp lịch của đơn. */
     private static ApiException invalidAttempt() {
         return new ApiException(ErrorCode.INVALID_STATE_TRANSITION,
                 "Lần giao không còn hiệu lực hoặc chưa khớp lịch của đơn. Hãy tải lại và kiểm tra với điều phối viên.");

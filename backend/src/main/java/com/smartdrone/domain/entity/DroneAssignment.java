@@ -100,6 +100,10 @@ public class DroneAssignment {
         this.updatedAt = now;
     }
 
+    /**
+     * Ghi kế hoạch bay: drone, trạm xuất phát, thiết bị sạc đặt trước, quãng đường, pin tiêu hao, giờ đi/đến và lý do
+     * chờ.
+     */
     public void applyPlan(UUID droneId, UUID originStationId, UUID reservedChargerId, double repositionKm,
             double flightKm, int consumptionPercent, int batteryAtDeparture, Instant departure, Instant arrival,
             long waitMinutes, String waitReason, Instant now) {
@@ -117,15 +121,20 @@ public class DroneAssignment {
         this.updatedAt = now;
     }
 
+    /** Gắn phân công vào một chuyến bay (các đơn cùng chuyến có chung flightId). */
     public void joinFlight(UUID flightId) { this.flightId = flightId; }
 
     /** Khóa nhóm chuyến: flightId, hoặc id của chính phân công với dữ liệu cũ chưa có chuyến. */
     public UUID flightKey() { return flightId != null ? flightId : id; }
 
+    /** Đánh dấu drone đã cất cánh cùng đơn này. */
     public void markInFlight(Instant now) { this.status = AssignmentStatus.IN_FLIGHT; this.updatedAt = now; }
+    /** Đánh dấu chuyến đã đến nơi, phân công hoàn tất. */
     public void complete(Instant now) { this.status = AssignmentStatus.COMPLETED; this.updatedAt = now; }
+    /** Hủy phân công (đơn không còn chờ bay, hoặc không còn drone phù hợp). */
     public void cancel(Instant now) { this.status = AssignmentStatus.CANCELLED; this.updatedAt = now; }
 
+    /** Phân công còn hiệu lực: đang chờ bay hoặc đang bay. */
     public boolean isActive() {
         return status == AssignmentStatus.ASSIGNED || status == AssignmentStatus.IN_FLIGHT;
     }

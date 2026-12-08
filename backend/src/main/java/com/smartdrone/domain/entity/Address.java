@@ -44,6 +44,7 @@ public class Address {
         this.updatedAt = now;
     }
 
+    /** Cập nhật toàn bộ nội dung địa chỉ (nhãn, người nhận, số điện thoại, địa chỉ, tọa độ). */
     public void update(String label, String recipientName, String phone, String addressLine,
                        double latitude, double longitude, Instant now) {
         this.label = label;
@@ -55,6 +56,7 @@ public class Address {
         this.updatedAt = now;
     }
 
+    /** Xóa mềm địa chỉ: ẩn khỏi sổ địa chỉ nhưng giữ lại bản ghi. */
     public void archive(Instant now) { deleted = true; updatedAt = now; }
     public UUID getId() { return id; }
     public String getLabel() { return label; }

@@ -21,6 +21,7 @@ public enum AiTask {
         this.allowedRoles = allowedRoles;
     }
 
+    /** Vai trò này có được dùng tác vụ AI này không. */
     public boolean isAllowedFor(RoleName role) {
         return allowedRoles.contains(role);
     }

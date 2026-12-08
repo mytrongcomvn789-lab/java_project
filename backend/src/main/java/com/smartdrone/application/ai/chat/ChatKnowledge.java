@@ -27,6 +27,7 @@ public class ChatKnowledge {
         this.pkg = pkg; this.schedule = schedule; this.pickup = pickup;
     }
 
+    /** Danh sách nguồn quy tắc mà trợ lý dựa vào (để hiển thị nguồn cho khách). */
     public List<Source> sources() {
         return List.of(
             new Source("scope", "Phạm vi dữ liệu khách hàng", "OrderQueryService.get"),
@@ -36,6 +37,7 @@ public class ChatKnowledge {
             new Source("pickup", "Mã nhận hàng cần máy chủ xác minh", "PickupChallengeService"));
     }
 
+    /** Khối dữ liệu quy tắc chức năng đã kiểm chứng (giới hạn kiện, khung giờ, mã nhận hàng...) gửi kèm cho AI. */
     public AiDataBlock block() {
         return new AiDataBlock("verified_functional_rules", """
             Nguồn: %s, chỉ các quy tắc chức năng đã triển khai.
@@ -78,10 +80,12 @@ public class ChatKnowledge {
                 pickup.otpDigits(), pickup.challengeTtl().toMinutes(), pickup.maxFailedAttempts()));
     }
 
+    /** Đổi gram sang chuỗi kg. */
     private static String kg(int grams) {
         return num(grams / 1000.0) + " kg";
     }
 
+    /** In số gọn: số nguyên thì bỏ phần .0. */
     private static String num(double value) {
         return value == Math.rint(value) ? String.valueOf((long) value) : String.valueOf(value);
     }

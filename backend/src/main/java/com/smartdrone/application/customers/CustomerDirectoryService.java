@@ -40,6 +40,7 @@ public class CustomerDirectoryService {
 
     public record CustomerView(UUID id, String email, String fullName, String phone,
                                boolean enabled, Instant createdAt) {
+        /** Dựng dữ liệu khách hàng trả về từ entity người dùng. */
         static CustomerView from(User user) {
             return new CustomerView(user.getId(), user.getEmail(), user.getFullName(),
                     user.getPhone(), user.isEnabled(), user.getCreatedAt());
@@ -52,12 +53,14 @@ public class CustomerDirectoryService {
             @NotBlank @Size(max = 150) String fullName,
             @NotNull @Pattern(regexp = "^$|^\\+?[0-9]{9,15}$", message = "Số điện thoại không hợp lệ")
             String phone) {
+        /** Từ chối mọi trường JSON lạ để client không gửi nhầm dữ liệu mà tưởng đã được xử lý. */
         @JsonAnySetter
         public void rejectUnknown(String name, Object value) {
             throw new IllegalArgumentException("Thuộc tính không được hỗ trợ");
         }
     }
 
+    /** Tìm khách hàng theo tên/email/số điện thoại, mới nhất trước, có phân trang. */
     @Transactional(readOnly = true)
     public CustomerPage list(String search, int page, int pageSize) {
         if (page < 1 || pageSize < 1 || pageSize > 100) {
@@ -81,6 +84,7 @@ public class CustomerDirectoryService {
                 pageSize, result.getTotalElements());
     }
 
+    /** Điều phối viên sửa họ tên, số điện thoại của khách và ghi audit. */
     @Transactional
     public CustomerView update(UUID actorId, UUID customerId, UpdateCustomerRequest request) {
         User customer = users.findWithRoleById(customerId)
@@ -97,6 +101,7 @@ public class CustomerDirectoryService {
         return CustomerView.from(customer);
     }
 
+    /** Thoát ký tự đặc biệt của LIKE (\, %, _) để tìm kiếm đúng chữ người dùng nhập. */
     private static String escapeLike(String value) {
         return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }

@@ -20,12 +20,14 @@ public class PricingController {
     private final PricingService pricing;
     public PricingController(PricingService pricing) { this.pricing = pricing; }
     public record PolicyView(long revision, long baseFee, long mediumFee, long bulkyFee, long perKmFee) {
+        /** Đổi entity bảng giá thành dữ liệu trả về cho client. */
         static PolicyView from(PricingPolicy p) {
             return new PolicyView(p.getRevision(), p.getBaseFee(), p.getMediumFee(),
                     p.getBulkyFee(), p.getPerKmFee());
         }
     }
     public record UpdatePolicy(@Min(0) long baseFee, @Min(0) long mediumFee,
+    /** GET /v1/pricing/policy: bảng giá cước đang áp dụng. */
                                @Min(0) long bulkyFee, @Min(0) long perKmFee) { }
     @GetMapping("/policy")
     @PreAuthorize("isAuthenticated()")
@@ -33,12 +35,14 @@ public class PricingController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(PolicyView.from(pricing.currentPolicy()));
     }
+    /** GET /v1/pricing/station-distances: khoảng cách giữa các cặp trạm dùng để tính giá. */
     @GetMapping("/station-distances")
     @PreAuthorize("hasAnyRole('DISPATCHER','LOGISTICS_MANAGER','SYSTEM_ADMIN')")
     public ResponseEntity<List<PricingService.StationDistance>> stationDistances() {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(pricing.stationDistances());
     }
 
+    /** PUT /v1/pricing/policy: quản trị viên cập nhật bảng giá cước. */
     @PutMapping("/policy")
     @PreAuthorize("hasRole('SYSTEM_ADMIN')")
     public ResponseEntity<PolicyView> update(@Valid @RequestBody UpdatePolicy request) {

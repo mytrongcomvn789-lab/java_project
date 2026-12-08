@@ -34,18 +34,21 @@ public class IntegrationController {
         this.service = service;
     }
 
+    /** GET /v1/integration/orders/{id}/status: hệ thống ngoài (API key, scope ORDERS_READ) tra trạng thái đơn. */
     @GetMapping("/orders/{id}/status")
     @Operation(summary = "Trạng thái đơn hàng (tối thiểu, không có thông tin người nhận) — cần scope ORDERS_READ")
     public ResponseEntity<IntegrationOrderStatus> orderStatus(@PathVariable UUID id) {
         return noStore(service.orderStatus(id));
     }
 
+    /** GET /v1/integration/stations: hệ thống ngoài (API key, scope STATIONS_READ) lấy danh sách trạm. */
     @GetMapping("/stations")
     @Operation(summary = "Danh sách trạm — cần scope STATIONS_READ")
     public ResponseEntity<List<IntegrationStationView>> stations() {
         return noStore(service.stations());
     }
 
+    /** Trả 200 kèm Cache-Control: no-cache. */
     private static <T> ResponseEntity<T> noStore(T value) {
         return ResponseEntity.ok().cacheControl(CacheControl.noCache()).body(value);
     }

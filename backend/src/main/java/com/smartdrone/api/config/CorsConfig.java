@@ -12,6 +12,7 @@ public class CorsConfig implements WebMvcConfigurer {
     @Value("${app.cors.allowed-origins}")
     private String[] allowedOrigins;
 
+    /** Cho phép web ở các origin đã cấu hình gọi mọi API REST với các method thông dụng. */
     @Override
     public void addCorsMappings(CorsRegistry registry) {
         registry.addMapping("/**")

@@ -34,6 +34,10 @@ public class ApiKeyAuthenticator {
         this.clock = clock;
     }
 
+    /**
+     * Xác thực header API key dạng "id.secret": tìm khóa theo id, so băm secret hằng thời gian, kiểm hạn và giới hạn
+     * tần suất.
+     */
     @Transactional
     public Authenticated authenticate(String header) {
         int dot = header == null ? -1 : header.indexOf('.');
@@ -71,6 +75,7 @@ public class ApiKeyAuthenticator {
         public Failure failure() { return failure; }
     }
 
+    /** Lỗi xác thực API key kèm loại lỗi cụ thể (để ghi log). */
     private static ApiKeyAuthException failure(Failure f) {
         return new ApiKeyAuthException(f);
     }

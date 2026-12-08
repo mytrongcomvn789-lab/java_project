@@ -34,6 +34,7 @@ public class ProfileController {
         this.service = service;
     }
 
+    /** GET /v1/me: hồ sơ của người đang đăng nhập. */
     @GetMapping
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Xem hồ sơ của tôi")
@@ -41,6 +42,7 @@ public class ProfileController {
         return noStore(service.get(userId(auth)));
     }
 
+    /** PATCH /v1/me: sửa họ tên, số điện thoại của chính mình. */
     @PatchMapping
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Sửa họ tên / số điện thoại (không sửa email, role)")
@@ -49,6 +51,7 @@ public class ProfileController {
         return noStore(service.update(userId(auth), request));
     }
 
+    /** POST /v1/me/password: đổi mật khẩu, phải nhập đúng mật khẩu hiện tại. */
     @PostMapping("/password")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Đổi mật khẩu; đăng xuất mọi thiết bị")
@@ -58,10 +61,12 @@ public class ProfileController {
         return ResponseEntity.noContent().build();
     }
 
+    /** Lấy id người dùng từ JWT. */
     private static UUID userId(JwtAuthenticationToken auth) {
         return UUID.fromString(auth.getName());
     }
 
+    /** Trả 200 kèm Cache-Control: no-store. */
     private static <T> ResponseEntity<T> noStore(T body) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }

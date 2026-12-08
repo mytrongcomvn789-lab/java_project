@@ -17,6 +17,7 @@ public class ScheduleSlotPolicy {
         this.props = props;
     }
 
+    /** Thời điểm kết thúc của khung giờ bắt đầu tại slotStart. */
     public Instant slotEnd(Instant slotStart) {
         return slotStart.plus(props.slotLength());
     }

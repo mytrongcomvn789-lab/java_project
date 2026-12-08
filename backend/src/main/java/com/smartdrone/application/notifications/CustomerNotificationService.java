@@ -33,6 +33,7 @@ public class CustomerNotificationService {
         this.clock = clock;
     }
 
+    /** Danh sách thông báo của khách, mới nhất trước, có lọc chưa đọc và kèm số chưa đọc. */
     @Transactional(readOnly = true)
     public NotificationPage list(UUID userId, boolean unreadOnly, int page, int pageSize) {
         int p = Math.max(page, 1);
@@ -54,6 +55,7 @@ public class CustomerNotificationService {
         n.markRead(Instant.now(clock));
     }
 
+    /** Đánh dấu mọi thông báo của khách là đã đọc, trả số thông báo vừa đổi. */
     @Transactional
     public int markAllRead(UUID userId) {
         return notifications.markAllRead(userId, Instant.now(clock));

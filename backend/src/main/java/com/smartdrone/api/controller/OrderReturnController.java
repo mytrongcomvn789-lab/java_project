@@ -25,6 +25,7 @@ public class OrderReturnController {
     private final OrderReturnService service;
     public OrderReturnController(OrderReturnService service) { this.service = service; }
 
+    /** POST /v1/orders/{id}/complete-return: nhân viên trạm xác nhận đã hoàn hàng xong (RETURNED). */
     @PostMapping("/{id}/complete-return")
     @Operation(summary = "COMPLETE_RETURN: RETURNING → RETURNED; nhân viên trạm gửi; bắt buộc If-Match")
     public ResponseEntity<OrderDetail> completeReturn(JwtAuthenticationToken auth, @PathVariable UUID id,

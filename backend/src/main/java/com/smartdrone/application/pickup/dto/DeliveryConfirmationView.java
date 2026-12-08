@@ -10,6 +10,7 @@ import com.smartdrone.domain.enums.ConfirmationMethod;
 public record DeliveryConfirmationView(UUID id, UUID orderId, long orderVersion, ConfirmationMethod method,
                                        UUID confirmedBy, UUID stationId, UUID photoFileId, String note,
                                        Instant confirmedAt) {
+    /** Dựng dữ liệu bằng chứng giao hàng trả về từ entity. */
     public static DeliveryConfirmationView from(DeliveryConfirmation c) {
         return new DeliveryConfirmationView(c.getId(), c.getOrderId(), c.getOrderVersion(), c.getMethod(),
                 c.getConfirmedBy(), c.getStationId(), c.getPhotoFileId(), c.getNote(), c.getConfirmedAt());

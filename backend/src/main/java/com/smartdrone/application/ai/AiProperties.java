@@ -60,6 +60,7 @@ public record AiProperties(
             }
         }
 
+        /** Đã cấu hình khóa Gemini hay chưa. */
         public boolean hasApiKey() {
             return apiKey != null && !apiKey.isBlank();
         }

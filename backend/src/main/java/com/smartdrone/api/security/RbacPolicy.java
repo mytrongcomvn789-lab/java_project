@@ -24,10 +24,12 @@ public final class RbacPolicy {
         }
     }
 
+    /** Tạo một luật quyền: method + đường dẫn cho các vai trò nào. */
     private static Rule rule(HttpMethod method, String path, RoleName... roles) {
         return new Rule(method, path, Set.copyOf(Arrays.asList(roles)));
     }
 
+    /** Toàn bộ bảng quyền theo URL, được SecurityConfig nạp thành luật truy cập. */
     public static List<Rule> rules() {
         return RULES;
     }

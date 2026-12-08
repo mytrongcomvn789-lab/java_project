@@ -39,6 +39,7 @@ public class AiBudget {
         return new Reservation(userId, estimatedTokens, day);
     }
 
+    /** Sang ngày mới (theo múi giờ cấu hình) thì xóa toàn bộ bộ đếm token. */
     private void rollDay() {
         LocalDate today = LocalDate.now(clock.withZone(ZoneId.of(props.budget().zone())));
         if (!today.equals(day)) {
@@ -48,6 +49,7 @@ public class AiBudget {
         }
     }
 
+    /** Điều chỉnh bộ đếm theo số token thực dùng so với số đã giữ trước; khác ngày thì bỏ qua. */
     private synchronized void adjust(Reservation r, long actual) {
         if (!r.day.equals(day)) return; // đã sang ngày mới
         long delta = actual - r.reserved;

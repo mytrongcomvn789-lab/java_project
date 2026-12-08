@@ -32,6 +32,7 @@ public class SlotCapacityService {
         this.attemptRepository = attemptRepository;
     }
 
+    /** Khóa hai trạm của đơn rồi kiểm tra còn chỗ trong khung giờ; trạm không hoạt động hoặc hết chỗ thì báo lỗi. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void lockAndCheck(UUID pickupStationId, UUID dropoffStationId, Instant slotStart, Instant slotEnd) {
         // Trạm gửi trùng trạm nhận thì chỉ chiếm 1 chỗ.

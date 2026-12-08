@@ -12,6 +12,7 @@ import com.smartdrone.domain.enums.OrderStatus;
 public final class OrderSpecs {
     private OrderSpecs() { }
 
+    /** Điều kiện truy vấn giới hạn đơn theo phạm vi (chủ đơn, trạm được phân công, hoặc không gì cả). */
     public static Specification<Order> inScope(OrderScope scope) {
         return switch (scope) {
             case OrderScope.Own own ->
@@ -28,6 +29,7 @@ public final class OrderSpecs {
         };
     }
 
+    /** Điều kiện lọc theo id đơn. */
     public static Specification<Order> hasId(UUID id) {
         return (root, q, cb) -> cb.equal(root.get("id"), id);
     }
@@ -44,15 +46,18 @@ public final class OrderSpecs {
         return Specification.allOf(parts);
     }
 
+    /** Điều kiện lọc theo trạng thái đơn. */
     private static Specification<Order> hasStatus(OrderStatus s) {
         return (root, q, cb) -> cb.equal(root.get("status"), s);
     }
+    /** Điều kiện lọc đơn tạo từ thời điểm này trở đi. */
     private static Specification<Order> createdFrom(Instant from) {
         return (root, q, cb) -> cb.greaterThanOrEqualTo(root.get("createdAt"), from);
     }
     private static Specification<Order> createdBefore(Instant to) { // "to" là mốc loại trừ
         return (root, q, cb) -> cb.lessThan(root.get("createdAt"), to);
     }
+    /** Điều kiện lọc đơn liên quan một trạm: là trạm gửi/nhận, hoặc là trạm gợi ý của đơn còn chờ duyệt. */
     private static Specification<Order> atStation(UUID stationId) {
         return (root, q, cb) -> cb.or(cb.equal(root.get("pickupStationId"), stationId),
                                       cb.equal(root.get("dropoffStationId"), stationId),

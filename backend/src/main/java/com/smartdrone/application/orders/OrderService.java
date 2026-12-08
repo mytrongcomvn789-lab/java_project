@@ -114,6 +114,7 @@ public class OrderService {
     }
 
     
+    /** Tìm đơn đã tạo với cùng Idempotency-Key: khác nội dung thì 409, cùng nội dung thì trả lại đơn cũ. */
     private Optional<OrderCreation> findReplay(UUID customerId, String key, String hash) {
         return idempotency.findByUserIdAndIdemKey(customerId, key).map(record -> {
             if (!record.getRequestHash().equals(hash)) {
@@ -132,6 +133,7 @@ public class OrderService {
         return view(load(customerId, orderId));
     }
 
+    /** Khách sửa đơn khi còn chờ duyệt: kiểm tra phiên bản, tính lại trạm gợi ý, gói hàng và giá. */
     @PreAuthorize("hasRole('CUSTOMER')")
     @Transactional
     public OrderView update(UUID customerId, UUID orderId, long expectedVersion, OrderRequest request) {
@@ -154,6 +156,7 @@ public class OrderService {
         return OrderView.from(order, pkg);
     }
 
+    /** Khách hủy đơn của mình qua state machine (chỉ khi còn PENDING). */
     @PreAuthorize("hasRole('CUSTOMER')")
     @Transactional
     public OrderView cancel(UUID customerId, UUID orderId, long expectedVersion) {
@@ -163,6 +166,7 @@ public class OrderService {
         return view(order);
     }
 
+    /** Khách đồng ý giá mới do điều phối đề xuất, ghi audit. */
     @PreAuthorize("hasRole('CUSTOMER')")
     @Transactional
     public OrderView acceptPrice(UUID customerId, UUID orderId, long expectedVersion) {
@@ -184,6 +188,7 @@ public class OrderService {
                 .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND));
     }
 
+    /** Dựng dữ liệu trả về của đơn kèm gói hàng. */
     private OrderView view(Order order) {
         return OrderView.from(order, packages.findByOrderId(order.getId()).orElse(null));
     }
@@ -191,18 +196,21 @@ public class OrderService {
     private record Prepared(PickupSnapshot pickup, RecipientSnapshot recipient,
                             StationSuggestionService.Route route) { }
 
+    /** Báo giá cho nội dung đơn trước khi tạo, không lưu gì. */
     @PreAuthorize("hasRole('CUSTOMER')")
     @Transactional(readOnly = true)
     public PriceQuote preview(UUID customerId, OrderRequest request) {
         return price(prepare(customerId, request), request);
     }
 
+    /** Tính giá từ tọa độ lấy hàng, nơi nhận, cặp trạm gợi ý và thông tin kiện. */
     private PriceQuote price(Prepared p, OrderRequest request) {
         return pricing.quote(p.pickup().getLatitude(), p.pickup().getLongitude(),
                 p.recipient().getLatitude(), p.recipient().getLongitude(),
                 p.route().pickupStationId(), p.route().dropoffStationId(), request.packageInfo());
     }
 
+    /** Chuẩn bị dữ liệu tạo/sửa đơn: kiểm tra kiện, chụp lại hai địa chỉ và chọn cặp trạm gợi ý gần nhất. */
     private Prepared prepare(UUID customerId, OrderRequest request) {
         packages.validate(request.packageInfo());
         AddressView from = addresses.snapshotForOrder(customerId, request.pickupAddressId());
@@ -216,6 +224,7 @@ public class OrderService {
                 route);
     }
 
+    /** Ghi đơn xuống DB ngay; xung đột phiên bản thì trả 412 VERSION_CONFLICT. */
     private void flushOrder(Order order) {
         try {
             orders.saveAndFlush(order);

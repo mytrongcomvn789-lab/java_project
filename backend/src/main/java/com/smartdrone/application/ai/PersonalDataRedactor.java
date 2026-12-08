@@ -16,6 +16,10 @@ public final class PersonalDataRedactor {
     private static final Pattern PHONE = Pattern.compile("(?<![\\w])\\+?\\d[\\d\\s().-]{6,}\\d");
     private static final Pattern LONG_DIGITS = Pattern.compile("\\d{5,}");
 
+    /**
+     * Che token, JWT, chuỗi giống API key; nếu không cho gửi dữ liệu cá nhân thì che thêm email, số điện thoại, dãy số
+     * dài.
+     */
     public static String redact(String text, boolean keepPersonalData) {
         if (text == null || text.isEmpty()) return "";
         String s = BEARER.matcher(text).replaceAll("[token]");

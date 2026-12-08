@@ -32,24 +32,28 @@ public class AuthController {
         this.authService = authService;
     }
 
+    /** POST /v1/auth/register: đăng ký tài khoản khách hàng mới, trả 201 kèm hồ sơ. */
     @Operation(summary = "Đăng ký tài khoản khách hàng (role luôn là CUSTOMER)")
     @PostMapping("/register")
     public ResponseEntity<UserProfile> register(@Valid @RequestBody RegisterRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
     }
 
+    /** POST /v1/auth/login: đăng nhập bằng email và mật khẩu, trả access token và refresh token. */
     @Operation(summary = "Đăng nhập, nhận access token và refresh token")
     @PostMapping("/login")
     public ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
         return noStore(authService.login(request));
     }
 
+    /** POST /v1/auth/refresh: đổi refresh token lấy cặp token mới (token cũ bị thu hồi). */
     @Operation(summary = "Đổi refresh token lấy cặp token mới (token cũ bị thu hồi)")
     @PostMapping("/refresh")
     public ResponseEntity<TokenResponse> refresh(@Valid @RequestBody RefreshRequest request) {
         return noStore(authService.refresh(request));
     }
 
+    /** POST /v1/auth/logout: thu hồi refresh token đang dùng, trả 204. */
     @Operation(summary = "Đăng xuất thiết bị hiện tại (thu hồi refresh token)")
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(@Valid @RequestBody RefreshRequest request) {

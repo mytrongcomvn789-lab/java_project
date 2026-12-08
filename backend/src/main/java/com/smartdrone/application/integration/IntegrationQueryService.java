@@ -29,6 +29,7 @@ public class IntegrationQueryService {
         this.stations = stations;
     }
 
+    /** Trạng thái hiện tại của một đơn cho hệ thống ngoài (không kèm dữ liệu cá nhân). */
     @Transactional(readOnly = true)
     public IntegrationOrderStatus orderStatus(UUID orderId) {
         Order order = orders.findById(orderId).orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND));
@@ -36,6 +37,7 @@ public class IntegrationQueryService {
                 order.getStatus().isTerminal(), order.getUpdatedAt());
     }
 
+    /** Danh sách trạm (tên, tọa độ, trạng thái) cho hệ thống ngoài. */
     @Transactional(readOnly = true)
     public List<IntegrationStationView> stations() {
         return stations.findAll().stream()

@@ -7,6 +7,7 @@ public record NotificationRealtimeEvent(int schemaVersion, String type, Notifica
     public static final int SCHEMA_VERSION = 1;
     public static final String TYPE_CREATED = "NOTIFICATION_CREATED";
 
+    /** Gói tin "có thông báo mới" gửi qua WebSocket. */
     public static NotificationRealtimeEvent created(NotificationView view) {
         return new NotificationRealtimeEvent(SCHEMA_VERSION, TYPE_CREATED, view);
     }

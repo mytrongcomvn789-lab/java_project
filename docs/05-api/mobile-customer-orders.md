@@ -126,7 +126,7 @@ Dữ liệu demo dùng giá trị giả; không đưa mật khẩu hay khóa th�
    $env:MINIO_PUBLIC_ENDPOINT = 'http://10.0.2.2:9000'
    mvn spring-boot:run
    ```
-3. Cần ít nhất 2 trạm `ACTIVE` (`GET /v1/stations`; dữ liệu mẫu ở `backend/scripts/3.2-station-sample-data.sql`).
+3. Cần ít nhất 2 trạm `ACTIVE` (`GET /v1/stations`; dữ liệu mẫu: profile `wards` hoặc `backend/scripts/3.2-hcm-ward-stations.sql`).
 4. Đăng ký hai tài khoản khách bằng `POST /v1/auth/register` (nhóm `business-v1` trên Swagger).
 5. Mở emulator và chạy app:
    ```powershell

@@ -32,6 +32,10 @@ public final class TransitionRules {
 
     private TransitionRules() { } // chỉ chứa hàm static, không cho tạo đối tượng
 
+    /**
+     * Khai báo toàn bộ cạnh chuyển trạng thái của đơn: từ trạng thái nào, hành động gì, sang đâu, vai trò nào, cần dữ
+     * liệu gì.
+     */
     private static List<TransitionRule> buildRules() {
         List<TransitionRule> r = new ArrayList<>();
 

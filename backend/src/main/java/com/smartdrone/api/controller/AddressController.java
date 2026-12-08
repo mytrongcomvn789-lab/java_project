@@ -23,6 +23,7 @@ public class AddressController {
     private final AddressService service;
     public AddressController(AddressService service) { this.service = service; }
 
+    /** GET /v1/addresses: danh sách địa chỉ của khách đang đăng nhập, có phân trang. */
     @GetMapping
     @Operation(summary = "Danh sách địa chỉ của tôi, có phân trang")
     public ResponseEntity<AddressPage> list(JwtAuthenticationToken auth,
@@ -31,6 +32,7 @@ public class AddressController {
                 .body(service.list(userId(auth), page, pageSize));
     }
 
+    /** POST /v1/addresses: thêm địa chỉ mới cho khách, trả 201 kèm header Location. */
     @PostMapping
     @Operation(summary = "Thêm địa chỉ của tôi")
     public ResponseEntity<AddressView> create(JwtAuthenticationToken auth, @Valid @RequestBody AddressInput input) {
@@ -40,6 +42,7 @@ public class AddressController {
         return ResponseEntity.created(location).cacheControl(CacheControl.noStore()).body(result);
     }
 
+    /** PUT /v1/addresses/{id}: sửa địa chỉ của chính khách. */
     @PutMapping("/{id}")
     @Operation(summary = "Thay thế địa chỉ của tôi")
     public ResponseEntity<AddressView> update(JwtAuthenticationToken auth, @PathVariable UUID id,
@@ -48,11 +51,13 @@ public class AddressController {
                 .body(service.update(userId(auth), id, input));
     }
 
+    /** DELETE /v1/addresses/{id}: xóa địa chỉ của chính khách, trả 204. */
     @DeleteMapping("/{id}")
     @Operation(summary = "Xóa địa chỉ khỏi sổ; giữ dữ liệu tham chiếu lịch sử")
     public ResponseEntity<Void> delete(JwtAuthenticationToken auth, @PathVariable UUID id) {
         service.delete(userId(auth), id);
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
+    /** Lấy id người dùng từ JWT. */
     private static UUID userId(JwtAuthenticationToken auth) { return UUID.fromString(auth.getName()); }
 }

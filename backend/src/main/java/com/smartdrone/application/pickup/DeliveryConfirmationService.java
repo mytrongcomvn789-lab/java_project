@@ -80,6 +80,10 @@ public class DeliveryConfirmationService {
         this.clock = clock;
     }
 
+    /**
+     * Xác nhận giao hàng tại trạm nhận: kiểm tra mã OTP/QR, ảnh xác nhận, lần giao, rồi chuyển đơn sang DELIVERED; gửi
+     * lại cùng nội dung thì trả kết quả cũ.
+     */
     @Transactional
     public Result confirm(UUID actor, UUID orderId, long version, ConfirmDeliveryRequest req) {
         String note = validate(req);
@@ -144,10 +148,14 @@ public class DeliveryConfirmationService {
         return req.note() == null || req.note().isBlank() ? null : req.note().strip();
     }
 
+    /** Mã khách đưa (OTP hoặc QR) có khớp với mã nhận hàng không. */
     private boolean credentialMatches(PickupChallenge c, ConfirmDeliveryRequest req) {
         return req.hasOtp() ? codec.matchesOtp(c, req.otp().strip()) : codec.matchesQr(c, req.qrToken().strip());
     }
 
+    /**
+     * Lấy mã nhận hàng mới nhất của đơn và kiểm tra còn dùng được (chưa dùng, chưa khóa, chưa hết hạn, đúng lần giao).
+     */
     private PickupChallenge usableChallenge(Order order, DeliveryAttempt attempt, Instant now) {
         PickupChallenge c = challenges.findFirstByOrderIdOrderBySequenceNoDesc(order.getId())
                 .orElseThrow(() -> new ApiException(ErrorCode.PICKUP_CODE_INVALID,
@@ -168,6 +176,9 @@ public class DeliveryConfirmationService {
         return c;
     }
 
+    /**
+     * Ghi nhận một lần nhập sai (giữ lại kể cả khi rollback) và trả lỗi kèm số lần thử còn lại, hết lượt thì khóa mã.
+     */
     private ApiException wrongCode(PickupChallenge c) {
         int failed = failures.record(c.getId(), props.maxFailedAttempts()); // REQUIRES_NEW, được giữ khi rollback
         int left = props.maxFailedAttempts() - failed;
@@ -177,6 +188,7 @@ public class DeliveryConfirmationService {
                         "Mã nhận hàng không đúng. Còn " + left + " lần thử");
     }
 
+    /** Xử lý gửi lại sau khi đã giao thành công: cùng người, cùng ảnh, cùng mã thì trả lại kết quả cũ. */
     private Result replay(Order order, UUID actor, ConfirmDeliveryRequest req) {
         ApiException delivered = new ApiException(ErrorCode.INVALID_STATE_TRANSITION, "Đơn đã được giao");
         var saved = confirmations.findByOrderId(order.getId())
@@ -187,6 +199,7 @@ public class DeliveryConfirmationService {
         return new Result(DeliveryConfirmationView.from(saved), true);
     }
 
+    /** Lần giao đang hiệu lực của đơn, phải khớp với lần lên lịch gần nhất. */
     private DeliveryAttempt currentAttempt(Order order) {
         var active = attempts.findByOrderIdOrderByAttemptNoAsc(order.getId()).stream()
                 .filter(a -> a.getStatus() == AttemptStatus.ACTIVE).toList();
@@ -202,11 +215,13 @@ public class DeliveryConfirmationService {
         return attempt;
     }
 
+    /** Điều kiện lọc đơn có trạm nhận thuộc trạm được phân công của nhân viên. */
     private Specification<Order> dropoffScope(UUID actor) {
         var ids = stations.stationIdsFor(actor, RoleName.STATION_OPERATOR);
         return (root, q, cb) -> ids.isEmpty() ? cb.disjunction() : root.get("dropoffStationId").in(ids);
     }
 
+    /** Lỗi khi lần giao không còn hiệu lực hoặc không khớp lịch của đơn. */
     private static ApiException invalidAttempt() {
         return new ApiException(ErrorCode.INVALID_STATE_TRANSITION,
                 "Lần giao không còn hiệu lực hoặc chưa khớp lịch của đơn. Hãy tải lại và kiểm tra với điều phối viên.");

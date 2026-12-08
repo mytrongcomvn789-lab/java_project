@@ -21,6 +21,7 @@ public class OrderRealtimePublisher {
         this.messaging = messaging;
     }
 
+    /** Sau khi transaction commit, đẩy sự kiện đổi trạng thái vào kênh của đơn; lỗi chỉ ghi log. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onOrderStatusChanged(OrderStatusChanged changed) {
         try {

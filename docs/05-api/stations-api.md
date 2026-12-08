@@ -57,8 +57,8 @@ hiện tại không đổi gì và không ghi thêm. Script: `backend/scripts/4.
 
 Mặc định backend dùng Microsoft SQL Server (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD` có thể
 ghi đè). Docker Compose tạo database `smartdrone`. DDL có tại
-`backend/scripts/3.2-stations.sql`; dữ liệu demo tùy chọn tại
-`backend/scripts/3.2-station-sample-data.sql`.
+`backend/scripts/3.2-stations.sql`; dữ liệu trạm (mỗi phường/xã của TP.HCM một trạm) tại
+`backend/scripts/3.2-hcm-ward-stations.sql` hoặc profile `wards`.
 Đặt `MSSQL_SA_PASSWORD` trong file `.env` trước khi chạy Compose; giá trị trong
 `.env.example` chỉ là mật khẩu mẫu local, cần thay riêng.
 

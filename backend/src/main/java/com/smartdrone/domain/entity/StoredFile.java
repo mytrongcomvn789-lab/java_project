@@ -92,6 +92,7 @@ public class StoredFile {
     public Instant getExpiresAt() { return expiresAt; }
     public Instant getUploadedAt() { return uploadedAt; }
 
+    /** Tệp đã tải lên và qua kiểm tra: ghi loại thật, dung lượng, thời điểm và chuyển sang READY. */
     public void markReady(String verifiedContentType, long size, Instant now) {
         this.contentType = verifiedContentType;
         this.sizeBytes = size;
@@ -99,6 +100,7 @@ public class StoredFile {
         this.status = FileStatus.READY;
     }
 
+    /** Gắn tệp vào một tài nguyên (vd kiện hàng, xác nhận giao) và chuyển sang ATTACHED. */
     public void attachTo(String type, UUID id, Instant now) {
         this.resourceType = type;
         this.resourceId = id;
@@ -106,7 +108,10 @@ public class StoredFile {
         this.status = FileStatus.ATTACHED;
     }
 
+    /** Đánh dấu tệp bị từ chối (sai loại hoặc sai chữ ký tệp). */
     public void markRejected() { this.status = FileStatus.REJECTED; }
+    /** Đánh dấu tệp hết hạn vì tải dở hoặc không được gắn vào đâu. */
     public void markExpired() { this.status = FileStatus.EXPIRED; }
+    /** Đánh dấu tệp đã xóa khỏi kho lưu trữ. */
     public void markDeleted() { this.status = FileStatus.DELETED; }
 }

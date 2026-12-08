@@ -92,11 +92,13 @@ public class UserProfileService {
         audit.record(userId, "PASSWORD_CHANGED", "USER", userId.toString(), "revokedSessions=" + revoked);
     }
 
+    /** Nạp người dùng kèm vai trò; không thấy thì 404. */
     private User load(UUID id) {
         return users.findWithRoleById(id)
                 .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND));
     }
 
+    /** Mật khẩu dài quá giới hạn 72 byte mà BCrypt xử lý được. */
     private static boolean tooLong(String s) {
         return s.getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_BYTES;
     }

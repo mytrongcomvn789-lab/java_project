@@ -46,6 +46,7 @@ public class AiRateLimiter {
         }
     }
 
+    /** Bỏ các mốc gọi đã nằm ngoài cửa sổ một phút. */
     private static void trim(Deque<Instant> q, Instant start) {
         while (!q.isEmpty() && q.peekFirst().isBefore(start)) q.pollFirst();
     }

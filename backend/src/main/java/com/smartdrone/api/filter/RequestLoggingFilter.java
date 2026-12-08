@@ -25,6 +25,10 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(RequestLoggingFilter.class);
 
+    /**
+     * Sinh traceId mới cho mỗi request, đặt vào MDC và header X-Trace-Id, rồi ghi một dòng log method, path, status,
+     * thời gian xử lý.
+     */
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,

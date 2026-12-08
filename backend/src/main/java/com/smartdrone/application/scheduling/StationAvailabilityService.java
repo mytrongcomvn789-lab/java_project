@@ -54,6 +54,7 @@ public class StationAvailabilityService {
         this.clock = clock;
     }
 
+    /** Các khung giờ trong ngày của trạm kèm số chỗ đã dùng và còn trống (chỉ trạm người xem được phép thấy). */
     @Transactional(readOnly = true)
     @PreAuthorize("hasAnyRole('DISPATCHER','STATION_OPERATOR','LOGISTICS_MANAGER')")
     public StationAvailabilityView get(UUID actorId, RoleName role, UUID stationId, LocalDate date) {
@@ -93,6 +94,7 @@ public class StationAvailabilityService {
                 station.getCapacity(), props.slotMinutes(), day, ZONE.getId(), slots);
     }
 
+    /** Chặn nếu trạm không thuộc phạm vi người xem (trạm được phân công hoặc trạm của đơn họ xem được). */
     private void requireVisible(UUID actorId, RoleName role, UUID stationId) {
         OrderScope scope = scopes.resolve(actorId, role);
         boolean visible = false;
@@ -105,11 +107,13 @@ public class StationAvailabilityService {
         }
     }
 
+    /** Điều kiện lọc đơn có trạm gửi hoặc trạm nhận là trạm cho trước. */
     private static Specification<Order> atStation(UUID stationId) {
         return (root, q, cb) -> cb.or(cb.equal(root.get("pickupStationId"), stationId),
                 cb.equal(root.get("dropoffStationId"), stationId));
     }
 
+    /** Đếm số lần giao đang giữ chỗ có khung giờ chồng lên khoảng [start, end). */
     private static int countUsed(List<DeliveryAttempt> active, Instant start, Instant end) {
         int used = 0;
         for (DeliveryAttempt a : active) {

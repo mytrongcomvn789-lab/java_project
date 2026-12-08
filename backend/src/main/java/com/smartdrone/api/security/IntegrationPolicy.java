@@ -15,10 +15,12 @@ public final class IntegrationPolicy {
 
     public record Rule(HttpMethod method, String path, IntegrationScope scope) { }
 
+    /** Tạo một luật quyền: method + đường dẫn cần scope nào. */
     private static Rule rule(HttpMethod method, String path, IntegrationScope scope) {
         return new Rule(method, path, scope);
     }
 
+    /** Toàn bộ luật quyền của API tích hợp. */
     public static List<Rule> rules() {
         return RULES;
     }

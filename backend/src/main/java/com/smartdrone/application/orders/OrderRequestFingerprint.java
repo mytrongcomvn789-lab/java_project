@@ -15,6 +15,7 @@ public final class OrderRequestFingerprint {
 
     private OrderRequestFingerprint() { }
 
+    /** Băm SHA-256 nội dung yêu cầu tạo đơn để nhận biết request gửi lại có trùng nội dung với lần trước không. */
     public static String of(OrderRequest r) {
         PackageInput p = r.packageInfo();
         String canonical = String.join("\u001F",   // ký tự phân cách hiếm gặp trong dữ liệu người dùng

@@ -42,6 +42,7 @@ public class UserAccessService {
         this.audit = audit;
     }
 
+    /** Danh sách tài khoản kèm vai trò và trạng thái, mới nhất trước, có phân trang. */
     @Transactional(readOnly = true)
     public UserAccessPage list(int page, int pageSize) {
         if (page < 1 || pageSize < 1 || pageSize > 100) {
@@ -53,6 +54,10 @@ public class UserAccessService {
                 page, pageSize, result.getTotalElements());
     }
 
+    /**
+     * Đổi vai trò hoặc khóa/mở tài khoản; chặn tự đổi mình và bảo vệ quản trị viên cuối cùng, thu hồi phiên khi quyền
+     * đổi.
+     */
     @Transactional
     public UserAccessView update(UUID actorId, UUID userId, UpdateUserAccessRequest request) {
         if (request.role() == null && request.enabled() == null) {

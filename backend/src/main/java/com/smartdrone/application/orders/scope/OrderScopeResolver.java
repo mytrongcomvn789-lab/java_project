@@ -14,6 +14,10 @@ public class OrderScopeResolver {
         this.staffScope = staffScope;
     }
 
+    /**
+     * Xác định phạm vi đơn được xem theo vai trò: khách thấy đơn của mình, nhân viên thấy đơn của trạm mình, admin
+     * không thấy.
+     */
     public OrderScope resolve(UUID actorId, RoleName role) {
         return switch (role) {
             case CUSTOMER -> new OrderScope.Own(actorId);

@@ -36,6 +36,9 @@ public class OrderQueryService {
         this.scopes = scopes;
     }
 
+    /**
+     * Danh sách đơn theo bộ lọc, chỉ trong phạm vi dữ liệu của vai trò; lấy gói hàng cho cả trang bằng một truy vấn.
+     */
     @Transactional(readOnly = true)
     public OrderPage list(UUID actorId, RoleName role, OrderListQuery q) {
         OrderScope scope = scopes.resolve(actorId, role);
@@ -52,6 +55,7 @@ public class OrderQueryService {
         return new OrderPage(items, q.page(), q.pageSize(), result.getTotalElements());
     }
 
+    /** Chi tiết một đơn kèm gói hàng và lịch sử trạng thái; ngoài phạm vi hay không tồn tại đều trả 404. */
     @Transactional(readOnly = true)
     public OrderDetail get(UUID actorId, RoleName role, UUID orderId) {
         OrderScope scope = scopes.resolve(actorId, role);

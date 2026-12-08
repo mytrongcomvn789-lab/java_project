@@ -21,6 +21,7 @@ public class OrderFileAccessPolicy implements FileResourceAccessPolicy {
 
     @Override public String resourceType() { return PackageService.RESOURCE_TYPE; } // "ORDER"
 
+    /** Người dùng có được xem tệp gắn với đơn không: đúng khi đơn nằm trong phạm vi xem của họ. */
     @Override
     public boolean canView(UUID actorId, RoleName role, UUID orderId) {
         return orders.findOne(OrderSpecs.inScope(scopes.resolve(actorId, role))

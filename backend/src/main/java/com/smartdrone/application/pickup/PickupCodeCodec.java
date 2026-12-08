@@ -28,12 +28,14 @@ public class PickupCodeCodec {
         this.digits = props.otpDigits();
     }
 
+    /** Sinh nonce ngẫu nhiên 16 byte (dạng hex) cho mỗi mã nhận hàng. */
     public String newNonce() {
         byte[] bytes = new byte[16];
         RANDOM.nextBytes(bytes);
         return HexFormat.of().formatHex(bytes);
     }
 
+    /** Tính mã OTP n chữ số từ HMAC của mã nhận hàng, nên server không phải lưu OTP. */
     public String otp(PickupChallenge c) {
         byte[] mac = hmac("otp|" + c.getId() + "|" + c.getNonce());
         int value = ByteBuffer.wrap(mac, 0, 4).getInt() & 0x7fffffff;
@@ -47,19 +49,23 @@ public class PickupCodeCodec {
         return c.getId() + "." + Base64.getUrlEncoder().withoutPadding().encodeToString(mac);
     }
 
+    /** So khớp OTP khách nhập, so sánh hằng thời gian. */
     public boolean matchesOtp(PickupChallenge c, String candidate) {
         return candidate != null && constantTimeEquals(otp(c), candidate);
     }
 
+    /** So khớp mã QR quét được, so sánh hằng thời gian. */
     public boolean matchesQr(PickupChallenge c, String candidate) {
         return candidate != null && constantTimeEquals(qrToken(c), candidate);
     }
 
+    /** So sánh hai chuỗi với thời gian không đổi để không lộ thông tin qua thời gian phản hồi. */
     private static boolean constantTimeEquals(String expected, String actual) {
         return MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
                 actual.getBytes(StandardCharsets.UTF_8));
     }
 
+    /** Tính HMAC-SHA256 của dữ liệu bằng khóa bí mật cấu hình. */
     private byte[] hmac(String data) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");

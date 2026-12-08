@@ -1,3 +1,9 @@
+# Chạy cả hệ thống: docker compose up -d --build   (lần đầu: chạy ./setup.ps1 để tạo .env và chọn cổng trống)
+# Mở web: http://localhost:${WEB_PORT}   Swagger: http://localhost:${WEB_PORT}/swagger
+#
+# Cổng ra ngoài lấy từ .env (mỗi máy một bản, không commit); máy nào trùng cổng thì đổi trong .env, không sửa file này.
+# Bên trong Docker các container gọi nhau bằng tên service (sqlserver:1433, minio:9000, backend:5000),
+# nên đổi cổng ngoài không ảnh hưởng kết nối giữa chúng.
 services:
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
@@ -7,7 +13,7 @@ services:
       MSSQL_PID: Developer
       MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
     ports:
-      - "1433:1433"
+      - "127.0.0.1:${DB_PORT:-1433}:1433" # chỉ máy mình kết nối được (SSMS, mvn chạy ngoài Docker)
     volumes:
       - mssqldata:/var/opt/mssql
     healthcheck:
@@ -43,11 +49,12 @@ services:
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Đặt MINIO_ROOT_USER trong file .env}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Đặt MINIO_ROOT_PASSWORD trong file .env}
-      MINIO_API_CORS_ALLOW_ORIGIN: http://localhost:5173
+      # Trình duyệt tải ảnh thẳng lên MinIO: cho phép web chạy trong Docker và web chạy bằng npm run dev.
+      MINIO_API_CORS_ALLOW_ORIGIN: http://localhost:${WEB_PORT:-5173},http://localhost:5173
       MINIO_UPDATE: "off"
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "${MINIO_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001" # trang quản lý MinIO
     volumes:
       - miniodata:/data
     healthcheck:
@@ -55,6 +62,47 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
+
+  backend:
+    build: ./backend
+    container_name: smartdrone-backend
+    depends_on:
+      sqlserver-init:
+        condition: service_completed_successfully
+      minio:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:sqlserver://sqlserver:1433;databaseName=smartdrone;encrypt=true;trustServerCertificate=true
+      DB_USERNAME: sa
+      DB_PASSWORD: ${MSSQL_SA_PASSWORD}
+      MINIO_ENDPOINT: http://minio:9000
+      # Link ảnh trả cho trình duyệt phải dùng cổng MinIO bên ngoài của máy này.
+      MINIO_PUBLIC_ENDPOINT: http://localhost:${MINIO_PORT:-9000}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_BUCKET: ${MINIO_BUCKET:-smartdrone-files}
+      APP_CORS_ALLOWED_ORIGINS: http://localhost:${WEB_PORT:-5173},http://127.0.0.1:${WEB_PORT:-5173},http://localhost:5173
+      # demo: tài khoản *@demo.local (mật khẩu Demo@12345) và đơn mẫu; wards: 168 trạm theo phường của TP.HCM.
+      SPRING_PROFILES_ACTIVE: ${BACKEND_PROFILES:-demo,wards}
+      APP_JWT_KEY: ${APP_JWT_KEY:-dev-only-jwt-key-change-me-at-least-32-characters}
+      SMARTDRONE_AI_GEMINI_API_KEY: ${SMARTDRONE_AI_GEMINI_API_KEY:-}
+    ports:
+      - "${BACKEND_PORT:-5000}:5000" # cho app mobile và npm run dev; web trong Docker không cần cổng này
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/5000'"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+
+  web:
+    build: ./web
+    container_name: smartdrone-web
+    depends_on:
+      backend:
+        condition: service_started
+    ports:
+      - "${WEB_PORT:-5173}:80"
 
 volumes:
   mssqldata:

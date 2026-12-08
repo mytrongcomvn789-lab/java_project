@@ -23,6 +23,7 @@ public record OrderRealtimeEvent(
     public static final int SCHEMA_VERSION = 1;
     public static final String TYPE_STATUS_CHANGED = "ORDER_STATUS_CHANGED";
 
+    /** Dựng gói tin "đơn đổi trạng thái" gửi qua WebSocket từ sự kiện nội bộ. */
     public static OrderRealtimeEvent from(OrderStatusChanged e) {
         return new OrderRealtimeEvent(SCHEMA_VERSION, e.eventId(), TYPE_STATUS_CHANGED, e.event(),
                 e.orderId(), e.attemptId(), e.from(), e.to(), e.version(), e.occurredAt().toString());

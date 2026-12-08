@@ -17,6 +17,7 @@ public final class ProblemJson {
     private ProblemJson() {
     }
 
+    /** Ghi JSON lỗi chuẩn trực tiếp vào response; dùng ở tầng filter/Security, nơi chưa có GlobalExceptionHandler. */
     public static void write(HttpServletResponse response, ErrorCode code) throws IOException {
         String detail = code.getDefaultMessage();
         String body = "{\"type\":\"about:blank\""

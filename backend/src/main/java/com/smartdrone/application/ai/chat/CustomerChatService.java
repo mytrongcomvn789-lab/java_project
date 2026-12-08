@@ -27,6 +27,10 @@ public class CustomerChatService {
         this.history = history; this.knowledge = knowledge;
     }
 
+    /**
+     * Trả lời tin nhắn của khách: kiểm tra quyền đơn, mở lượt hội thoại, gửi quy tắc và dữ liệu đơn đã che cho AI, lưu
+     * lịch sử.
+     */
     public AiResult chat(UUID userId, RoleName role, UUID conversationId, UUID orderId, String message) {
         if (role != RoleName.CUSTOMER) throw new ApiException(ErrorCode.FORBIDDEN);
         if (message == null || message.isBlank() || message.length() > properties.maxChatMessageChars())

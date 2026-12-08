@@ -30,6 +30,7 @@ public class FileCleanupService {
         this.clock = clock;
     }
 
+    /** Định kỳ dọn tệp: tệp tải dở quá hạn và tệp tải xong nhưng không được gắn vào đâu thì xóa khỏi kho. */
     @Scheduled(fixedDelayString = "${app.storage.cleanup-interval:PT10M}", initialDelayString = "PT1M")
     public void cleanup() {
         if (!props.isConfigured()) return;
@@ -45,6 +46,7 @@ public class FileCleanupService {
         if (expired + deleted > 0) log.info("FILE_CLEANUP expired={} deleted={}", expired, deleted);
     }
 
+    /** Xóa object trên kho; lỗi thì ghi log và để lần dọn sau thử lại. */
     private boolean removeQuietly(StoredFile f) {
         try {
             storage.remove(f.getObjectKey()); // xóa object không tồn tại vẫn thành công

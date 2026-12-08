@@ -48,6 +48,7 @@ public class OrderReturnService {
         this.packages = packages; this.stations = stations; this.transitions = transitions;
     }
 
+    /** Nhân viên trạm xác nhận đã hoàn hàng xong (RETURNING → RETURNED), ghi chú tối đa 500 ký tự. */
     @Transactional
     public OrderDetail completeReturn(UUID actor, UUID orderId, long version, DeliveryProgressRequest request) {
         String note = null;

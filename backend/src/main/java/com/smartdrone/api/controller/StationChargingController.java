@@ -34,6 +34,7 @@ public class StationChargingController {
         this.service = service;
     }
 
+    /** GET /v1/stations/{stationId}/chargers: thiết bị sạc của trạm, drone đang cắm và drone rảnh. */
     @GetMapping
     @PreAuthorize("hasRole('STATION_OPERATOR')")
     @Operation(summary = "Chi tiết thiết bị sạc và drone của trạm (số liệu sạc là giả lập)")
@@ -41,6 +42,7 @@ public class StationChargingController {
         return ok(service.detail(actor(auth), stationId));
     }
 
+    /** PATCH .../chargers/{chargerId}/maintenance: bật/tắt chế độ bảo trì cho thiết bị sạc. */
     @PatchMapping("/{chargerId}/maintenance")
     @PreAuthorize("hasRole('STATION_OPERATOR')")
     @Operation(summary = "Bật/tắt bảo trì thiết bị sạc (không áp dụng khi còn drone cắm)")
@@ -49,6 +51,7 @@ public class StationChargingController {
         return ok(service.setMaintenance(actor(auth), stationId, chargerId, input.maintenance()));
     }
 
+    /** POST .../chargers/{chargerId}/release: nhả drone khỏi thiết bị sạc. */
     @PostMapping("/{chargerId}/release")
     @PreAuthorize("hasRole('STATION_OPERATOR')")
     @Operation(summary = "Cho drone đã sạc đầy rời thiết bị sạc")
@@ -57,10 +60,12 @@ public class StationChargingController {
         return ok(service.release(actor(auth), stationId, chargerId));
     }
 
+    /** Lấy id nhân viên trạm từ JWT. */
     private static UUID actor(JwtAuthenticationToken auth) {
         return UUID.fromString(auth.getName());
     }
 
+    /** Trả 200 kèm Cache-Control: no-store. */
     private static ResponseEntity<StationChargersView> ok(StationChargersView body) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }

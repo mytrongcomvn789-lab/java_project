@@ -41,6 +41,10 @@ public class EtaService {
         this.clock = clock;
     }
 
+    /**
+     * Ước tính giờ đến của đơn bằng công thức (khoảng cách, vận tốc, thời gian chờ trạm) theo trạng thái hiện tại;
+     * không gọi AI.
+     */
     public AiResult estimate(UUID actorId, RoleName role, UUID orderId) {
         TrackingView t = tracking.get(actorId, role, orderId); // 404 nếu ngoài phạm vi
         Instant now = clock.instant();
@@ -90,6 +94,7 @@ public class EtaService {
         return wrap(r, now);
     }
 
+    /** Đóng gói kết quả ETA theo khuôn dạng chung của API AI, nguồn là FORMULA. */
     private static AiResult wrap(ObjectNode result, Instant now) {
         return new AiResult(result, null, false, false, AiSource.FORMULA, AiUsage.NONE, UUID.randomUUID(), now, null);
     }

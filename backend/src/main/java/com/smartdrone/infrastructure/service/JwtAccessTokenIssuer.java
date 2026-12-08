@@ -32,6 +32,7 @@ public class JwtAccessTokenIssuer implements AccessTokenIssuer {
         this.clock = clock;
     }
 
+    /** Tạo access token JWT chứa id người dùng, vai trò và accessVersion, ký bằng khóa HMAC. */
     @Override
     public String issue(User user) {
         Instant now = clock.instant();
@@ -50,6 +51,7 @@ public class JwtAccessTokenIssuer implements AccessTokenIssuer {
         return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
     }
 
+    /** Thời hạn sống của access token tính bằng giây. */
     @Override
     public long ttlSeconds() {
         return Duration.ofMinutes(properties.accessTokenMinutes()).toSeconds();

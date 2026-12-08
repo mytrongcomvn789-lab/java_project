@@ -19,11 +19,16 @@ import com.smartdrone.infrastructure.service.MinioObjectStorage;
 public class StorageConfig {
     private static final Logger log = LoggerFactory.getLogger(StorageConfig.class);
 
+    /** Kho lưu trữ tệp dùng MinIO. */
     @Bean
     public ObjectStorage objectStorage(StorageProperties props) {
         return new MinioObjectStorage(props);
     }
 
+    /**
+     * Lúc khởi động: cảnh báo nếu chưa cấu hình MinIO, hoặc tự tạo bucket nếu được bật; lỗi chỉ ghi log, không chặn ứng
+     * dụng.
+     */
     @Bean
     public ApplicationRunner storageBucketInitializer(ObjectStorage storage, StorageProperties props) {
         return args -> {

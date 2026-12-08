@@ -23,13 +23,17 @@ Mỗi máy có DB riêng nên tài khoản, trạm và đơn mỗi máy một kh
 | manager@demo.local | Quản lý hậu cần | Phạm Quốc Dũng |
 | admin@demo.local | Quản trị viên | Hoàng Thu Hà |
 
-Điều phối viên, nhân viên trạm và quản lý được gán vào cả 4 trạm: Trạm Bến Thành, Trạm Thủ Đức, Trạm Chợ Lớn, Trạm Bình Thạnh.
+Điều phối viên, nhân viên trạm và quản lý được gán vào cả 4 trạm: Trạm Bến Thành, Trạm Thủ Đức,
+Trạm Chợ Lớn, Trạm Bình Thạnh. Đây là trạm của 4 phường trong gói trạm theo phường (tên trạm = "Trạm" + tên phường)
+(`seed/hcm-ward-stations.csv`, mỗi phường/xã chỉ một trạm). Thêm profile `wards` để có đủ 168 trạm của TP.HCM;
+nhân viên demo khi đó được gán vào mọi trạm.
 Khách hàng demo có 14 đơn ở đủ trạng thái (PENDING, APPROVED, REJECTED, SCHEDULED, PREPARING, IN_TRANSIT,
 AWAITING_PICKUP, DELIVERED, FAILED, RETURNING). Người nhận là các tên người Việt (Nguyễn Thị Lan, Trần Văn Hùng, ...).
 
 ## Lưu ý
 
-- **DB tạo bằng bản seeder cũ** (tên có chữ "Demo": "Khách hàng Demo", "Trạm Demo A", "[DEMO] Người nhận n"): khi khởi động lại, seeder tự đổi tên tài khoản và trạm sang tên mới (không tạo trạm trùng). Tên người nhận của **đơn đã tạo** không tự đổi; muốn đổi thì xoá đơn mẫu theo hướng dẫn bên dưới và khởi động lại.
+- **DB tạo bằng bản seeder cũ** (tên có chữ "Demo": "Khách hàng Demo", "Trạm Demo A", "[DEMO] Người nhận n"): khi khởi động lại, seeder tự đổi tên tài khoản và trạm sang tên mới (không tạo trạm trùng).
+  Trạm mang tên cũ ("Trạm Demo A", "Trạm Phường Bến Thành"...) được gộp vào trạm phường tương ứng: đổi tên, dời tới tọa độ của phường, giữ nguyên id nên đơn, drone và phân công cũ vẫn dùng được. Tên người nhận của **đơn đã tạo** không tự đổi; muốn đổi thì xoá đơn mẫu theo hướng dẫn bên dưới và khởi động lại.
 - Tên tài khoản hiển thị "Đi?u ph?i viên" (dấu `?`) trên DB cũ là do dữ liệu được ghi lúc cột còn là `varchar`; seeder cũng tự sửa tên này.
 - Chạy nhiều lần không bị trùng: cái gì có rồi thì bỏ qua, không ghi đè (trừ việc đổi tên mẫu cũ sang tên mới nêu trên).
 - Không có profile `demo` thì seeder không chạy (mặc định tắt). **Không bật ở môi trường thật**: mật khẩu demo công khai.

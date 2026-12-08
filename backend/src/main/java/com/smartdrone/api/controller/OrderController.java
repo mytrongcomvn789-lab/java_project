@@ -56,6 +56,7 @@ public class OrderController {
         this.queries = queries;
     }
 
+    /** POST /v1/orders: khách tạo đơn; có Idempotency-Key thì gửi lại cùng nội dung sẽ trả đơn cũ thay vì tạo trùng. */
     @PostMapping
     @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(summary = "Tạo đơn (bắt buộc header Idempotency-Key)")
@@ -73,6 +74,7 @@ public class OrderController {
         return withOrderHeaders(ResponseEntity.created(location), order).body(order);
     }
 
+    /** POST /v1/orders/quote: báo giá cho nội dung đơn trước khi khách gửi, không lưu gì. */
     @PostMapping("/quote")
     @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(summary = "Báo giá dự kiến trước khi tạo đơn; server tính lại khi lưu")
@@ -82,6 +84,7 @@ public class OrderController {
                 .body(service.preview(userId(auth), request));
     }
 
+    /** GET /v1/orders: danh sách đơn có lọc theo mã, trạng thái, ngày, trạm; phạm vi dữ liệu theo vai trò. */
     @GetMapping
     @PreAuthorize("hasAnyRole('CUSTOMER','DISPATCHER','STATION_OPERATOR','LOGISTICS_MANAGER')")
     @Operation(summary = "Danh sách đơn trong phạm vi của tôi (lọc, tìm kiếm, phân trang)")
@@ -99,6 +102,7 @@ public class OrderController {
                 .body(queries.list(userId(auth), roleOf(auth), query));
     }
 
+    /** GET /v1/orders/{id}: chi tiết đơn kèm ETag là phiên bản hiện tại (dùng cho If-Match). */
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('CUSTOMER','DISPATCHER','STATION_OPERATOR','LOGISTICS_MANAGER')")
     @Operation(summary = "Chi tiết một đơn trong phạm vi của tôi")
@@ -108,6 +112,7 @@ public class OrderController {
                 .header(HttpHeaders.ETAG, IfMatchVersion.format(order.version())).body(order);
     }
 
+    /** PUT /v1/orders/{id}: khách sửa đơn khi còn chờ duyệt, bắt buộc If-Match. */
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(summary = "Sửa đơn đang chờ duyệt (bắt buộc If-Match)")
@@ -119,6 +124,7 @@ public class OrderController {
         return withOrderHeaders(ResponseEntity.ok(), order).body(order);
     }
 
+    /** POST /v1/orders/{id}/cancel: khách hủy đơn khi còn chờ duyệt, bắt buộc If-Match. */
     @PostMapping("/{id}/cancel")
     @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(summary = "Hủy đơn đang chờ duyệt (bắt buộc If-Match)")
@@ -129,6 +135,7 @@ public class OrderController {
         return withOrderHeaders(ResponseEntity.ok(), order).body(order);
     }
 
+    /** POST /v1/orders/{id}/accept-price: khách đồng ý giá mới do điều phối đề xuất khi đổi trạm. */
     @PostMapping("/{id}/accept-price")
     @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(summary = "Khách chấp nhận báo giá tăng do điều phối đổi trạm")
@@ -138,11 +145,13 @@ public class OrderController {
         return withOrderHeaders(ResponseEntity.ok(), order).body(order);
     }
 
+    /** Gắn header chung cho response đơn: no-store và ETag theo phiên bản. */
     private static ResponseEntity.BodyBuilder withOrderHeaders(ResponseEntity.BodyBuilder builder, OrderView order) {
         return builder.cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.ETAG, IfMatchVersion.format(order.version()));
     }
 
+    /** Lấy id người dùng từ JWT. */
     private static UUID userId(JwtAuthenticationToken auth) {
         return UUID.fromString(auth.getName());
     }

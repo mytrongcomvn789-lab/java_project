@@ -84,10 +84,12 @@ public class ApiKey {
         this.createdAt = createdAt;
     }
 
+    /** Khóa còn dùng được: đang ACTIVE và chưa hết hạn. */
     public boolean isUsable(Instant now) {
         return status == ApiKeyStatus.ACTIVE && (expiresAt == null || expiresAt.isAfter(now));
     }
 
+    /** Thu hồi khóa và ghi thời điểm thu hồi. */
     public void revoke(Instant now) {
         this.status = ApiKeyStatus.REVOKED;
         this.revokedAt = now;
@@ -98,6 +100,7 @@ public class ApiKey {
         this.secretHash = newSecretHash;
     }
 
+    /** Ghi lại lần dùng khóa gần nhất. */
     public void touchLastUsed(Instant now) {
         this.lastUsedAt = now;
     }

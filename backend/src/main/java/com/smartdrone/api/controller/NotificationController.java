@@ -32,6 +32,7 @@ public class NotificationController {
         this.service = service;
     }
 
+    /** GET /v1/notifications: danh sách thông báo của khách, lọc chưa đọc, có phân trang và số chưa đọc. */
     @GetMapping
     @Operation(summary = "Hộp thông báo của tôi (mới nhất trước, kèm số chưa đọc); dùng để tải bù khi kết nối lại")
     public ResponseEntity<NotificationPage> list(JwtAuthenticationToken auth,
@@ -42,6 +43,7 @@ public class NotificationController {
                 .body(service.list(userId(auth), unreadOnly, page, pageSize));
     }
 
+    /** POST /v1/notifications/{id}/read: đánh dấu một thông báo đã đọc, trả 204 (gọi lại vẫn 204). */
     @PostMapping("/{id}/read")
     @Operation(summary = "Đánh dấu một thông báo đã đọc (idempotent)")
     public ResponseEntity<Void> markRead(JwtAuthenticationToken auth, @PathVariable UUID id) {
@@ -49,6 +51,7 @@ public class NotificationController {
         return ResponseEntity.noContent().build();
     }
 
+    /** POST /v1/notifications/read-all: đánh dấu mọi thông báo của khách là đã đọc. */
     @PostMapping("/read-all")
     @Operation(summary = "Đánh dấu tất cả thông báo của tôi đã đọc")
     public ResponseEntity<Void> markAllRead(JwtAuthenticationToken auth) {
@@ -56,6 +59,7 @@ public class NotificationController {
         return ResponseEntity.noContent().build();
     }
 
+    /** Lấy id người dùng từ JWT. */
     private static UUID userId(JwtAuthenticationToken auth) {
         return UUID.fromString(auth.getName());
     }

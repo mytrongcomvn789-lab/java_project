@@ -14,6 +14,7 @@ public class DroneDispatchSweeper {
         this.service = service;
     }
 
+    /** Chạy định kỳ: ghép đơn và gán drone cho các đơn đang chờ. */
     @Scheduled(fixedDelayString = "${smartdrone.dispatch.sweep-interval-ms:30000}", initialDelay = 15000)
     public void run() {
         service.sweep();

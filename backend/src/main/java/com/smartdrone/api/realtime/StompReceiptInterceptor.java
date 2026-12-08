@@ -24,6 +24,10 @@ public class StompReceiptInterceptor implements ChannelInterceptor {
         this.clientOutboundChannel = clientOutboundChannel;
     }
 
+    /**
+     * Sau khi đăng ký kênh thành công, gửi khung RECEIPT cho client để client biết đã đăng ký xong rồi mới tải bù dữ
+     * liệu.
+     */
     @Override
     public void postSend(Message<?> message, MessageChannel channel, boolean sent) {
         if (!sent) return;

@@ -48,6 +48,7 @@ public class IdempotencyRecord {
         this.createdAt = now;
     }
 
+    /** Gắn id đơn đã tạo vào bản ghi Idempotency-Key. */
     public void complete(UUID orderId) { this.orderId = orderId; }
 
     public UUID getId() { return id; }

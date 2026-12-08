@@ -26,6 +26,7 @@ public record OrderSummaryFacts(UUID orderId, OrderStatus status, Instant create
     static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy").withZone(ZONE);
 
+    /** Định dạng thời điểm để đưa vào dữ kiện tóm tắt; không có thì ghi "không rõ". */
     private static String fmt(Instant t) {
         return t == null ? "không rõ" : TIME.format(t);
     }
@@ -44,6 +45,7 @@ public record OrderSummaryFacts(UUID orderId, OrderStatus status, Instant create
     public record Step(OrderStatus status, Instant at, Long minutesSincePrevious, RoleName actorRole,
                        FailureReason reasonCode) { }
 
+    /** Rút dữ kiện tóm tắt từ chi tiết đơn: các bước trạng thái theo thời gian và khoảng cách giữa các bước. */
     public static OrderSummaryFacts from(OrderDetail order, Instant now) {
         List<StatusHistoryView> sorted = new ArrayList<>(order.history() == null ? List.of() : order.history());
         sorted.sort(Comparator.comparing(StatusHistoryView::occurredAt).thenComparingLong(StatusHistoryView::orderVersion));

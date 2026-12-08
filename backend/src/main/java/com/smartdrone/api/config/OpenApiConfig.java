@@ -26,6 +26,7 @@ import io.swagger.v3.oas.models.security.SecurityScheme;
 @Configuration
 public class OpenApiConfig {
 
+    /** Thông tin chung của tài liệu Swagger: tiêu đề, mô tả quy ước phiên bản, lỗi và cách xác thực. */
     @Bean
     public OpenAPI smartDroneOpenApi() {
         return new OpenAPI()
@@ -57,6 +58,7 @@ public class OpenApiConfig {
                                 .description("Khuôn dạng: {id}.{secret}, lấy từ POST /v1/admin/api-keys lúc cấp.")));
     }
 
+    /** Nhóm Swagger cho API nghiệp vụ /v1/** (không gồm quản trị và tích hợp). */
     @Bean
     public GroupedOpenApi businessApi() {
         return GroupedOpenApi.builder().group("business-v1")
@@ -65,11 +67,13 @@ public class OpenApiConfig {
                 .build();
     }
 
+    /** Nhóm Swagger riêng cho API quản trị /v1/admin/**. */
     @Bean
     public GroupedOpenApi adminApi() {
         return GroupedOpenApi.builder().group("admin-v1").pathsToMatch("/v1/admin/**").build();
     }
 
+    /** Nhóm Swagger riêng cho API tích hợp hệ thống ngoài /v1/integration/**. */
     @Bean
     public GroupedOpenApi integrationApi() {
         return GroupedOpenApi.builder().group("integration-v1").pathsToMatch("/v1/integration/**").build();

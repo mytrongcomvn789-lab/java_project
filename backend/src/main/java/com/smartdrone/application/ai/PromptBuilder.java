@@ -28,6 +28,7 @@ public class PromptBuilder {
             4. Chỉ trả về MỘT đối tượng JSON hợp lệ đúng định dạng dưới đây, không kèm giải thích, không markdown.
             """;
 
+    /** Dựng yêu cầu gửi AI: chỉ dẫn hệ thống cố định theo tác vụ, dữ liệu tách thành từng khối có nhãn đã được che. */
     public AiRequest build(UUID requestId, AiTask task, UUID userId, List<AiDataBlock> blocks,
                            boolean sendPersonalData, int maxOutputTokens) {
         List<String> parts = new ArrayList<>();
@@ -53,6 +54,10 @@ public class PromptBuilder {
         };
     }
 
+    /**
+     * Đóng gói một khối dữ liệu: che dữ liệu nhạy cảm, bỏ ký tự điều khiển, vô hiệu dấu phân cách để chống prompt
+     * injection, cắt độ dài.
+     */
     String render(AiDataBlock block, boolean sendPersonalData) {
         String value = PersonalDataRedactor.redact(block.value(), sendPersonalData);
         value = stripControl(value).replace("<<", "< <").replace(">>", "> >");
@@ -60,6 +65,7 @@ public class PromptBuilder {
         return BEGIN + block.label() + ">>\n" + value + "\n" + END;
     }
 
+    /** Bỏ ký tự điều khiển (trừ xuống dòng và tab). */
     private static String stripControl(String s) {
         StringBuilder sb = new StringBuilder(s.length());
         for (char c : s.toCharArray()) {

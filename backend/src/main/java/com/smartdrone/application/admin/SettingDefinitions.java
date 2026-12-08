@@ -55,6 +55,7 @@ public final class SettingDefinitions {
             }
         }
 
+        /** Lỗi giá trị cấu hình không hợp lệ, kèm tên cấu hình. */
         private ApiException invalid(String reason) {
             return new ApiException(ErrorCode.VALIDATION_ERROR, label + " " + reason);
         }

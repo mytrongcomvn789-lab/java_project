@@ -13,6 +13,7 @@ public record UserProfile(
         String role,
         Instant createdAt) {
 
+    /** Dựng hồ sơ người dùng trả về từ entity. */
     public static UserProfile from(User user) {
         return new UserProfile(user.getId(), user.getEmail(), user.getFullName(),
                 user.getPhone(), user.getRole().getName().name(), user.getCreatedAt());

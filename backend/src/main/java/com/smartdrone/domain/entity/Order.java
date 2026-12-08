@@ -88,6 +88,7 @@ public class Order implements StatefulOrder {
 
     protected Order() { }
 
+    /** Tạo đơn đã có sẵn trạm chính thức, không có địa chỉ lấy hàng (dùng cho dữ liệu/test cũ). */
     public Order(UUID customerId, UUID pickupStationId, UUID dropoffStationId,
                  RecipientSnapshot recipient, Instant now) {
         this(customerId, pickupStationId, dropoffStationId, null, recipient, now);
@@ -130,6 +131,7 @@ public class Order implements StatefulOrder {
         clearProposal();
     }
 
+    /** Lưu báo giá vào đơn và xóa mọi đề xuất giá cũ. */
     public void setPrice(PriceQuote quote, Instant now) {
         if (quote == null) return;
         priceTier = quote.tier(); priceDistanceKm = quote.distanceKm();
@@ -140,6 +142,7 @@ public class Order implements StatefulOrder {
         clearProposal();
     }
 
+    /** Báo giá đang áp dụng của đơn; đơn cũ chưa có giá thì null. */
     public PriceQuote getPrice() {
         if (priceTotalFee == null) return null;
         return new PriceQuote(priceTier, priceDistanceKm, priceBaseFee, priceCategoryFee,
@@ -147,6 +150,7 @@ public class Order implements StatefulOrder {
                 Boolean.TRUE.equals(priceApproximate));
     }
 
+    /** Giá mới do điều phối đề xuất (khi đổi trạm); không có đề xuất thì null. */
     public PriceQuote getProposedPrice() {
         if (proposedTotalFee == null || getPrice() == null) return null;
         return new PriceQuote(priceTier, proposedDistanceKm, priceBaseFee, priceCategoryFee,
@@ -154,6 +158,7 @@ public class Order implements StatefulOrder {
                 Boolean.TRUE.equals(proposedPriceApproximate));
     }
 
+    /** Ghi đề xuất giá mới theo cặp trạm khác; khách cần đồng ý lại. */
     public void proposePrice(UUID pickup, UUID dropoff, PriceQuote quote, Instant now) {
         proposedPickupStationId = pickup; proposedDropoffStationId = dropoff;
         proposedDistanceKm = quote.distanceKm(); proposedDistanceFee = quote.distanceFee();
@@ -161,10 +166,12 @@ public class Order implements StatefulOrder {
         proposedPriceAccepted = false; updatedAt = now;
     }
 
+    /** Ghi nhận khách đã đồng ý giá đề xuất. */
     public void acceptProposedPrice(Instant now) {
         proposedPriceAccepted = true; updatedAt = now;
     }
 
+    /** Xóa đề xuất giá và cặp trạm đề xuất. */
     public void clearProposal() {
         proposedPickupStationId = null; proposedDropoffStationId = null;
         proposedDistanceKm = null; proposedDistanceFee = null;

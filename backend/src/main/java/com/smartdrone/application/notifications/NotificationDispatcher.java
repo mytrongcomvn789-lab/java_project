@@ -29,6 +29,7 @@ public class NotificationDispatcher {
         this.email = email;
     }
 
+    /** Tạo thông báo cho sự kiện đổi trạng thái đơn rồi đẩy realtime và email; sự kiện đã xử lý rồi thì bỏ qua. */
     public void dispatch(OrderStatusChanged event) {
         Optional<CustomerNotification> saved;
         try {
@@ -44,6 +45,7 @@ public class NotificationDispatcher {
         saved.ifPresent(this::deliver);
     }
 
+    /** Gửi thông báo đã lưu qua WebSocket và email (nếu có); lỗi chỉ ghi log vì thông báo đã nằm trong DB. */
     private void deliver(CustomerNotification saved) {
         NotificationView view = NotificationView.from(saved);
         try {

@@ -28,6 +28,7 @@ public final class BatchPlanner {
     /** Một chuyến: các đơn trong chuyến và khối lượng tổng; due = có thể khởi hành ngay. */
     public record Flight(List<Load> loads, int totalGrams, boolean due) { }
 
+    /** Xếp các đơn cùng tuyến thành các chuyến không vượt tải tối đa và đánh dấu chuyến nào đã đến lúc khởi hành. */
     public static List<Flight> pack(List<Load> loads, int maxPayloadGrams, Duration window, Instant now,
             Set<UUID> forceDue) {
         var bins = new ArrayList<List<Load>>();

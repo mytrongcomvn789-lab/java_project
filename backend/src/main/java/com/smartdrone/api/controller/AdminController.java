@@ -61,6 +61,7 @@ public class AdminController {
         return noStore(accounts.list(search, role, enabled, page, pageSize));
     }
 
+    /** POST /v1/admin/accounts: quản trị viên tạo tài khoản mới với vai trò và mật khẩu ban đầu. */
     @Operation(summary = "Tạo tài khoản (admin chọn vai trò, đặt mật khẩu ban đầu)")
     @PostMapping("/accounts")
     public ResponseEntity<AccountView> createAccount(@Valid @RequestBody CreateAccountRequest request,
@@ -69,6 +70,7 @@ public class AdminController {
                 .body(accounts.create(actor(auth), request));
     }
 
+    /** PUT /v1/admin/accounts/{id}: sửa họ tên, số điện thoại, vai trò của tài khoản. */
     @Operation(summary = "Cập nhật họ tên, số điện thoại, vai trò")
     @PutMapping("/accounts/{id}")
     public ResponseEntity<AccountView> updateAccount(@PathVariable UUID id,
@@ -76,6 +78,7 @@ public class AdminController {
         return noStore(accounts.update(actor(auth), id, request));
     }
 
+    /** PATCH /v1/admin/accounts/{id}/status: khóa hoặc mở khóa tài khoản. */
     @Operation(summary = "Khóa / mở khóa tài khoản")
     @PatchMapping("/accounts/{id}/status")
     public ResponseEntity<AccountView> setStatus(@PathVariable UUID id,
@@ -90,6 +93,7 @@ public class AdminController {
         return noStore(roles.catalog());
     }
 
+    /** PUT /v1/admin/roles/{role}/permissions: cập nhật danh sách quyền của một vai trò. */
     @Operation(summary = "Thay toàn bộ quyền của một vai trò (SYSTEM_ADMIN bị khóa)")
     @PutMapping("/roles/{role}/permissions")
     public ResponseEntity<RoleView> updateRolePermissions(@PathVariable RoleName role,
@@ -104,6 +108,7 @@ public class AdminController {
         return noStore(settings.list());
     }
 
+    /** PUT /v1/admin/settings: lưu các cấu hình hệ thống (lưu tất cả hoặc không lưu gì). */
     @Operation(summary = "Cập nhật cấu hình (validate kiểu và khoảng giá trị)")
     @PutMapping("/settings")
     public ResponseEntity<SettingsResponse> updateSettings(@Valid @RequestBody UpdateSettingsRequest request,
@@ -111,10 +116,12 @@ public class AdminController {
         return noStore(settings.update(actor(auth), request.values()));
     }
 
+    /** Lấy id quản trị viên đang thao tác từ JWT. */
     private static UUID actor(JwtAuthenticationToken auth) {
         return UUID.fromString(auth.getName());
     }
 
+    /** Trả 200 kèm Cache-Control: no-store. */
     private static <T> ResponseEntity<T> noStore(T body) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }

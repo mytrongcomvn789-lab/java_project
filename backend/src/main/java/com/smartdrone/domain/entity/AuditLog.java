@@ -44,6 +44,7 @@ public class AuditLog {
     @Column(name = "target_id", length = 100, updatable = false)
     private String targetId;
 
+    @org.hibernate.annotations.Nationalized // mô tả có tên trạm, lý do bằng tiếng Việt
     @Column(length = 1000, updatable = false)
     private String detail;
 
@@ -59,6 +60,7 @@ public class AuditLog {
 
     protected AuditLog() { }
 
+    /** Tạo một dòng nhật ký thao tác: ai làm, vai trò, hành động, đối tượng, mô tả, IP, traceId và thời điểm. */
     public AuditLog(UUID actorId, String actorEmail, String actorRole, String action,
             String targetType, String targetId, String detail, String ipAddress, String traceId,
             Instant occurredAt) {

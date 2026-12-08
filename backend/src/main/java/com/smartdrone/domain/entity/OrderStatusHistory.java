@@ -90,6 +90,7 @@ public class OrderStatusHistory {
 
     protected OrderStatusHistory() { }
 
+    /** Tạo dòng lịch sử có kèm mã lý do thất bại. */
     public OrderStatusHistory(UUID orderId, long orderVersion, OrderStatus fromStatus,
                               OrderStatus toStatus, OrderAction action, UUID actorId,
                               RoleName actorRole, ChangeSource source, String reason,

@@ -49,6 +49,9 @@ public class PickupChallengeService {
         this.tx = new TransactionTemplate(txManager);
     }
 
+    /**
+     * Khách lấy mã nhận hàng hiện hành; nếu hai request cùng tạo mã song song thì thử lại để dùng mã bên kia đã tạo.
+     */
     public PickupCodeView currentCode(UUID customerId, UUID orderId) {
         try {
             return tx.execute(status -> issueOrReuse(customerId, orderId));
@@ -57,6 +60,7 @@ public class PickupChallengeService {
         }
     }
 
+    /** Dùng lại mã còn hạn của lần giao hiện tại, hoặc tạo mã mới; chỉ khi đơn đang chờ nhận hàng. */
     private PickupCodeView issueOrReuse(UUID customerId, UUID orderId) {
         Order order = orders.findByIdAndCustomerId(orderId, customerId)
                 .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND));
@@ -87,6 +91,7 @@ public class PickupChallengeService {
         return view(created);
     }
 
+    /** Dựng dữ liệu trả về gồm OTP, mã QR và hạn dùng. */
     private PickupCodeView view(PickupChallenge c) {
         return new PickupCodeView(c.getId(), c.getOrderId(), codec.otp(c), codec.qrToken(c), c.getExpiresAt());
     }

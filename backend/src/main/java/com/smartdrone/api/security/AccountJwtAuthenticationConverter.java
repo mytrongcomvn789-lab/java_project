@@ -25,6 +25,10 @@ public class AccountJwtAuthenticationConverter implements Converter<Jwt, Abstrac
         this.users = users;
     }
 
+    /**
+     * Sau khi chữ ký JWT hợp lệ, đối chiếu CSDL: tài khoản còn tồn tại, còn hoạt động, đúng vai trò và accessVersion;
+     * sai thì token mất hiệu lực.
+     */
     @Override
     @Transactional(readOnly = true)
     public AbstractAuthenticationToken convert(Jwt jwt) {
@@ -55,6 +59,7 @@ public class AccountJwtAuthenticationConverter implements Converter<Jwt, Abstrac
                 List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().getName().name())), id.toString());
     }
 
+    /** Lỗi token không còn hợp lệ (trả 401). */
     private static InvalidBearerTokenException invalidToken() {
         return new InvalidBearerTokenException("Tài khoản hoặc quyền truy cập không còn hợp lệ");
     }

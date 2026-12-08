@@ -36,6 +36,9 @@ public class NominatimGeocoder implements Geocoder {
                 .defaultHeader("User-Agent", userAgent).build();
     }
 
+    /**
+     * Tìm tọa độ của địa chỉ chữ qua dịch vụ Nominatim (OpenStreetMap); không tìm thấy hoặc lỗi thì báo lỗi tương ứng.
+     */
     @Override
     public Point geocode(String addressLine) {
         String body;

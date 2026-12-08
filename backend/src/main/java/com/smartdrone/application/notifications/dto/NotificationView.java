@@ -12,6 +12,7 @@ public record NotificationView(UUID id, UUID eventId, String type, String event,
 
     public static final String TYPE_STATUS_CHANGED = "ORDER_STATUS_CHANGED";
 
+    /** Dựng dữ liệu thông báo trả về từ entity, kèm đường dẫn REST tới chi tiết đơn. */
     public static NotificationView from(CustomerNotification n) {
         return new NotificationView(n.getId(), n.getEventId(), TYPE_STATUS_CHANGED, n.getEventName(),
                 n.getOrderId(), n.getStatus(), n.getTitle(), n.getBody(),
