@@ -2,18 +2,18 @@ import {
   ArrowRight,
   Bot,
   CalendarClock,
+  CircleCheck,
   Drone,
   Inbox,
   PackagePlus,
   PencilLine,
-  QrCode,
-  Search,
 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { ApiRequestError } from "../../lib/apiClient";
 import { addressService, type Address } from "../../lib/addressService";
+import { stationService, type Station } from "../../lib/stationService";
 import { dispatchService, type DispatchView } from "../../lib/dispatchService";
 import { newIdempotencyKey, type OrderRequestBody } from "../../lib/orderForm";
 import {
@@ -26,6 +26,26 @@ import {
 import { formatWeight } from "../../lib/packageService";
 import { trackingService, type Tracking } from "../../lib/trackingService";
 import { useOrderRealtime } from "../../lib/useOrderRealtime";
+import { StatusPill, TrackSteps } from "../customer/CustomerUi";
+import {
+  MAX_WEIGHT_KG,
+  PACKAGE_SIZES,
+  PACKAGE_SIZE_KEYS,
+  PICKUP_METHODS,
+  STATUS_FILTERS,
+  defaultPickup,
+  ddmmyyyy,
+  droneFallback,
+  etaText,
+  firstName,
+  km,
+  money,
+  shortCode,
+  stationsNear,
+  type PackageSize,
+  type PickupMethod,
+} from "../../lib/customerOrder";
+import OrderQuickViewDialog, { OrderViewLink } from "../orders/OrderQuickViewDialog";
 import "./customer-home.css";
 
 // Thư viện bản đồ khá nặng: chỉ tải khi trang có bản đồ.
@@ -34,52 +54,21 @@ const DroneRouteMap = lazy(() => import("../../components/map/DroneRouteMap"));
 // Trang chủ của khách hàng: theo dõi đơn đang giao, tạo đơn nhanh, đơn gần đây.
 // Chỉ dùng API sẵn có; bản đồ dùng chung component DroneRouteMap (vị trí drone mô phỏng).
 
-const NO_FILTERS: OrderFilters = { code: "", status: "", from: "", to: "", stationId: "", sort: "" };
-const MAX_WEIGHT_KG = 5; // khớp app.order-package.max-weight-grams của backend
-
-/** Mã đơn rút gọn, cùng kiểu với thông báo của hệ thống: #A1F3C2D0. */
-const shortCode = (id: string) => `#${id.slice(0, 8).toUpperCase()}`;
-const money = (v: number) => `${v.toLocaleString("vi-VN")} ₫`;
-const hhmm = (iso: string) =>
-  new Date(iso).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
-const ddmmyyyy = (iso: string) => new Date(iso).toLocaleDateString("vi-VN");
-const firstName = (full: string) => full.trim().split(/\s+/).pop() ?? full;
-
-// Nhóm trạng thái dùng cho màu nhãn và bộ lọc.
-type Tone = "wait" | "going" | "ready" | "done" | "bad";
-const TONE: Record<string, Tone> = {
-  PENDING: "wait",
-  APPROVED: "wait",
-  SCHEDULED: "going",
-  PREPARING: "going",
-  IN_TRANSIT: "going",
-  AWAITING_PICKUP: "ready",
-  DELIVERED: "done",
-  FAILED: "bad",
-  RETURNING: "bad",
-  RETURNED: "bad",
-  REJECTED: "bad",
-  CANCELLED: "bad",
-};
-const toneOf = (status: string): Tone => TONE[status] ?? "wait";
+const NO_STATUS_FILTERS: OrderFilters = { code: "", status: "", from: "", to: "", stationId: "", sort: "" };
 
 // Đơn còn đang xử lý, ưu tiên đơn đang bay rồi tới đơn chờ nhận để hiện ở thẻ theo dõi.
 const TRACK_PRIORITY = ["IN_TRANSIT", "AWAITING_PICKUP", "PREPARING", "SCHEDULED", "APPROVED", "PENDING", "FAILED", "RETURNING"];
 
-function StatusPill({ status, label }: { status: string; label: string }) {
-  return <span className={`ch-pill ch-pill-${toneOf(status)}`}>{label}</span>;
-}
-
 export default function CustomerHome() {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const [orders, setOrders] = useState<OrderSummary[] | null>(null);
+  const [viewId, setViewId] = useState<string | null>(null); // đơn đang mở cửa sổ xem nhanh
   const [loadError, setLoadError] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
 
   const reload = useCallback(() => {
     orderService
-      .list(NO_FILTERS, 1, 100)
+      .list(NO_STATUS_FILTERS, 1, 100)
       .then((page) => {
         setOrders(page.items);
         setLoadError(false);
@@ -122,8 +111,8 @@ export default function CustomerHome() {
                     .join(" · ")}
           </p>
         </div>
-        <OrderSearch orders={orders ?? []} onOpen={(id) => navigate(`/deliveries/${id}`)} />
       </header>
+      {viewId && <OrderQuickViewDialog orderId={viewId} onClose={() => { setViewId(null); reload(); }} />}
 
       {loadError && (
         <div className="ch-alert" role="alert">
@@ -170,55 +159,7 @@ export default function CustomerHome() {
   );
 }
 
-// ---------------------------------------------------------------- tra cứu
-
-function OrderSearch({ orders, onOpen }: { orders: OrderSummary[]; onOpen: (id: string) => void }) {
-  const [text, setText] = useState("");
-  const [error, setError] = useState<string | null>(null);
-
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    const q = text.trim().replace(/^#/, "").toLowerCase();
-    if (!q) return;
-    // Mã đầy đủ mở thẳng (backend kiểm tra quyền); mã rút gọn tìm trong các đơn đã tải.
-    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(q)) return onOpen(q);
-    const hit = orders.find((o) => o.id.startsWith(q));
-    if (hit) onOpen(hit.id);
-    else setError(`Không tìm thấy đơn có mã #${q.toUpperCase()} trong 100 đơn gần nhất của bạn.`);
-  }
-
-  return (
-    <form className="ch-search" onSubmit={submit} role="search">
-      <div className="ch-search-row">
-        <label htmlFor="ch-search" className="ch-sr">Mã đơn</label>
-        <Search size={16} aria-hidden="true" />
-        <input
-          id="ch-search"
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            setError(null);
-          }}
-          placeholder="Nhập mã đơn, ví dụ #A1F3C2D0"
-        />
-        <button type="submit">Tra cứu</button>
-      </div>
-      {error && <p className="ch-field-error" role="alert">{error}</p>}
-    </form>
-  );
-}
-
 // ---------------------------------------------------------------- đơn đang theo dõi
-
-const STEPS: { status: string; label: string }[] = [
-  { status: "PENDING", label: "Đặt đơn" },
-  { status: "APPROVED", label: "Điều phối đã duyệt" },
-  { status: "SCHEDULED", label: "Đã lên lịch giao" },
-  { status: "PREPARING", label: "Trạm đã nhận kiện" },
-  { status: "IN_TRANSIT", label: "Drone đang bay" },
-  { status: "AWAITING_PICKUP", label: "Chờ nhận tại trạm" },
-  { status: "DELIVERED", label: "Đã nhận hàng" },
-];
 
 interface ActiveData {
   order: OrderDetail;
@@ -263,11 +204,6 @@ function ActiveOrder({ orderId, onChanged }: { orderId: string; onChanged: () =>
   const { order, tracking, dispatch } = data;
   const from = tracking.pickup.name ?? "Trạm gửi (chờ điều phối chọn)";
   const to = tracking.dropoff.name ?? "Trạm nhận (chờ điều phối chọn)";
-  const reachedAt = (status: string) =>
-    [...tracking.timeline].reverse().find((t) => t.toStatus === status)?.occurredAt ?? null;
-  const currentIdx = STEPS.findIndex((s) => s.status === order.status);
-  const lastReached = Math.max(currentIdx, ...STEPS.map((s, i) => (reachedAt(s.status) ? i : -1)));
-  const offFlow = currentIdx < 0; // thất bại, hoàn hàng
 
   return (
     <>
@@ -301,32 +237,8 @@ function ActiveOrder({ orderId, onChanged }: { orderId: string; onChanged: () =>
       </div>
 
       <div className="ch-track-body">
-        <ol className="ch-steps">
-          {STEPS.map((s, i) => {
-            const at = reachedAt(s.status) ?? (i === 0 ? order.createdAt : null);
-            const state = i < lastReached ? "done" : i === lastReached && !offFlow ? "now" : i <= lastReached ? "done" : "todo";
-            return (
-              <li key={s.status} className={`ch-step ${state}`}>
-                <span className="ch-dot" aria-hidden="true" />
-                <div>
-                  <strong>{s.label}</strong>
-                  <small>
-                    {at ? hhmm(at) + " · " + ddmmyyyy(at) : state === "todo" && i === lastReached + 1 ? nextHint(s.status, tracking, dispatch) : ""}
-                  </small>
-                </div>
-              </li>
-            );
-          })}
-          {offFlow && (
-            <li className="ch-step bad">
-              <span className="ch-dot" aria-hidden="true" />
-              <div>
-                <strong>{order.statusLabel}</strong>
-                <small>Điều phối viên sẽ giao lại hoặc hoàn hàng. Xem chi tiết để biết lý do.</small>
-              </div>
-            </li>
-          )}
-        </ol>
+        <TrackSteps status={order.status} statusLabel={order.statusLabel} createdAt={order.createdAt}
+          tracking={tracking} dispatch={dispatch} pickupMethod={order.pickupMethod} />
 
         <div className="ch-side">
           <div className="ch-drone">
@@ -347,9 +259,9 @@ function ActiveOrder({ orderId, onChanged }: { orderId: string; onChanged: () =>
             <div><dt>Cước phí</dt><dd>{order.price ? money(order.price.totalFee) : "—"}</dd></div>
           </dl>
           <div className="ch-actions">
-            <Link className="ch-btn ghost" to={`/deliveries/${order.id}`}>Xem chi tiết</Link>
+            <OrderViewLink orderId={order.id} className="ch-btn ghost">Xem chi tiết</OrderViewLink>
             {order.status === "AWAITING_PICKUP" ? (
-              <Link className="ch-btn ghost" to={`/deliveries/${order.id}`}><QrCode size={15} aria-hidden="true" /> Mã nhận hàng</Link>
+              <OrderViewLink orderId={order.id} className="ch-btn ghost"><CircleCheck size={15} aria-hidden="true" /> Xác nhận đã nhận</OrderViewLink>
             ) : order.status === "PENDING" ? (
               <Link className="ch-btn ghost" to={`/deliveries/${order.id}/edit`}><PencilLine size={15} aria-hidden="true" /> Sửa đơn</Link>
             ) : (
@@ -362,58 +274,30 @@ function ActiveOrder({ orderId, onChanged }: { orderId: string; onChanged: () =>
   );
 }
 
-function etaText(status: string, t: Tracking, d: DispatchView | null): string {
-  switch (status) {
-    case "PENDING": return "Chờ điều phối viên duyệt";
-    case "APPROVED": return "Đã duyệt, chờ lên lịch giao";
-    case "SCHEDULED":
-      return t.attempt ? `Khung giờ giao ${hhmm(t.attempt.slotStart)}–${hhmm(t.attempt.slotEnd)}` : "Đã lên lịch giao";
-    case "PREPARING":
-      return d?.plannedDepartureAt ? `Dự kiến cất cánh ${hhmm(d.plannedDepartureAt)}` : "Trạm đã nhận kiện, chờ drone";
-    case "IN_TRANSIT":
-      return d?.plannedArrivalAt ? `Dự kiến đến trạm ${hhmm(d.plannedArrivalAt)}` : "Drone đang bay tới trạm nhận";
-    case "AWAITING_PICKUP": return "Đã đến trạm, mang mã nhận hàng tới lấy";
-    default: return t.statusLabel;
-  }
-}
-
-function nextHint(status: string, t: Tracking, d: DispatchView | null): string {
-  if (status === "SCHEDULED") return "Điều phối viên sẽ chọn khung giờ";
-  if (status === "PREPARING" && t.attempt) return `Mang kiện tới trạm trước ${hhmm(t.attempt.slotStart)}`;
-  if (status === "IN_TRANSIT" && d?.plannedDepartureAt) return `Dự kiến cất cánh ${hhmm(d.plannedDepartureAt)}`;
-  if (status === "AWAITING_PICKUP" && d?.plannedArrivalAt) return `Dự kiến ${hhmm(d.plannedArrivalAt)}`;
-  return "";
-}
-
-function droneFallback(status: string): string {
-  if (status === "PENDING" || status === "APPROVED") return "Drone sẽ được phân công khi trạm nhận kiện";
-  if (status === "SCHEDULED") return "Chờ bạn gửi kiện tại trạm";
-  if (status === "AWAITING_PICKUP") return "Drone đã giao kiện tới trạm nhận";
-  return "Đang cập nhật thông tin drone";
-}
-
 // ---------------------------------------------------------------- tạo đơn nhanh
 
-type Size = "S" | "M" | "L";
-const SIZES: Record<Size, { label: string; dims: [number, number, number]; hint: string }> = {
-  S: { label: "Nhỏ", dims: [25, 20, 10], hint: "Tài liệu, phụ kiện" },
-  M: { label: "Vừa", dims: [35, 25, 15], hint: "Hộp giày, quần áo" },
-  L: { label: "Lớn", dims: [50, 40, 30], hint: "Đồ gia dụng nhỏ" },
-};
-const SIZE_KEYS = Object.keys(SIZES) as Size[];
-
+const PHONE_RE = /^\+?[0-9]{9,15}$/;
 const addressText = (a: Address) => `${a.label || a.recipientName} · ${a.addressLine}`;
 const errorText = (e: unknown) =>
   e instanceof ApiRequestError ? e.errors?.[0]?.message ?? e.message : "Không gửi được yêu cầu. Hãy thử lại.";
 
 function QuickOrder({ onCreated }: { onCreated: () => void }) {
+  const { user } = useAuth();
   const [addresses, setAddresses] = useState<Address[] | null>(null);
+  const [method, setMethod] = useState<PickupMethod>("DROP_OFF");
+  const [stations, setStations] = useState<Station[]>([]);
+  const [stationId, setStationId] = useState<string | null>(null);
   const [pickup, setPickup] = useState("");
-  const [recipient, setRecipient] = useState("");
+  // Người nhận nhập trực tiếp; vị trí tìm từ địa chỉ khách gõ.
+  const [rName, setRName] = useState("");
+  const [rPhone, setRPhone] = useState("");
+  const [rAddress, setRAddress] = useState("");
+  const [point, setPoint] = useState<{ latitude: number; longitude: number; for: string } | null>(null);
+  const [geo, setGeo] = useState<{ state: "idle" | "finding" | "error"; message?: string }>({ state: "idle" });
   const [description, setDescription] = useState("");
   const [weight, setWeight] = useState("");
-  const [size, setSize] = useState<Size>("S");
-  const [quotes, setQuotes] = useState<Partial<Record<Size, PriceQuote>> | null>(null);
+  const [size, setSize] = useState<PackageSize>("S");
+  const [quotes, setQuotes] = useState<Partial<Record<PackageSize, PriceQuote>> | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sending, setSending] = useState(false);
@@ -426,37 +310,77 @@ function QuickOrder({ onCreated }: { onCreated: () => void }) {
       .list(1, 100)
       .then((p) => {
         setAddresses(p.items);
-        setPickup(p.items[0]?.id ?? "");
-        setRecipient(p.items[1]?.id ?? "");
+        // Địa chỉ lấy hàng mặc định (đánh dấu ở sổ địa chỉ) được chọn sẵn; người nhận là địa chỉ khác đầu tiên.
+        const saved = user ? defaultPickup.get(user.id) : null;
+        const first = p.items.find((a) => a.id === saved) ?? p.items[0];
+        setPickup(first?.id ?? "");
       })
       .catch(() => setAddresses([]));
-  }, []);
+    stationService.list().then(setStations).catch(() => setStations([]));
+  }, [user]);
+
+  // Trạm để tự mang kiện đến: gần địa chỉ người gửi nhất lên đầu, mặc định chọn trạm gần nhất.
+  const sender = addresses?.find((a) => a.id === pickup) ?? null;
+  const near = useMemo(() => (sender ? stationsNear(stations, sender.latitude, sender.longitude) : []), [sender, stations]);
+  useEffect(() => {
+    if (near.length && !near.some((n) => n.id === stationId)) setStationId(near[0].id);
+  }, [near, stationId]);
+
+  // Tìm vị trí khi khách ngừng gõ địa chỉ ~1 giây (dịch vụ bản đồ giới hạn số lần gọi).
+  const addressLine = rAddress.trim();
+  const located = point && point.for === addressLine ? point : null;
+  useEffect(() => {
+    if (located || addressLine.length < 8) {
+      setGeo({ state: "idle" });
+      return;
+    }
+    let active = true;
+    setGeo({ state: "finding" });
+    const timer = window.setTimeout(() => {
+      addressService
+        .geocode(addressLine)
+        .then((pt) => { if (active) { setPoint({ ...pt, for: addressLine }); setGeo({ state: "idle" }); } })
+        .catch((e) => active && setGeo({ state: "error", message: errorText(e) }));
+    }, 1000);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [addressLine, located]);
 
   const grams = Math.round(Number(weight.replace(",", ".")) * 1000);
   const weightOk = Number.isFinite(grams) && grams > 0 && grams <= MAX_WEIGHT_KG * 1000;
 
   const bodyFor = useCallback(
-    (s: Size, desc: string): OrderRequestBody => {
-      const [l, w, h] = SIZES[s].dims;
+    (s: PackageSize, desc: string, forQuote = false): OrderRequestBody => {
+      const [l, w, h] = PACKAGE_SIZES[s].dims;
       return {
         pickupAddressId: pickup,
-        recipientAddressId: recipient,
+        // Báo giá chỉ cần vị trí: tên / số điện thoại chưa nhập thì gửi giá trị tạm để qua kiểm tra.
+        recipient: {
+          name: forQuote ? rName.trim() || "Người nhận" : rName.trim(),
+          phone: forQuote && !PHONE_RE.test(rPhone.trim()) ? "0900000000" : rPhone.trim(),
+          addressLine,
+          ...(located ? { latitude: located.latitude, longitude: located.longitude } : {}),
+        },
         package: { description: desc, weightGrams: grams, lengthCm: l, widthCm: w, heightCm: h, photoFileIds: [] },
+        pickupMethod: method,
+        ...(method === "DROP_OFF" && stationId ? { dropOffStationId: stationId } : {}),
       };
     },
-    [pickup, recipient, grams],
+    [pickup, rName, rPhone, addressLine, located, grams, method, stationId],
   );
 
   // Báo giá thật cho cả 3 cỡ kiện mỗi khi đổi địa chỉ hoặc khối lượng (chờ người dùng gõ xong).
   useEffect(() => {
     setQuotes(null);
     setQuoteError(null);
-    if (!pickup || !recipient || pickup === recipient || !weightOk) return;
+    if (!pickup || !located || !weightOk) return;
     let active = true;
     const timer = window.setTimeout(() => {
-      Promise.all(SIZE_KEYS.map((s) => orderService.quote(bodyFor(s, "Báo giá"))))
+      Promise.all(PACKAGE_SIZE_KEYS.map((s) => orderService.quote(bodyFor(s, "Báo giá", true))))
         .then((list) => {
-          if (active) setQuotes(Object.fromEntries(SIZE_KEYS.map((s, i) => [s, list[i]])));
+          if (active) setQuotes(Object.fromEntries(PACKAGE_SIZE_KEYS.map((s, i) => [s, list[i]])));
         })
         .catch((e) => active && setQuoteError(errorText(e)));
     }, 400);
@@ -464,14 +388,16 @@ function QuickOrder({ onCreated }: { onCreated: () => void }) {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [pickup, recipient, weightOk, bodyFor]);
+  }, [pickup, located, weightOk, bodyFor]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     const next: Record<string, string> = {};
     if (!pickup) next.pickup = "Chọn địa chỉ lấy hàng";
-    if (!recipient) next.recipient = "Chọn địa chỉ người nhận";
-    else if (pickup === recipient) next.recipient = "Địa chỉ giao phải khác địa chỉ lấy hàng";
+    if (!rName.trim()) next.rName = "Nhập tên người nhận";
+    if (!PHONE_RE.test(rPhone.trim())) next.rPhone = "Số điện thoại gồm 9–15 chữ số";
+    if (!addressLine) next.rAddress = "Nhập địa chỉ giao hàng";
+    else if (!located) next.rAddress = geo.state === "finding" ? "Đang tìm vị trí, chờ giây lát" : "Chưa tìm được vị trí của địa chỉ này";
     if (!description.trim()) next.description = "Nhập hàng gửi là gì";
     if (!weightOk) next.weight = `Khối lượng từ 0,001 đến ${MAX_WEIGHT_KG} kg`;
     setErrors(next);
@@ -488,6 +414,10 @@ function QuickOrder({ onCreated }: { onCreated: () => void }) {
       setCreated(order.id);
       setDescription("");
       setWeight("");
+      setRName("");
+      setRPhone("");
+      setRAddress("");
+      setPoint(null);
       attempt.current = null;
       onCreated();
     } catch (err) {
@@ -502,9 +432,9 @@ function QuickOrder({ onCreated }: { onCreated: () => void }) {
       <h2>Tạo đơn nhanh</h2>
       {addresses === null ? (
         <p className="ch-muted">Đang tải sổ địa chỉ…</p>
-      ) : addresses.length < 2 ? (
+      ) : addresses.length < 1 ? (
         <div className="ch-quick-empty">
-          <p>Cần ít nhất 2 địa chỉ trong sổ (nơi lấy hàng và nơi giao) để tạo đơn nhanh.</p>
+          <p>Thêm địa chỉ của bạn (nơi lấy hàng) vào sổ để tạo đơn nhanh.</p>
           <Link className="ch-btn ghost" to="/addresses">Mở sổ địa chỉ</Link>
         </div>
       ) : (
@@ -512,24 +442,68 @@ function QuickOrder({ onCreated }: { onCreated: () => void }) {
           {created && (
             <div className="ch-success" role="status">
               Đã gửi đơn {shortCode(created)}, đang chờ duyệt.{" "}
-              <Link to={`/deliveries/${created}`}>Xem đơn</Link>
+              <OrderViewLink orderId={created}>Xem đơn</OrderViewLink>
             </div>
           )}
           <div className="ch-field">
-            <label htmlFor="qo-pickup">Lấy hàng tại</label>
+            <span className="ch-label" id="qo-method-label">Phương thức giao hàng</span>
+            <div className="ch-method" role="radiogroup" aria-labelledby="qo-method-label">
+              {PICKUP_METHODS.map((m) => (
+                <label key={m.value} className={method === m.value ? "on" : ""} title={m.hint}>
+                  <input type="radio" name="qo-method" value={m.value} checked={method === m.value}
+                    onChange={() => setMethod(m.value)} />
+                  {m.label}
+                </label>
+              ))}
+            </div>
+          </div>
+          <div className="ch-field">
+            <label htmlFor="qo-pickup">Người gửi</label>
             <select id="qo-pickup" value={pickup} onChange={(e) => setPickup(e.target.value)}>
               {addresses.map((a) => <option key={a.id} value={a.id}>{addressText(a)}</option>)}
             </select>
             {errors.pickup && <p className="ch-field-error">{errors.pickup}</p>}
           </div>
-          <div className="ch-field">
-            <label htmlFor="qo-recipient">Giao đến</label>
-            <select id="qo-recipient" value={recipient} onChange={(e) => setRecipient(e.target.value)}>
-              <option value="">Chọn người nhận</option>
-              {addresses.map((a) => <option key={a.id} value={a.id}>{addressText(a)}</option>)}
-            </select>
-            {errors.recipient && <p className="ch-field-error">{errors.recipient}</p>}
-          </div>
+          {method === "DROP_OFF" && near.length > 0 && (
+            <div className="ch-field">
+              <label htmlFor="qo-station">Trạm mang kiện đến</label>
+              <select id="qo-station" value={stationId ?? ""} onChange={(e) => setStationId(e.target.value)}>
+                {near.map((n, i) => <option key={n.id} value={n.id}>{n.name} · {km(n.km)}{i === 0 ? " (gần nhất)" : ""}</option>)}
+              </select>
+            </div>
+          )}
+          <fieldset className="ch-field ch-recipient">
+            <legend className="ch-sr">Người nhận</legend>
+            <div className="ch-row">
+              <div className="ch-field grow">
+                <label htmlFor="qo-rname">Tên người nhận</label>
+                <input id="qo-rname" value={rName} maxLength={500} autoComplete="off" placeholder="Nguyễn Văn B"
+                  onChange={(e) => setRName(e.target.value)} />
+                {errors.rName && <p className="ch-field-error">{errors.rName}</p>}
+              </div>
+              <div className="ch-field narrow">
+                <label htmlFor="qo-rphone">Số điện thoại</label>
+                <input id="qo-rphone" type="tel" value={rPhone} maxLength={16} autoComplete="off" placeholder="09xx xxx xxx"
+                  onChange={(e) => setRPhone(e.target.value.replace(/[\s.]/g, ""))} />
+                {errors.rPhone && <p className="ch-field-error">{errors.rPhone}</p>}
+              </div>
+            </div>
+            <div className="ch-field">
+              <label htmlFor="qo-raddress">Địa chỉ giao hàng</label>
+              <input id="qo-raddress" value={rAddress} maxLength={500} autoComplete="off"
+                placeholder="Số nhà, đường, phường, TP.HCM" onChange={(e) => setRAddress(e.target.value)} />
+              <p className={`ch-geo ${located ? "ok" : geo.state}`} aria-live="polite">
+                {located
+                  ? "✓ Đã tìm thấy vị trí"
+                  : geo.state === "finding"
+                    ? "Đang tìm vị trí…"
+                    : geo.state === "error"
+                      ? geo.message
+                      : "Nhập đầy đủ số nhà, đường, phường để hệ thống tìm vị trí."}
+              </p>
+              {errors.rAddress && <p className="ch-field-error">{errors.rAddress}</p>}
+            </div>
+          </fieldset>
           <div className="ch-row">
             <div className="ch-field grow">
               <label htmlFor="qo-desc">Hàng gửi</label>
@@ -547,16 +521,16 @@ function QuickOrder({ onCreated }: { onCreated: () => void }) {
 
           <fieldset className="ch-sizes">
             <legend>Cỡ kiện</legend>
-            {SIZE_KEYS.map((s) => {
+            {PACKAGE_SIZE_KEYS.map((s) => {
               const q = quotes?.[s];
               return (
                 <label key={s} className={`ch-size ${size === s ? "on" : ""}`}>
                   <input type="radio" name="qo-size" value={s} checked={size === s} onChange={() => setSize(s)} />
                   <span>
-                    <strong>{SIZES[s].label} · {SIZES[s].dims.join("×")} cm</strong>
-                    <small>{SIZES[s].hint}</small>
+                    <strong>{PACKAGE_SIZES[s].label} · {PACKAGE_SIZES[s].dims.join("×")} cm</strong>
+                    <small>{PACKAGE_SIZES[s].hint}</small>
                   </span>
-                  <b className="ch-price">{q ? money(q.totalFee) : quotes === null && weightOk && recipient && pickup !== recipient && !quoteError ? "…" : "—"}</b>
+                  <b className="ch-price">{q ? money(q.totalFee) : quotes === null && weightOk && located && !quoteError ? "…" : "—"}</b>
                 </label>
               );
             })}
@@ -565,7 +539,7 @@ function QuickOrder({ onCreated }: { onCreated: () => void }) {
                 ? quoteError
                 : quotes?.[size]
                   ? `Trạm dự kiến: ${quotes[size]!.pickupStationName ?? "?"} → ${quotes[size]!.dropoffStationName ?? "?"} · ${quotes[size]!.distanceKm.toFixed(1)} km. Giá demo, chưa thu tiền.`
-                  : "Chọn 2 địa chỉ và nhập khối lượng để xem giá."}
+                  : "Nhập địa chỉ giao và khối lượng để xem giá."}
             </p>
           </fieldset>
 
@@ -582,17 +556,9 @@ function QuickOrder({ onCreated }: { onCreated: () => void }) {
 
 // ---------------------------------------------------------------- đơn gần đây
 
-const FILTERS: { key: string; label: string; match: (s: string) => boolean }[] = [
-  { key: "all", label: "Tất cả", match: () => true },
-  { key: "going", label: "Đang giao", match: (s) => toneOf(s) === "going" || toneOf(s) === "ready" },
-  { key: "wait", label: "Chờ duyệt", match: (s) => toneOf(s) === "wait" },
-  { key: "done", label: "Đã giao", match: (s) => toneOf(s) === "done" },
-  { key: "bad", label: "Có vấn đề", match: (s) => toneOf(s) === "bad" },
-];
-
 function RecentOrders({ orders }: { orders: OrderSummary[] | null }) {
   const [filter, setFilter] = useState("all");
-  const active = FILTERS.find((f) => f.key === filter)!;
+  const active = STATUS_FILTERS.find((f) => f.key === filter)!;
   const rows = (orders ?? []).filter((o) => active.match(o.status));
 
   return (
@@ -600,7 +566,7 @@ function RecentOrders({ orders }: { orders: OrderSummary[] | null }) {
       <div className="ch-recent-head">
         <h2>Đơn hàng gần đây</h2>
         <div className="ch-chips" role="group" aria-label="Lọc theo trạng thái">
-          {FILTERS.map((f) => (
+          {STATUS_FILTERS.map((f) => (
             <button key={f.key} type="button" aria-pressed={filter === f.key} className={filter === f.key ? "on" : ""}
               onClick={() => setFilter(f.key)}>
               {f.label}
@@ -630,7 +596,7 @@ function RecentOrders({ orders }: { orders: OrderSummary[] | null }) {
                   <td>{o.packageDescription ?? "—"}{o.packageWeightGrams ? ` · ${formatWeight(o.packageWeightGrams)}` : ""}</td>
                   <td>{ddmmyyyy(o.createdAt)}</td>
                   <td><StatusPill status={o.status} label={o.statusLabel} /></td>
-                  <td className="ch-go"><Link to={`/deliveries/${o.id}`}>Xem chi tiết</Link></td>
+                  <td className="ch-go"><OrderViewLink orderId={o.id} /></td>
                 </tr>
               ))}
             </tbody>

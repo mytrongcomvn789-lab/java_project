@@ -96,6 +96,10 @@ export interface OrderDetail {
     longitude: number;
   };
   package: PackageView | null;
+  // Cách kiện tới trạm gửi: khách tự mang tới, hoặc nhân viên tới lấy tại nhà.
+  pickupMethod?: 'DROP_OFF' | 'HOME_PICKUP';
+  // Trạm gửi gợi ý khi đơn chờ duyệt: trạm khách chọn mang kiện tới, hoặc trạm gần nhất.
+  suggestedPickupStationId?: string | null;
   history: StatusHistory[];
   createdAt: string;
   updatedAt: string;
@@ -115,6 +119,8 @@ export interface OrderFilters {
   to: string;
   stationId: string;
   sort: string;
+  q?: string; // tìm tự do: mã đơn rút gọn, tên / số điện thoại / địa chỉ người nhận
+  customerId?: string; // chỉ đơn của một khách (điều phối tra cứu khách hàng)
 }
 
 // Trạng thái theo backend (OrderStatus), khác danh sách cũ trong deliveryStatus.ts.
@@ -194,6 +200,13 @@ export const orderService = {
   cancel: async (id: string, etag: string) =>
     (
       await apiClient.post<OrderCreated>(`/v1/orders/${id}/cancel`, undefined, {
+        headers: { "If-Match": etag },
+      })
+    ).data,
+  // Người gửi báo sự cố khi kiện chờ nhận (người nhận không đến, sai thông tin...): AWAITING_PICKUP → FAILED, điều phối xử lý tiếp.
+  reportIssue: async (id: string, etag: string, note: string) =>
+    (
+      await apiClient.post<OrderCreated>(`/v1/orders/${id}/issues`, { note }, {
         headers: { "If-Match": etag },
       })
     ).data,

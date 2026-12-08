@@ -10,6 +10,8 @@ import {
 } from './packageService';
 
 export interface OrderFormValues {
+  pickupMethod?: 'DROP_OFF' | 'HOME_PICKUP';
+  dropOffStationId?: string | null; // trạm khách tự mang kiện tới
   pickupAddressId: string | null; // nơi lấy hàng
   addressId: string | null; // nơi giao hàng (người nhận)
   pkg: PackageFormValues;
@@ -22,9 +24,22 @@ export interface OrderFormErrors {
 }
 
 export interface OrderRequestBody {
+  pickupMethod?: 'DROP_OFF' | 'HOME_PICKUP'; // bỏ trống = khách tự mang tới trạm
+  dropOffStationId?: string; // chỉ khi tự mang tới trạm; bỏ trống = hệ thống chọn trạm gần nhất
   pickupAddressId: string;
-  recipientAddressId: string;
+  // Người nhận: chọn từ sổ địa chỉ HOẶC nhập trực tiếp (đúng một trong hai).
+  recipientAddressId?: string;
+  recipient?: RecipientInput;
   package: PackageInput;
+}
+
+/** Người nhận gõ trực tiếp; tọa độ bỏ trống thì server tự tìm từ địa chỉ. */
+export interface RecipientInput {
+  name: string;
+  phone: string;
+  addressLine: string;
+  latitude?: number;
+  longitude?: number;
 }
 
 export function validateOrderForm(v: OrderFormValues): OrderFormErrors {
@@ -44,6 +59,8 @@ export function buildOrderRequest(v: OrderFormValues): OrderRequestBody {
     pickupAddressId: v.pickupAddressId as string,
     recipientAddressId: v.addressId as string,
     package: toPackageInput(v.pkg),
+    ...(v.pickupMethod ? { pickupMethod: v.pickupMethod } : {}),
+    ...(v.pickupMethod !== 'HOME_PICKUP' && v.dropOffStationId ? { dropOffStationId: v.dropOffStationId } : {}),
   };
 }
 

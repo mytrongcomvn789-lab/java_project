@@ -28,13 +28,13 @@
 }
 .ch-date {
   margin: 0 0 2px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted);
   text-transform: capitalize;
 }
 .ch-head h1 {
   margin: 0;
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 800;
   color: var(--dark);
   letter-spacing: -0.01em;
@@ -88,7 +88,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 380px;
   gap: 20px;
-  align-items: start;
+  align-items: stretch; /* hai khung cao bằng nhau */
 }
 .ch-card {
   background: var(--surface);
@@ -101,7 +101,7 @@
 .ch-card h2 { margin: 0; font-size: 18px; font-weight: 700; color: var(--dark); }
 .ch-eyebrow {
   margin: 0 0 2px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -131,7 +131,7 @@
   border-radius: 999px;
   padding: 4px 12px;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--muted);
   cursor: pointer;
@@ -151,7 +151,7 @@
   border-bottom: 1px solid var(--ch-line);
 }
 .ch-map > .drm { position: absolute; inset: 0; }
-.ch-map-loading { display: grid; place-items: center; height: 100%; font-size: 13px; color: #8aa0a8; }
+.ch-map-loading { display: grid; place-items: center; height: 100%; font-size: 14px; color: #8aa0a8; }
 .ch-eta, .ch-route {
   position: absolute;
   z-index: 3;
@@ -162,7 +162,7 @@
   border: 1px solid var(--ch-line);
   border-radius: 999px;
   padding: 5px 12px;
-  font-size: 12px;
+  font-size: 13px;
   box-shadow: 0 2px 6px rgba(7, 59, 69, 0.08);
   max-width: calc(100% - 24px);
 }
@@ -205,9 +205,9 @@
 .ch-step.done .ch-dot { background: var(--primary); border-color: var(--primary); }
 .ch-step.now .ch-dot { background: var(--ch-orange); border-color: var(--ch-orange); box-shadow: 0 0 0 4px var(--ch-orange-soft); }
 .ch-step.bad .ch-dot { background: var(--danger); border-color: var(--danger); }
-.ch-step strong { display: block; font-size: 13px; color: var(--text); }
+.ch-step strong { display: block; font-size: 14px; color: var(--text); }
 .ch-step.todo strong { color: #8aa0a8; font-weight: 500; }
-.ch-step small { display: block; font-size: 12px; color: var(--muted); min-height: 1em; }
+.ch-step small { display: block; font-size: 13px; color: var(--muted); min-height: 1em; }
 
 .ch-side { display: grid; gap: 12px; align-content: start; }
 .ch-drone {
@@ -229,11 +229,11 @@
   background: var(--ch-orange-soft);
   color: var(--ch-orange-dark);
 }
-.ch-drone strong { display: block; font-size: 13px; color: var(--dark); }
-.ch-drone small { font-size: 12px; color: var(--muted); }
+.ch-drone strong { display: block; font-size: 14px; color: var(--dark); }
+.ch-drone small { font-size: 13px; color: var(--muted); }
 .ch-info { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin: 0; }
-.ch-info dt { font-size: 11px; color: var(--muted); }
-.ch-info dd { margin: 2px 0 0; font-size: 13px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.ch-info dt { font-size: 12px; color: var(--muted); }
+.ch-info dd { margin: 2px 0 0; font-size: 14px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
 .ch-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
 .ch-btn {
@@ -242,7 +242,8 @@
   justify-content: center;
   gap: 6px;
   border-radius: 10px;
-  padding: 10px 14px;
+  padding: 10px 16px;
+  min-height: 40px;
   font: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -254,7 +255,7 @@
 .ch-btn.primary { width: 100%; border: 0; background: var(--ch-orange); color: #fff; margin-top: 4px; }
 .ch-btn.primary:hover { background: var(--ch-orange-dark); }
 .ch-btn:disabled { opacity: 0.6; cursor: wait; }
-.ch-btn:focus-visible, .ch-chips button:focus-visible, .ch-tabs button:focus-visible, .ch-size:focus-within {
+.ch-btn:focus-visible, .ch-chips button:focus-visible, .ch-tabs button:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
@@ -278,12 +279,13 @@
 .ch-quick-empty { display: grid; gap: 10px; margin-top: 12px; color: var(--muted); }
 .ch-quick-empty p { margin: 0; }
 .ch-field { display: grid; gap: 4px; min-width: 0; }
-.ch-field label, .ch-sizes legend { font-size: 13px; font-weight: 600; color: var(--dark); }
+.ch-field label, .ch-label, .ch-sizes legend { font-size: 14px; font-weight: 600; color: var(--dark); }
 .ch-field input, .ch-field select {
   width: 100%;
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 9px 11px;
+  padding: 10px 12px;
+  min-height: 42px;
   font: inherit;
   font-size: 14px;
   background: var(--surface);
@@ -291,7 +293,7 @@
 }
 .ch-field input:focus, .ch-field select:focus { outline: 0; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(8, 126, 139, 0.12); }
 .ch-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 10px; }
-.ch-field-error { margin: 2px 0 0; font-size: 12px; color: var(--danger); }
+.ch-field-error { margin: 2px 0 0; font-size: 13px; color: var(--danger); }
 .ch-sizes { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
 .ch-sizes legend { margin-bottom: 6px; padding: 0; }
 .ch-size {
@@ -306,20 +308,21 @@
 }
 .ch-size input { position: absolute; opacity: 0; pointer-events: none; }
 .ch-size span { flex: 1; min-width: 0; }
-.ch-size strong { display: block; font-size: 13px; color: var(--dark); }
-.ch-size small { font-size: 12px; color: var(--muted); }
-.ch-size.on { border-color: var(--primary); background: #eaf6f6; box-shadow: inset 0 0 0 1px var(--primary); }
-.ch-price { font-size: 13px; color: var(--dark); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ch-note { margin: 0; font-size: 12px; color: var(--muted); }
+.ch-size strong { display: block; font-size: 14px; color: var(--dark); }
+.ch-size small { font-size: 13px; color: var(--muted); }
+.ch-size.on { border-color: var(--primary); background: #f3fafa; }
+.ch-size:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.ch-price { font-size: 14px; color: var(--dark); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ch-note { margin: 0; font-size: 13px; color: var(--muted); }
 .ch-success {
   border-radius: 10px;
   background: #e3f5ec;
   color: #18663a;
   padding: 10px 12px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .ch-success a { font-weight: 700; text-decoration: underline; }
-.ch-more { font-size: 12px; color: var(--primary); text-align: center; }
+.ch-more { font-size: 13px; color: var(--primary); text-align: center; }
 .ch-more:hover { text-decoration: underline; }
 
 /* ---------- đơn gần đây */
@@ -340,12 +343,12 @@
   cursor: pointer;
 }
 .ch-chips button.on { background: var(--dark); border-color: var(--dark); color: #fff; }
-.ch-count { font-size: 11px; font-variant-numeric: tabular-nums; opacity: 0.75; }
+.ch-count { font-size: 12px; font-variant-numeric: tabular-nums; opacity: 0.75; }
 .ch-table-wrap { overflow-x: auto; margin: 14px -20px 0; }
-.ch-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 720px; }
+.ch-table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 720px; }
 .ch-table th {
   text-align: left;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -362,7 +365,7 @@
   display: block;
   max-width: 260px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -375,7 +378,7 @@
   align-items: center;
   gap: 4px;
   margin-top: 12px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--primary);
 }
@@ -398,3 +401,36 @@
 @keyframes ch-pulse {
   50% { box-shadow: 0 0 0 7px var(--ch-orange-soft); }
 }
+
+/* Chọn cách gửi kiện tới trạm (khách mang tới / nhân viên tới lấy). */
+.ch-method { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ch-method label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+  background: var(--surface);
+}
+.ch-method label.on { border-color: var(--primary); color: var(--primary); background: #f3fafa; }
+.ch-method input { position: absolute; opacity: 0; pointer-events: none; }
+.ch-method label:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* "Giao đến" nhập trực tiếp: tên, số điện thoại, địa chỉ. */
+.ch-recipient { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; min-width: 0; }
+.ch-recipient > legend { padding: 0; margin-bottom: 6px; }
+.ch-geo { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.ch-geo.ok { color: #14602d; }
+.ch-geo.finding { color: var(--primary); }
+.ch-geo.error { color: var(--danger); }
+
+/* Khung "Đơn đang theo dõi" cao bằng khung tạo đơn bên cạnh: bản đồ giãn ra lấp phần dư. */
+.ch-track { display: flex; flex-direction: column; }
+.ch-track > .ch-map { flex: 1 0 240px; height: auto; min-height: 240px; }
+.ch-track > .ch-empty { flex: 1; align-content: center; }

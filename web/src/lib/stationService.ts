@@ -14,6 +14,8 @@ export interface Station {
   address: string | null; // trạm tạo trước khi có cột địa chỉ thì trống
   capacity: number;
   status: StationStatus;
+  latitude?: number; // 0,0 = trạm chưa có vị trí
+  longitude?: number;
 }
 
 // ---- 4.6: giám sát trạm. Khớp StationMonitoringView của backend, web chỉ hiển thị, không tự tính. ----

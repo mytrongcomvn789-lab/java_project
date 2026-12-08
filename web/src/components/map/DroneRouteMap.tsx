@@ -113,17 +113,25 @@ export default function DroneRouteMap({ pickup, dropoff, status, departureAt, ar
 
   useEffect(() => {
     if (!box.current || !path) return;
+    const bounds = path.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(path[0], path[0]));
+    // Chừa phía trên cho các nhãn đè lên bản đồ (trạng thái, tuyến trạm) để không che ký hiệu trạm.
+    const fit = { padding: { top: 96, bottom: 48, left: 56, right: 56 }, maxZoom: 15 };
     const map = new maplibregl.Map({
       container: box.current,
       style: MAP_STYLE,
       maxBounds: MAP_MAX_BOUNDS, // chỉ trong TP.HCM
       minZoom: MAP_MIN_ZOOM,
-      bounds: path.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(path[0], path[0])),
-      fitBoundsOptions: { padding: 56, maxZoom: 15 },
+      bounds,
+      fitBoundsOptions: fit,
       attributionControl: { compact: true },
       dragRotate: false,
       pitchWithRotate: false,
     });
+    // Khung đổi kích thước (vd giãn cho bằng khung bên cạnh): căn lại tuyến, trừ khi người dùng đã tự kéo / phóng to.
+    let userMoved = false;
+    map.on("dragstart", () => { userMoved = true; });
+    map.on("zoomstart", (e) => { if ((e as { originalEvent?: unknown }).originalEvent) userMoved = true; });
+    map.on("resize", () => { if (!userMoved) map.fitBounds(bounds, { ...fit, animate: false }); });
     map.scrollZoom.disable(); // bản đồ nằm trong trang: cuộn chuột để cuộn trang, phóng to bằng nút +/-
     map.touchZoomRotate.disableRotation();
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
