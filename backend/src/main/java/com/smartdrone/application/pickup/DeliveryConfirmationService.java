@@ -38,7 +38,9 @@ import com.smartdrone.infrastructure.persistence.OrderStatusHistoryRepository;
 import com.smartdrone.infrastructure.persistence.PickupChallengeRepository;
 
 /**
- * 4.7: operator ở TRẠM NHẬN xác nhận khách đã nhận hàng bằng OTP/QR + ảnh.
+ * 4.7: operator ở TRẠM NHẬN xác nhận đã trao kiện cho NGƯỜI NHẬN, kèm ảnh giao hàng và một trong:
+ * 4 số cuối điện thoại người nhận (cách mặc định trên web), hoặc OTP/QR (khách mở mã trên app).
+ * Xác nhận xong đơn tự sang Đã giao, người gửi không phải làm gì thêm.
  * Mọi bước nằm trong MỘT transaction: lỗi ở bất kỳ bước nào (kể cả lưu DB) thì rollback cả việc đánh dấu
  * challenge đã dùng, gắn ảnh và đổi trạng thái. Ngoại lệ duy nhất là bộ đếm nhập sai (REQUIRES_NEW).
  */
@@ -102,16 +104,21 @@ public class DeliveryConfirmationService {
         DeliveryAttempt attempt = currentAttempt(order);
         Instant now = clock.instant();
 
-        // 1. Mã: tồn tại, còn hạn, chưa khóa, đúng đơn/lần giao/trạm, và đúng giá trị.
-        PickupChallenge challenge = usableChallenge(order, attempt, now);
-        if (!credentialMatches(challenge, req)) throw wrongCode(challenge);
+        // 1. Người nhận: 4 số cuối điện thoại khớp đơn, hoặc mã OTP/QR tồn tại, còn hạn, chưa khóa, đúng giá trị.
+        PickupChallenge challenge = null;
+        if (req.hasPhone()) {
+            if (!phoneMatches(order, req)) throw wrongPhone();
+        } else {
+            challenge = usableChallenge(order, attempt, now);
+            if (!credentialMatches(challenge, req)) throw wrongCode(challenge);
+        }
 
         // 2. Ảnh: đúng chủ, đúng mục đích, đã upload xong (READY), object còn trên MinIO.
         files.attach(actor, req.photoFileId(), FilePurpose.CONFIRMATION_PHOTO,
                 PackageService.RESOURCE_TYPE, orderId);
 
-        // 3. Dùng mã một lần, nguyên tử.
-        if (challenges.consume(challenge.getId(), actor, now, props.maxFailedAttempts()) != 1) {
+        // 3. Dùng mã một lần, nguyên tử (chỉ khi xác nhận bằng mã).
+        if (challenge != null && challenges.consume(challenge.getId(), actor, now, props.maxFailedAttempts()) != 1) {
             throw new ApiException(ErrorCode.PICKUP_CODE_USED);
         }
 
@@ -123,11 +130,12 @@ public class DeliveryConfirmationService {
                 .map(OrderStatusHistory::getOccurredAt).findFirst().orElse(now);
 
         // 5. Bằng chứng giao hàng.
-        ConfirmationMethod method = req.hasOtp() ? ConfirmationMethod.OTP : ConfirmationMethod.QR;
+        ConfirmationMethod method = req.hasPhone() ? ConfirmationMethod.PHONE
+                : req.hasOtp() ? ConfirmationMethod.OTP : ConfirmationMethod.QR;
         DeliveryConfirmation saved;
         try {
             saved = confirmations.saveAndFlush(new DeliveryConfirmation(orderId, attempt.getId(),
-                    challenge.getId(), actor, order.getDropoffStationId(), req.photoFileId(), method, note,
+                    challenge == null ? null : challenge.getId(), actor, order.getDropoffStationId(), req.photoFileId(), method, note,
                     confirmedAt, result.newVersion()));
         } catch (DataIntegrityViolationException e) {
             throw new ApiException(ErrorCode.PICKUP_CODE_USED);
@@ -138,14 +146,30 @@ public class DeliveryConfirmationService {
     // ----- hỗ trợ -----
 
     private static String validate(ConfirmDeliveryRequest req) {
-        if (req == null || req.photoFileId() == null || req.hasOtp() == req.hasQr()) {
+        int credentials = (req == null ? 0 : (req.hasOtp() ? 1 : 0) + (req.hasQr() ? 1 : 0) + (req.hasPhone() ? 1 : 0));
+        if (req == null || req.photoFileId() == null || credentials != 1) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR,
-                    "Cần đúng một trong hai: otp hoặc qrToken, cùng ảnh xác nhận (photoFileId)");
+                    "Cần ảnh giao hàng (photoFileId) và đúng một trong: recipientPhoneLast4, otp hoặc qrToken");
+        }
+        if (req.hasPhone() && !req.recipientPhoneLast4().strip().matches("\\d{4}")) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, "Nhập đúng 4 số cuối điện thoại người nhận");
         }
         if (req.note() != null && req.note().length() > 500) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "Ghi chú tối đa 500 ký tự");
         }
         return req.note() == null || req.note().isBlank() ? null : req.note().strip();
+    }
+
+    /** So 4 số cuối (chỉ lấy chữ số, bỏ dấu cách / dấu chấm / +84) của điện thoại người nhận trên đơn. */
+    private static boolean phoneMatches(Order order, ConfirmDeliveryRequest req) {
+        String digits = order.getRecipient() == null || order.getRecipient().getPhone() == null ? ""
+                : order.getRecipient().getPhone().replaceAll("\\D", "");
+        return digits.length() >= 4 && digits.endsWith(req.recipientPhoneLast4().strip());
+    }
+
+    private static ApiException wrongPhone() {
+        return new ApiException(ErrorCode.PICKUP_CODE_INVALID,
+                "4 số cuối điện thoại không khớp người nhận trên đơn. Kiểm tra lại giấy tờ người nhận.");
     }
 
     /** Mã khách đưa (OTP hoặc QR) có khớp với mã nhận hàng không. */
@@ -194,6 +218,11 @@ public class DeliveryConfirmationService {
         var saved = confirmations.findByOrderId(order.getId())
                 .filter(c -> c.getConfirmedBy().equals(actor) && c.getPhotoFileId().equals(req.photoFileId()))
                 .orElseThrow(() -> delivered);
+        if (saved.getMethod() == ConfirmationMethod.PHONE || saved.getChallengeId() == null) {
+            if (!req.hasPhone() || !phoneMatches(order, req)) throw delivered;
+            return new Result(DeliveryConfirmationView.from(saved), true);
+        }
+        if (req.hasPhone()) throw delivered;
         var challenge = challenges.findById(saved.getChallengeId()).orElseThrow(() -> delivered);
         if (!credentialMatches(challenge, req)) throw delivered;
         return new Result(DeliveryConfirmationView.from(saved), true);

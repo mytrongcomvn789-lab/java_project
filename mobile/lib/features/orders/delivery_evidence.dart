@@ -40,6 +40,7 @@ final deliveryEvidenceProvider =
 String confirmMethodLabel(String method) => switch (method) {
       'OTP' => 'Mã OTP',
       'QR' => 'Mã QR',
+      'PHONE' => 'Đối chiếu 4 số cuối SĐT người nhận',
       _ => method,
     };
 

@@ -30,7 +30,7 @@ import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/v1")
-@Tag(name = "Delivery confirmation", description = "4.7 Xác nhận giao hàng bằng OTP/QR + ảnh")
+@Tag(name = "Delivery confirmation", description = "4.7 Nhân viên trạm nhận xác nhận đã giao: ảnh + 4 số cuối SĐT người nhận (hoặc OTP/QR)")
 @SecurityRequirement(name = "bearerAuth")
 public class DeliveryConfirmationController {
     private final DeliveryConfirmationService service;

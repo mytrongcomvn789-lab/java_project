@@ -17,11 +17,13 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
-/** Bằng chứng giao hàng. Ràng buộc unique là lớp chặn cuối: 1 đơn, 1 challenge, 1 ảnh chỉ dùng một lần. */
+/**
+ * Bằng chứng giao hàng. Ràng buộc unique là lớp chặn cuối: 1 đơn, 1 ảnh chỉ dùng một lần.
+ * challenge_id chỉ có khi xác nhận bằng OTP/QR (null với PHONE); mã đã có cờ dùng-một-lần riêng.
+ */
 @Entity
 @Table(name = "delivery_confirmations", uniqueConstraints = {
         @UniqueConstraint(name = "uq_delivery_confirmation_order", columnNames = "order_id"),
-        @UniqueConstraint(name = "uq_delivery_confirmation_challenge", columnNames = "challenge_id"),
         @UniqueConstraint(name = "uq_delivery_confirmation_photo", columnNames = "photo_file_id")})
 public class DeliveryConfirmation {
 
@@ -35,7 +37,7 @@ public class DeliveryConfirmation {
     @Column(name = "attempt_id", nullable = false, updatable = false)
     private UUID attemptId;
 
-    @Column(name = "challenge_id", nullable = false, updatable = false)
+    @Column(name = "challenge_id", updatable = false)
     private UUID challengeId;
 
     @Column(name = "confirmed_by", nullable = false, updatable = false)

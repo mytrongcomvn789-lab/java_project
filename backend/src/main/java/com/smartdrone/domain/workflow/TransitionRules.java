@@ -25,6 +25,8 @@ public final class TransitionRules {
     // Khởi hành và đến trạm: nhân viên trạm, hoặc điều phối viên làm thay trong trạm được phân công (qua chuyến bay).
     private static final Set<RoleName> OPERATOR_OR_DISPATCHER =
             EnumSet.of(RoleName.STATION_OPERATOR, RoleName.DISPATCHER);
+    private static final Set<RoleName> DISPATCHER_OR_CUSTOMER =
+            EnumSet.of(RoleName.DISPATCHER, RoleName.CUSTOMER);
     private static final Set<RequiredField> NONE = EnumSet.noneOf(RequiredField.class);
     private static final Set<RequiredField> REASON = EnumSet.of(RequiredField.REASON);
 
@@ -51,13 +53,16 @@ public final class TransitionRules {
         r.add(new TransitionRule(SCHEDULED, RECEIVE, PREPARING, OPERATOR, NONE, ORDER_PREPARING));
         r.add(new TransitionRule(PREPARING, DISPATCH, IN_TRANSIT, OPERATOR_OR_DISPATCHER, NONE, ORDER_DISPATCHED));
         r.add(new TransitionRule(IN_TRANSIT, ARRIVE, AWAITING_PICKUP, OPERATOR_OR_DISPATCHER, NONE, ORDER_ARRIVED));
+        // Đã giao: chỉ nhân viên trạm nhận, sau khi trao kiện tận tay người nhận (kèm ảnh giao hàng).
+        // Khách hàng là NGƯỜI GỬI, không có mặt ở trạm nhận nên không được xác nhận thay.
         r.add(new TransitionRule(AWAITING_PICKUP, CONFIRM, DELIVERED, OPERATOR,
                 EnumSet.of(RequiredField.CONFIRMATION_PHOTO), ORDER_DELIVERED));
 
-        // Bốn trạng thái "đang xử lý" đều có thể thất bại.
-        for (OrderStatus s : List.of(SCHEDULED, PREPARING, IN_TRANSIT, AWAITING_PICKUP)) {
+        // Bốn trạng thái "đang xử lý" đều có thể thất bại. Lúc chờ nhận, người gửi cũng báo được sự cố.
+        for (OrderStatus s : List.of(SCHEDULED, PREPARING, IN_TRANSIT)) {
             r.add(new TransitionRule(s, FAIL, FAILED, DISPATCHER, REASON, ORDER_FAILED));
         }
+        r.add(new TransitionRule(AWAITING_PICKUP, FAIL, FAILED, DISPATCHER_OR_CUSTOMER, REASON, ORDER_FAILED));
 
         r.add(new TransitionRule(FAILED, START_RETURN, RETURNING, DISPATCHER, REASON, ORDER_RETURN_STARTED));
         r.add(new TransitionRule(RETURNING, COMPLETE_RETURN, RETURNED, OPERATOR, NONE, ORDER_RETURNED));

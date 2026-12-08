@@ -137,10 +137,14 @@ class TransitionRulesTest {
     }
 
     @Test
-    void khachChiDuocHuyDonKhiConPending() {
+    void khachChiDuocHuyDonKhiConPendingVaBaoSuCoKhiChoNhan() {
         assertEquals(List.of(CANCEL), TransitionRules.allowedActions(PENDING, RoleName.CUSTOMER));
+        // kiện đã tới trạm nhận: người gửi chỉ báo được sự cố; xác nhận đã giao là việc của nhân viên trạm nhận
+        assertEquals(List.of(FAIL), TransitionRules.allowedActions(AWAITING_PICKUP, RoleName.CUSTOMER));
+        assertEquals(ErrorCode.FORBIDDEN,
+                errorOf(AWAITING_PICKUP, CONFIRM, RoleName.CUSTOMER, ALL_FIELDS));
         for (OrderStatus s : OrderStatus.values()) {
-            if (s == PENDING) continue;
+            if (s == PENDING || s == AWAITING_PICKUP) continue;
             assertTrue(TransitionRules.allowedActions(s, RoleName.CUSTOMER).isEmpty(), s.name());
         }
         // đơn đã duyệt: khách hủy bị từ chối vì cạnh không tồn tại
