@@ -3,6 +3,7 @@ import {
   BarChart3,
   LayoutDashboard,
   MapPin,
+  MapPinOff,
   PackageCheck,
   PackagePlus,
   PackageSearch,
@@ -59,7 +60,7 @@ export const NAV_ITEMS: NavItem[] = [
       "Xem danh sách đơn và trạng thái",
       "Cập nhật hoặc hủy yêu cầu khi đủ điều kiện",
       "Theo dõi tiến trình giao hàng (vị trí, ETA)",
-      "Xác nhận đã nhận hàng",
+      "Báo sự cố khi kiện chờ người nhận",
     ],
   },
   {
@@ -109,6 +110,14 @@ export const NAV_ITEMS: NavItem[] = [
     features: ["Xem danh sách trạm", "Quản lý thông tin trạm theo quyền"],
   },
 
+  {
+    to: "/airspace",
+    label: "Vùng cấm bay",
+    icon: MapPinOff,
+    roles: ["LOGISTICS_MANAGER", "SYSTEM_ADMIN"],
+    summary: "Bật/tắt cấm bay drone theo phường, xã, đặc khu.",
+    features: ["Xem ranh giới phường/xã trên bản đồ", "Bật/tắt cấm bay, ghi chú lý do"],
+  },
   {
     to: "/stations/monitoring",
     label: "Giám sát trạm",
@@ -318,10 +327,10 @@ const NAV_LAYOUT: Record<RoleName, NavLayoutEntry[]> = {
       label: "Báo cáo",
       paths: ["/reports", "/performance", "/ai-analytics", "/admin/audit-log"],
     },
-    { label: "Trạm & drone", paths: ["/stations", "/stations/monitoring", "/dispatch/drones"] },
+    { label: "Trạm & drone", paths: ["/stations", "/stations/monitoring", "/dispatch/drones", "/airspace"] },
     "/deliveries",
   ],
-  SYSTEM_ADMIN: ["/admin/users", "/admin/roles", "/admin/settings", "/admin/audit-log"],
+  SYSTEM_ADMIN: ["/admin/users", "/admin/roles", "/admin/settings", "/airspace", "/admin/audit-log"],
 };
 
 export type NavEntry =
@@ -396,6 +405,7 @@ export const PLACEHOLDER_PATHS: string[] = Array.from(
           "/dashboard",
           "/assistant",
           "/ai-analytics",
+          "/airspace",
         ].includes(p),
     ),
   ),

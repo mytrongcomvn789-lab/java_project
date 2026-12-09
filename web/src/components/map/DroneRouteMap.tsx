@@ -1,13 +1,14 @@
 import maplibregl, { type GeoJSONSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { airspaceService, toFeatureCollection } from "../../lib/airspaceService";
 import { MAP_MAX_BOUNDS, MAP_MIN_ZOOM, MAP_STYLE } from "../../lib/mapConfig";
 import "./droneRouteMap.css";
 
 // Bản đồ một chuyến giao: hai trạm, tuyến bay và drone di chuyển theo thời gian.
 // Vị trí drone là MÔ PHỎNG (backend chưa có GPS): tính theo giờ cất cánh / đến dự kiến của chuyến.
-// Tuyến bay là danh sách điểm [kinh độ, vĩ độ]; mặc định đường thẳng giữa hai trạm. Khi backend tính
-// đường bay vòng tránh vùng cấm bay, chỉ cần truyền danh sách điểm đó vào `route`.
+// Tuyến bay là danh sách điểm [kinh độ, vĩ độ]. Không truyền `route` thì bản đồ hỏi backend đường bay ngắn nhất
+// né vùng cấm bay (GET /v1/airspace/route); chưa có kết quả hoặc lỗi thì tạm vẽ đường thẳng giữa hai trạm.
 
 export interface MapStation {
   name: string | null;
@@ -114,10 +115,27 @@ function stationEl(kind: "pickup" | "dropoff", name: string | null, labels: bool
 export default function DroneRouteMap({ pickup, dropoff, status, departureAt, arrivalAt, route, labels = true, className }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const ready = has(pickup) && has(dropoff);
+  // Đường bay vòng tránh vùng cấm do backend tính (đồ thị tầm nhìn + Dijkstra).
+  const [detour, setDetour] = useState<LngLat[] | null>(null);
+  const ends = ready ? [pickup.latitude!, pickup.longitude!, dropoff.latitude!, dropoff.longitude!] : null;
+  const endsKey = JSON.stringify(ends);
+  useEffect(() => {
+    setDetour(null);
+    if (!ends || (route && route.length >= 2)) return;
+    let active = true;
+    airspaceService
+      .route(ends[0], ends[1], ends[2], ends[3])
+      .then((r) => active && r.allowed && r.waypoints.length >= 2 && setDetour(r.waypoints))
+      .catch(() => undefined); // lỗi thì giữ đường thẳng
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [endsKey, route]);
   const path: LngLat[] | null = ready
     ? route && route.length >= 2
       ? route
-      : [[pickup.longitude!, pickup.latitude!], [dropoff.longitude!, dropoff.latitude!]]
+      : detour ?? [[pickup.longitude!, pickup.latitude!], [dropoff.longitude!, dropoff.latitude!]]
     : null;
   const pathKey = JSON.stringify(path);
   // Giữ dữ liệu mới nhất trong ref: vòng lặp vẽ đọc từ đây, không phải dựng lại bản đồ khi trạng thái đổi.
@@ -161,6 +179,13 @@ export default function DroneRouteMap({ pickup, dropoff, status, departureAt, ar
     let frame = 0;
     let lastLine = 0;
     map.on("load", () => {
+      // Vùng cấm bay (phường/xã/đặc khu) tô đỏ nhạt dưới tuyến bay. Tải lỗi thì bỏ qua, bản đồ vẫn chạy.
+      map.addSource("no-fly", { type: "geojson", data: toFeatureCollection([]) });
+      map.addLayer({ id: "no-fly-fill", type: "fill", source: "no-fly", paint: { "fill-color": "#d92d20", "fill-opacity": 0.1 } });
+      map.addLayer({ id: "no-fly-line", type: "line", source: "no-fly", paint: { "line-color": "#d92d20", "line-width": 1, "line-opacity": 0.45 } });
+      airspaceService.noFlyZones()
+        .then((zones) => (map.getSource("no-fly") as GeoJSONSource | undefined)?.setData(toFeatureCollection(zones)))
+        .catch(() => undefined);
       map.addSource("route", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: path } } });
       map.addSource("flown", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [] } } });
       map.addLayer({ id: "route-casing", type: "line", source: "route", paint: { "line-color": "#ffffff", "line-width": 7, "line-opacity": 0.9 }, layout: { "line-cap": "round" } });
