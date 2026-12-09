@@ -55,6 +55,13 @@ public class OrderReviewService {
         this.pricing = pricing; this.audit = audit;
     }
 
+    /** Vùng cấm bay (giai đoạn 1: chặn tuyến đi qua phường cấm bay). Không có bean thì không kiểm tra. */
+    private com.smartdrone.application.airspace.AirspaceService airspace;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAirspace(com.smartdrone.application.airspace.AirspaceService airspace) { this.airspace = airspace; }
+
+
     /** Duyệt đơn. Hai trạm đều null = giữ trạm gợi ý; gửi thì phải gửi đủ cả hai. */
     @Transactional
     public OrderDetail approve(UUID actorId, UUID orderId, long version,
@@ -197,5 +204,6 @@ public class OrderReviewService {
         if (!stationDirectory.isActive(d)) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "Trạm nhận không tồn tại hoặc không hoạt động");
         }
+        if (airspace != null) airspace.requireRouteAllowed(p, d); // tuyến thẳng không được đi qua phường cấm bay
     }
 }

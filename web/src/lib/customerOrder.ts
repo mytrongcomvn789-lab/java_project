@@ -56,7 +56,7 @@ export const TRACK_STEPS: { status: string; label: string }[] = [
   { status: "PREPARING", label: "Trạm đã nhận kiện" },
   { status: "IN_TRANSIT", label: "Drone đang bay" },
   { status: "AWAITING_PICKUP", label: "Chờ nhận tại trạm" },
-  { status: "DELIVERED", label: "Đã nhận hàng" },
+  { status: "DELIVERED", label: "Đã giao cho người nhận" },
 ];
 
 /** Câu ngắn về mốc giờ quan trọng nhất của đơn lúc này. */
@@ -70,7 +70,7 @@ export function etaText(status: string, t: Tracking, d: DispatchView | null): st
       return d?.plannedDepartureAt ? `Dự kiến cất cánh ${hhmm(d.plannedDepartureAt)}` : "Trạm đã nhận kiện, chờ drone";
     case "IN_TRANSIT":
       return d?.plannedArrivalAt ? `Dự kiến đến trạm ${hhmm(d.plannedArrivalAt)}` : "Drone đang bay tới trạm nhận";
-    case "AWAITING_PICKUP": return "Đã đến trạm, tới lấy rồi bấm Đã nhận được hàng";
+    case "AWAITING_PICKUP": return "Đã đến trạm nhận, đang chờ người nhận tới lấy";
     case "DELIVERED": return "Đã giao xong";
     default: return t.statusLabel;
   }

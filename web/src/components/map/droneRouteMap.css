@@ -32,48 +32,47 @@
 }
 .drm .maplibregl-ctrl-attrib { font-size: 10px; }
 
-/* Trạm */
-.drm-station { display: flex; align-items: center; gap: 6px; }
-.drm-pad {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: var(--dark);
-  color: #fff;
-  font-size: 10px;
-  font-weight: 700;
-  border: 2px solid #fff;
-  box-shadow: 0 2px 6px rgba(7, 59, 69, 0.35);
-}
-.drm-station.dropoff .drm-pad { background: var(--primary); }
-.drm-label {
+/* Trạm: ghim có biểu tượng, mũi ghim chạm đúng đầu / cuối tuyến */
+/* Không đặt position: MapLibre cần position:absolute trên phần tử marker (đặt relative sẽ làm các marker xếp chồng, lệch vị trí). */
+.drm-station { width: 28px; height: 36px; pointer-events: none; }
+.drm-pin { display: block; filter: drop-shadow(0 2px 3px rgba(7, 59, 69, 0.35)); }
+.drm-pin-body { fill: var(--dark); stroke: #fff; stroke-width: 2.5; }
+.drm-station.dropoff .drm-pin-body { fill: var(--primary); }
+.drm-tag {
   position: absolute;
-  left: 40px;
+  left: 27px;
+  top: 3px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
   white-space: nowrap;
   background: #fff;
   border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 2px 7px;
-  font-size: 12px;
-  font-weight: 600;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 700;
   color: var(--dark);
   box-shadow: 0 1px 3px rgba(7, 59, 69, 0.15);
 }
+.drm-station.dropoff .drm-tag { color: var(--primary); }
+.drm-tag small { font-size: 11px; font-weight: 500; color: var(--muted); }
 
 /* Drone */
-.drm-drone { position: relative; width: 44px; height: 44px; pointer-events: none; }
-.drm-shadow, .drm-body { position: absolute; inset: 0; transform: rotate(var(--drm-angle, 0deg)) scale(0.78); }
+.drm-drone { width: 44px; height: 44px; pointer-events: none; }
+/* Viền trắng để drone nổi trên mọi nền bản đồ */
+.drm-body { filter: drop-shadow(0 0 1.2px #fff) drop-shadow(0 0 1.2px #fff) drop-shadow(0 1px 2px rgba(7, 59, 69, 0.35)); }
+.drm-shadow, .drm-body { position: absolute; inset: 0; transform: rotate(var(--drm-angle, 0deg)) scale(0.9); }
 .drm-drone.flying .drm-body { transform: rotate(var(--drm-angle, 0deg)) scale(1); }
 .drm-shadow { opacity: 0; filter: blur(2px); }
 .drm-drone.flying .drm-shadow { opacity: 0.35; transform: translate(9px, 12px) rotate(var(--drm-angle, 0deg)) scale(0.8); }
 .drm-shadow svg * { fill: #0b1f2a !important; stroke: #0b1f2a !important; }
-.drm-drone .arm { stroke: #0b1f2a; stroke-width: 3.2; stroke-linecap: round; }
-.drm-drone .disc { fill: rgba(11, 31, 42, 0.12); stroke: rgba(11, 31, 42, 0.35); stroke-width: 1; }
-.drm-drone .blade { fill: #0b1f2a; opacity: 0.75; }
-.drm-drone .frame { fill: #0b1f2a; }
-.drm-drone .nose { fill: #f0893a; }
+.drm-drone .badge { fill: #fff; stroke: var(--primary); stroke-width: 3; }
+.drm-drone .nose { fill: #f0893a; stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; }
+.drm-drone .arm { stroke: var(--dark); stroke-width: 2.4; stroke-linecap: round; }
+.drm-drone .ring { fill: none; stroke: var(--dark); stroke-width: 1.8; }
+.drm-drone .blade { stroke: var(--dark); stroke-width: 1.4; }
+.drm-drone .frame { fill: var(--dark); }
 .drm-drone.estimated { opacity: 0.75; }
 .drm-drone .rotor { transform-box: fill-box; transform-origin: center; }
 @media (prefers-reduced-motion: no-preference) {

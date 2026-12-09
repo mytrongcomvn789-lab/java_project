@@ -53,10 +53,10 @@ public class ChargingDemoSeeder implements CommandLineRunner {
 
     /** Tên trạm theo chữ cái bố cục: tên hiện tại của DemoDataSeeder và tên cũ (DB tạo bằng bản trước khi bỏ chữ "Demo"). */
     private static final java.util.Map<String, List<String>> STATION_NAMES = java.util.Map.of(
-            "A", List.of("Trạm Bến Thành", "Trạm Phường Bến Thành", "Trạm Demo A"),
-            "B", List.of("Trạm Thủ Đức", "Trạm Phường Thủ Đức", "Trạm Demo B"),
+            "A", List.of("Trạm Bến Thành 1", "Trạm Bến Thành", "Trạm Phường Bến Thành", "Trạm Demo A"),
+            "B", List.of("Trạm Bàn Cờ", "Trạm Phường Bàn Cờ"),
             "C", List.of("Trạm Chợ Lớn", "Trạm Phường Chợ Lớn", "Trạm Demo C"),
-            "D", List.of("Trạm Bình Thạnh", "Trạm Phường Bình Thạnh", "Trạm Demo D"));
+            "D", List.of("Trạm Khánh Hội", "Trạm Phường Khánh Hội"));
 
     private final StationRepository stations;
     private final ChargingDeviceRepository devices;

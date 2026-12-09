@@ -59,6 +59,14 @@ public final class RbacPolicy {
             rule(GET, "/v1/admin/settings", SYSTEM_ADMIN),
             rule(PUT, "/v1/admin/settings", SYSTEM_ADMIN),
 
+            // Vùng cấm bay theo phường/xã: ai cũng xem để vẽ bản đồ; quản lý và admin bật/tắt.
+            rule(GET, "/v1/airspace/no-fly-zones", RoleName.values()),
+            rule(GET, "/v1/airspace/route", RoleName.values()),
+            rule(GET, "/v1/airspace/boundaries", LOGISTICS_MANAGER, SYSTEM_ADMIN),
+            rule(GET, "/v1/airspace/wards", LOGISTICS_MANAGER, SYSTEM_ADMIN),
+            rule(PUT, "/v1/airspace/wards/{code}", LOGISTICS_MANAGER, SYSTEM_ADMIN),
+            rule(GET, "/v1/airspace/check", DISPATCHER, LOGISTICS_MANAGER),
+
             rule(GET, "/v1/addresses", CUSTOMER),
             rule(GET, "/v1/addresses/geocode", CUSTOMER),
             rule(POST, "/v1/addresses", CUSTOMER),

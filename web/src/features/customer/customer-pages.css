@@ -705,3 +705,28 @@ body .rv-dialog .card.customer-panel button {
 .rv-dialog .card.customer-panel input.cf-code, .cod .card.customer-panel input.cf-code {
   max-width: 180px; font-size: var(--fs-h3); letter-spacing: 6px; font-variant-numeric: tabular-nums; text-align: center;
 }
+
+/* ---------- vùng cấm bay (quản lý / admin) */
+.as-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: var(--gap-section); align-items: start; }
+.as-map-card { padding: 0; overflow: hidden; }
+.as-map { height: 620px; width: 100%; }
+.as-map-wait { display: grid; place-items: center; color: var(--muted); background: #eef3f3; }
+.as-legend { margin: 0; padding: 10px 16px; font-size: var(--fs-sm); color: var(--muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.as-legend i { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+.as-legend i.no { background: rgba(217, 45, 32, 0.35); border: 1px solid #b42318; }
+.as-legend i.ok { background: rgba(8, 126, 139, 0.08); border: 1px solid #5b7a80; margin-left: 8px; }
+.as-list-card { padding-bottom: 0; }
+.as-list { max-height: 520px; overflow-y: auto; }
+.as-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 10px 20px; border-bottom: 1px solid var(--ch-line); }
+.as-row.on { background: var(--active); }
+.as-name { display: grid; gap: 2px; text-align: left; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; min-width: 0; }
+.as-name strong { font-size: var(--fs-md); color: var(--dark); }
+.as-name small { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sm-pill.as-no { background: #fdecea; color: #b42318; }
+.sm-pill.as-ok { background: #e6f4f1; color: #0b6b5e; }
+.site .site-body .sm-stat strong.as-small { font-size: var(--fs-h3); }
+@media (max-width: 1000px) { .as-grid { grid-template-columns: minmax(0, 1fr); } .as-map { height: 420px; } }
+.as-trial { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--ch-line); }
+.as-trial strong { font-size: var(--fs-md); color: var(--dark); margin-right: 4px; }
+.as-trial select { flex: 1 1 180px; max-width: 260px; border: 1px solid var(--border); padding: 0 10px; background: var(--surface); }
+.as-trial-result { flex-basis: 100%; font-size: var(--fs-sm); color: var(--dark); }

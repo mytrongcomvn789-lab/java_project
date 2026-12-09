@@ -83,6 +83,12 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-validation</artifactId>
     </dependency>
+    <!-- Vùng cấm bay: gộp, nới rộng đa giác và kiểm tra đoạn bay cắt vùng cấm (đồ thị tầm nhìn). -->
+    <dependency>
+      <groupId>org.locationtech.jts</groupId>
+      <artifactId>jts-core</artifactId>
+      <version>1.20.0</version>
+    </dependency>
 
     <dependency>
       <groupId>org.springframework.security</groupId>

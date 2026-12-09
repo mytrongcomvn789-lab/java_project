@@ -72,7 +72,13 @@ public final class DispatchPlanner {
      */
     public static Plan plan(UUID pickupStationId, Geo pickup, Geo dropoff, List<DroneCandidate> drones,
             List<DestinationDevice> devices, Instant now, double speedKmh) {
-        double flightKm = pickup.km(dropoff);
+        return plan(pickupStationId, pickup, dropoff, drones, devices, now, speedKmh, null);
+    }
+
+    /** routeKm: độ dài đường bay né vùng cấm giữa hai trạm; null = đường chim bay. Dùng cho pin và thời gian bay. */
+    public static Plan plan(UUID pickupStationId, Geo pickup, Geo dropoff, List<DroneCandidate> drones,
+            List<DestinationDevice> devices, Instant now, double speedKmh, Double routeKm) {
+        double flightKm = routeKm != null ? routeKm : pickup.km(dropoff);
         long flightMinutes = minutesFor(flightKm, speedKmh);
 
         record Option(DroneCandidate drone, double repKm, int needed, Instant ready, Instant departure,

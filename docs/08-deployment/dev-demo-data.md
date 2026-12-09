@@ -23,10 +23,11 @@ Mỗi máy có DB riêng nên tài khoản, trạm và đơn mỗi máy một kh
 | manager@demo.local | Quản lý hậu cần | Phạm Quốc Dũng |
 | admin@demo.local | Quản trị viên | Hoàng Thu Hà |
 
-Điều phối viên, nhân viên trạm và quản lý được gán vào cả 4 trạm: Trạm Bến Thành, Trạm Thủ Đức,
-Trạm Chợ Lớn, Trạm Bình Thạnh. Đây là trạm của 4 phường trong gói trạm theo phường (tên trạm = "Trạm" + tên phường)
-(`seed/hcm-ward-stations.csv`, mỗi phường/xã chỉ một trạm). Thêm profile `wards` để có đủ 168 trạm của TP.HCM;
-nhân viên demo khi đó được gán vào mọi trạm.
+Điều phối viên, nhân viên trạm và quản lý được gán vào cả 4 trạm: Trạm Bến Thành 1, Trạm Bàn Cờ,
+Trạm Chợ Lớn, Trạm Khánh Hội (4 phường trung tâm được phép bay, `seed/hcm-ward-stations.csv`).
+Thêm profile `wards` để có đủ trạm của TP.HCM: 63 phường/xã cấm bay không có trạm, 105 phường/xã còn lại mỗi nơi
+một trạm chính, cộng 15 trạm rìa vùng cấm (`seed/hcm-edge-stations.csv`), tổng 120 trạm; nhân viên demo được gán vào mọi trạm.
+Tên trạm = "Trạm" + tên phường/xã, đánh số khi phường/xã có từ 2 trạm.
 Khách hàng demo có 14 đơn ở đủ trạng thái (PENDING, APPROVED, REJECTED, SCHEDULED, PREPARING, IN_TRANSIT,
 AWAITING_PICKUP, DELIVERED, FAILED, RETURNING). Người nhận là các tên người Việt (Nguyễn Thị Lan, Trần Văn Hùng, ...).
 
