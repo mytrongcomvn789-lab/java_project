@@ -48,6 +48,7 @@ public enum ErrorCode {
     AI_RESPONSE_INVALID(HttpStatus.BAD_GATEWAY, "Dịch vụ AI trả về kết quả không hợp lệ"),
     ADDRESS_NOT_GEOCODABLE(HttpStatus.UNPROCESSABLE_ENTITY, "Không tìm thấy vị trí của địa chỉ này, vui lòng nhập địa chỉ đầy đủ và cụ thể hơn"),
     GEOCODING_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Dịch vụ tìm vị trí tạm thời không khả dụng, vui lòng thử lại sau"),
+    NO_FLY_ZONE(HttpStatus.UNPROCESSABLE_ENTITY, "Tuyến bay đi qua vùng cấm bay"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Lỗi hệ thống, vui lòng thử lại sau");
     
     private final HttpStatus status;

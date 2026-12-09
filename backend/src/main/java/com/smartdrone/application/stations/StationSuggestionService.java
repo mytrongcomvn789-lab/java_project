@@ -31,11 +31,19 @@ public class StationSuggestionService {
         this.stations = stations;
     }
 
-    /** Danh sách trạm ACTIVE, gần nhất trước. lat/lon null thì sắp theo tên. */
+    /** Vùng cấm bay: trạm nằm trong phường cấm bay không được gợi ý. Không có bean thì không lọc. */
+    private com.smartdrone.application.airspace.AirspaceService airspace;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAirspace(com.smartdrone.application.airspace.AirspaceService airspace) { this.airspace = airspace; }
+
+    /** Danh sách trạm ACTIVE và không nằm trong phường cấm bay, gần nhất trước. lat/lon null thì sắp theo tên. */
     @Transactional(readOnly = true)
     public List<Candidate> nearest(Double lat, Double lon) {
         List<Station> active = stations.findByStatus(StationStatus.ACTIVE);
+        var grounded = airspace == null ? java.util.Set.<UUID>of() : airspace.groundedStationIds();
         return active.stream()
+                .filter(s -> !grounded.contains(s.getId()))
                 .map(s -> new Candidate(s.getId(), s.getName(), s.getAddress(), distance(lat, lon, s)))
                 .sorted(Comparator
                         .comparing((Candidate c) -> c.distanceKm() == null) // không có tọa độ: xuống cuối
@@ -55,6 +63,10 @@ public class StationSuggestionService {
         if (!stations.existsByIdAndStatus(pickupStationId, StationStatus.ACTIVE)) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR,
                     "Trạm bạn chọn không tồn tại hoặc đang tạm ngừng, vui lòng chọn trạm khác");
+        }
+        if (airspace != null && airspace.groundedStationIds().contains(pickupStationId)) {
+            throw new ApiException(ErrorCode.NO_FLY_ZONE,
+                    "Trạm bạn chọn nằm trong vùng cấm bay, vui lòng chọn trạm khác");
         }
         UUID dropoff = nearest(dropLat, dropLon).stream()
                 .map(Candidate::stationId).filter(id -> !id.equals(pickupStationId)).findFirst()

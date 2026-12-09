@@ -349,6 +349,12 @@ public class DroneDispatchService {
         return weights.getOrDefault(orderId, props.maxPayloadGrams());
     }
 
+    /** Đường bay né vùng cấm: có thì thời gian bay và pin tính theo đường vòng. Không có bean thì dùng đường chim bay. */
+    private com.smartdrone.application.airspace.AirspaceService airspace;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAirspace(com.smartdrone.application.airspace.AirspaceService airspace) { this.airspace = airspace; }
+
     /** null nếu trạm chưa có tọa độ hợp lệ (không tính được khoảng cách). exceptAssignments: kế hoạch của chính chuyến này không chiếm chỗ. */
     private Plan computePlan(Order order, Instant now, Set<UUID> exceptAssignments) {
         var byId = stations.findAllById(java.util.Set.of(order.getPickupStationId(), order.getDropoffStationId())).stream()
@@ -380,8 +386,13 @@ public class DroneDispatchService {
             destination.add(new DestinationDevice(c.getId(), c.getCode(), c.isMaintenance(),
                     reservedChargers.contains(c.getId()), freeAt(c, now)));
         }
+        Double routeKm = null; // đường bay né vùng cấm; lỗi hoặc không có thì dùng đường chim bay
+        if (airspace != null) {
+            try { routeKm = airspace.routeKm(order.getPickupStationId(), order.getDropoffStationId()); }
+            catch (RuntimeException ignored) { }
+        }
         return DispatchPlanner.plan(order.getPickupStationId(), geo.get(order.getPickupStationId()),
-                geo.get(order.getDropoffStationId()), candidates, destination, now, eta.speedKmh());
+                geo.get(order.getDropoffStationId()), candidates, destination, now, eta.speedKmh(), routeKm);
     }
 
     /** Lúc dự kiến thiết bị nhận được drone khác (đã gồm khoảng đệm). Trống: ngay bây giờ. */

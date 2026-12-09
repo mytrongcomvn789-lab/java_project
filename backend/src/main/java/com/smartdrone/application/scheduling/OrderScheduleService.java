@@ -64,6 +64,12 @@ public class OrderScheduleService {
         this.clock = clock;
     }
 
+    /** Vùng cấm bay (giai đoạn 1: chặn tuyến đi qua phường cấm bay). Không có bean thì không kiểm tra. */
+    private com.smartdrone.application.airspace.AirspaceService airspace;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAirspace(com.smartdrone.application.airspace.AirspaceService airspace) { this.airspace = airspace; }
+
     /**
      * Điều phối viên đặt khung giờ cho đơn: kiểm tra khung giờ, trạm hoạt động, số lần giao, khóa và giữ chỗ ở hai trạm
      * rồi chuyển sang SCHEDULED.
@@ -88,6 +94,10 @@ public class OrderScheduleService {
         // 4.8: giao lại có giới hạn; đủ số lần thì chỉ còn hoàn hàng (không tạo lần thử mới).
         if (order.getStatus() == OrderStatus.FAILED && attempts.findMaxAttemptNo(orderId) >= props.maxAttempts()) {
             throw new ApiException(ErrorCode.RETRY_LIMIT_REACHED);
+        }
+        // Vùng cấm bay có thể vừa được bật sau khi duyệt: kiểm tra lại tuyến trước khi giữ chỗ.
+        if (airspace != null && order.getPickupStationId() != null && order.getDropoffStationId() != null) {
+            airspace.requireRouteAllowed(order.getPickupStationId(), order.getDropoffStationId());
         }
         Instant slotEnd = slotPolicy.slotEnd(slotStart);
 

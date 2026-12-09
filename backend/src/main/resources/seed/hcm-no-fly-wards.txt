@@ -1,0 +1,66 @@
+# Danh sách phường/xã/đặc khu cấm bay drone ban đầu (63 đơn vị), do chủ dự án cung cấp ngày 09/12/2026.
+# Mỗi dòng một tên, không kèm "Phường"/"Xã"/"Đặc khu". Chỉ nạp khi bảng ward_flight_restrictions còn trống;
+# sau đó quản lý/admin bật tắt trên trang "Vùng cấm bay".
+An Hội Đông
+An Hội Tây
+An Khánh
+An Lạc
+An Nhơn
+An Phú Đông
+Bảy Hiền
+Bình Hòa
+Bình Hưng Hòa
+Bình Lợi Trung
+Bình Tân
+Bình Thạnh
+Bình Thới
+Bình Trị Đông
+Bình Trưng
+Bình Quới
+Cầu Kiệu
+Diên Hồng
+Dĩ An
+Đức Nhuận
+Đông Hòa
+Đông Hưng Thuận
+Gia Định
+Gò Vấp
+Hạnh Thông
+Hiệp Bình
+Hòa Bình
+Hòa Hưng
+Lái Thiêu
+Linh Xuân
+Long Bình
+Nhiêu Lộc
+Phú Nhuận
+Phú Thạnh
+Phú Thọ
+Phú Thọ Hòa
+Phước Long
+Sài Gòn
+Tam Bình
+Tăng Nhơn Phú
+Tân Bình
+Tân Định
+Tân Hòa
+Tân Phú
+Tân Sơn
+Tân Sơn Hòa
+Tân Sơn Nhất
+Tân Sơn Nhì
+Tân Tạo
+Tân Thới Hiệp
+Tân Vĩnh Lộc
+Tây Thạnh
+Thạnh Mỹ Tây
+Thới An
+Thông Tây Hội
+Thủ Đức
+Trung Mỹ Tây
+Vĩnh Lộc
+Xuân Hòa
+Bà Điểm
+Bình Lợi
+Tân Nhựt
+Côn Đảo

@@ -41,6 +41,12 @@ public class EtaService {
         this.clock = clock;
     }
 
+    /** Đường bay né vùng cấm: có thì ETA tính theo độ dài đường vòng. Không có bean thì dùng đường chim bay. */
+    private com.smartdrone.application.airspace.AirspaceService airspace;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAirspace(com.smartdrone.application.airspace.AirspaceService airspace) { this.airspace = airspace; }
+
     /**
      * Ước tính giờ đến của đơn bằng công thức (khoảng cách, vận tốc, thời gian chờ trạm) theo trạng thái hiện tại;
      * không gọi AI.
@@ -67,12 +73,12 @@ public class EtaService {
             Instant departed = t.timeline().stream().filter(x -> x.toStatus() == OrderStatus.IN_TRANSIT)
                     .map(TrackingView.TimelineEntry::occurredAt).reduce((a, b) -> b).orElse(null);
             e = EtaCalculator.estimateInFlight(t.pickup().latitude(), t.pickup().longitude(),
-                    t.dropoff().latitude(), t.dropoff().longitude(), props.speedKmh(), departed, now);
+                    t.dropoff().latitude(), t.dropoff().longitude(), props.speedKmh(), departed, now, routeKm(t));
         } else {
             Instant slotStart = t.attempt() == null ? null : t.attempt().slotStart();
             e = EtaCalculator.estimate(t.pickup().latitude(), t.pickup().longitude(),
                     t.dropoff().latitude(), t.dropoff().longitude(), props.speedKmh(),
-                    props.stationWaitMinutes(), slotStart, now);
+                    props.stationWaitMinutes(), slotStart, now, routeKm(t));
         }
         if (!e.computed()) {
             r.put("computed", false);
@@ -97,5 +103,15 @@ public class EtaService {
     /** Đóng gói kết quả ETA theo khuôn dạng chung của API AI, nguồn là FORMULA. */
     private static AiResult wrap(ObjectNode result, Instant now) {
         return new AiResult(result, null, false, false, AiSource.FORMULA, AiUsage.NONE, UUID.randomUUID(), now, null);
+    }
+
+    /** Độ dài đường bay né vùng cấm giữa hai trạm của đơn; null nếu không tính được. */
+    private Double routeKm(TrackingView t) {
+        if (airspace == null || t.pickup() == null || t.dropoff() == null) return null;
+        try {
+            return airspace.routeKm(t.pickup().id(), t.dropoff().id());
+        } catch (RuntimeException e) {
+            return null; // tìm đường lỗi không được làm hỏng ETA: quay về đường chim bay
+        }
     }
 }
