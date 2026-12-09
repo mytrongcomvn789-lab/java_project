@@ -125,13 +125,13 @@ public class DemoDataSeeder implements CommandLineRunner {
         User manager = ensureUser(MANAGER_EMAIL, "Phạm Quốc Dũng", RoleName.LOGISTICS_MANAGER);
         ensureUser(ADMIN_EMAIL, "Hoàng Thu Hà", RoleName.SYSTEM_ADMIN);
 
-        // Trạm demo chính là trạm của 4 phường trong gói trạm theo phường (mỗi phường chỉ một trạm).
+        // Trạm demo là trạm chính của 4 phường trung tâm được phép bay (không nằm trong 63 đơn vị cấm bay).
         var wards = WardStationSeeder.load();
         List<Station> demoStations = List.of(
                 ensureStation(wards, "Phường Bến Thành"),
-                ensureStation(wards, "Phường Thủ Đức"),
+                ensureStation(wards, "Phường Bàn Cờ"),
                 ensureStation(wards, "Phường Chợ Lớn"),
-                ensureStation(wards, "Phường Bình Thạnh"));
+                ensureStation(wards, "Phường Khánh Hội"));
 
         for (User staff : List.of(dispatcher, operator, manager)) {
             for (Station station : demoStations) {

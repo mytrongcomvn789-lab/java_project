@@ -1,7 +1,7 @@
 import type { LngLatBoundsLike, StyleSpecification } from "maplibre-gl";
 
 // Hệ thống chỉ phục vụ TP.HCM (từ 1/7/2025 gồm cả Bình Dương, Bà Rịa - Vũng Tàu và đặc khu Côn Đảo):
-// khóa bản đồ trong khung này, không kéo hay thu nhỏ ra ngoài được. Khung bao 168 trạm phường cộng lề.
+// khóa bản đồ trong khung này, không kéo hay thu nhỏ ra ngoài được. Khung bao các trạm phường (gồm Côn Đảo) cộng lề.
 export const MAP_MAX_BOUNDS: LngLatBoundsLike = [
   [106.2, 8.45], // tây nam (gồm Côn Đảo)
   [107.75, 11.65], // đông bắc (gồm Bình Dương, Bà Rịa - Vũng Tàu)

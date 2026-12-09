@@ -1,0 +1,21 @@
+# Trạm rìa vùng cấm bay: thêm vào các phường/xã được phép bay, sát 63 đơn vị cấm bay, để người ở trong vùng cấm
+# đi ít hơn tới trạm gần nhất. Vị trí do thuật toán tham lam chọn (mỗi bước thêm điểm làm giảm nhiều nhất khoảng cách
+# trung bình, có trọng số dân số, từ dân cư vùng cấm tới trạm gần nhất). Mô phỏng ngày 09/12/2026: 105 trạm hợp lệ
+# cho khoảng cách trung bình 4,87 km; thêm 15 trạm này còn 3,54 km (giới hạn lý thuyết ~3,34 km).
+# Tên trạm: 'Trạm' + tên phường/xã, đánh số khi phường/xã có từ 2 trạm (trạm chính là số 1, trạm rìa theo thứ tự dòng).
+ward,latitude,longitude
+Xã Đông Thạnh,10.89906,106.68322
+Xã Xuân Thới Sơn,10.85836,106.60366
+Phường Long Trường,10.81495,106.79022
+Phường Tân Đông Hiệp,10.9072,106.79296
+Phường Bến Thành,10.77697,106.69694
+Phường Phú Lâm,10.75797,106.62561
+Xã Đông Thạnh,10.87735,106.62286
+Phường Long Phước,10.82851,106.80942
+Phường Tân Đông Hiệp,10.91533,106.77101
+Phường Tân Thuận,10.77697,106.73809
+Phường Vườn Lài,10.76883,106.6695
+Xã Đông Thạnh,10.89363,106.66676
+Phường An Phú,10.9289,106.72986
+Phường Phú Định,10.71185,106.60915
+Xã Xuân Thới Sơn,10.86921,106.55428

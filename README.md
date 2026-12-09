@@ -45,8 +45,11 @@ Backend chạy bằng `mvn` mặc định nối `localhost:1433`; muốn nối S
 Chạy backend không cần SQL Server (dữ liệu thử trong RAM):
 `mvn spring-boot:run "-Dspring-boot.run.profiles=h2"` tại thư mục `backend`.
 
-Gói trạm theo phường (mỗi phường/xã/đặc khu của TP.HCM một trạm, 168 trạm, kèm thiết bị sạc và drone):
-thêm profile `wards`, ví dụ `mvn spring-boot:run "-Dspring-boot.run.profiles=h2,demo,wards"`.
+Gói trạm theo phường (thêm profile `wards`, ví dụ `mvn spring-boot:run "-Dspring-boot.run.profiles=h2,demo,wards"`):
+63 phường/xã/đặc khu cấm bay (`seed/hcm-no-fly-wards.txt`) không có trạm; 105 phường/xã còn lại mỗi nơi một trạm chính,
+cộng 15 trạm rìa vùng cấm bay (`seed/hcm-edge-stations.csv`) = 120 trạm, kèm thiết bị sạc và drone.
+Tên trạm: "Trạm" + tên phường/xã, đánh số khi phường/xã có từ 2 trạm (vd Trạm Bến Thành 1, Trạm Bến Thành 2).
+DB đã có dữ liệu cũ: chạy `backend/scripts/6.1-clear-orders-and-no-fly-stations.sql` (xóa mọi đơn và trạm trong vùng cấm, sao lưu trước).
 SQL Server dùng chung: chạy `backend/scripts/3.2-hcm-ward-stations.sql`.
 
 Hướng dẫn mục 3.1: [Hồ sơ và địa chỉ](docs/05-api/addresses-api.md).
