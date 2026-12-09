@@ -2,7 +2,7 @@ import {
   ArrowRight,
   Bot,
   CalendarClock,
-  CircleCheck,
+  TriangleAlert,
   Drone,
   Inbox,
   PackagePlus,
@@ -261,7 +261,7 @@ function ActiveOrder({ orderId, onChanged }: { orderId: string; onChanged: () =>
           <div className="ch-actions">
             <OrderViewLink orderId={order.id} className="ch-btn ghost">Xem chi tiết</OrderViewLink>
             {order.status === "AWAITING_PICKUP" ? (
-              <OrderViewLink orderId={order.id} className="ch-btn ghost"><CircleCheck size={15} aria-hidden="true" /> Xác nhận đã nhận</OrderViewLink>
+              <OrderViewLink orderId={order.id} className="ch-btn ghost"><TriangleAlert size={15} aria-hidden="true" /> Báo sự cố</OrderViewLink>
             ) : order.status === "PENDING" ? (
               <Link className="ch-btn ghost" to={`/deliveries/${order.id}/edit`}><PencilLine size={15} aria-hidden="true" /> Sửa đơn</Link>
             ) : (

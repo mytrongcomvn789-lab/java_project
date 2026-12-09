@@ -56,7 +56,7 @@ export const TRACK_STEPS: { status: string; label: string }[] = [
   { status: "PREPARING", label: "Trạm đã nhận kiện" },
   { status: "IN_TRANSIT", label: "Drone đang bay" },
   { status: "AWAITING_PICKUP", label: "Chờ nhận tại trạm" },
-  { status: "DELIVERED", label: "Đã nhận hàng" },
+  { status: "DELIVERED", label: "Đã giao cho người nhận" },
 ];
 
 /** Câu ngắn về mốc giờ quan trọng nhất của đơn lúc này. */
