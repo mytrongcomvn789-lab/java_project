@@ -120,10 +120,10 @@ class ReceiveRequest {
           note: note);
 }
 
-enum CredentialKind { otp, qr }
+enum CredentialKind { otp, qr, phone }
 
-/// Mã nhận hàng của khách: OTP nhập tay hoặc chuỗi đọc từ mã QR. Server yêu cầu ĐÚNG MỘT
-/// trong hai. `toString` che giá trị để mã không lọt vào log.
+/// Cách đối chiếu người nhận: 4 số cuối SĐT (như web), OTP nhập tay hoặc chuỗi đọc từ mã QR.
+/// Server yêu cầu ĐÚNG MỘT trong ba. `toString` che giá trị để mã không lọt vào log.
 class PickupCredential {
   const PickupCredential._(this.kind, this.value);
   final CredentialKind kind;
@@ -136,6 +136,13 @@ class PickupCredential {
   /// Chuỗi đọc từ QR (`qrPayload` của khách, dạng `challengeId.chữ-ký`).
   factory PickupCredential.qr(String raw) =>
       PickupCredential._(CredentialKind.qr, raw.trim());
+
+  /// 4 số cuối điện thoại người nhận, nhân viên hỏi khi trao kiện.
+  factory PickupCredential.phone(String raw) =>
+      PickupCredential._(CredentialKind.phone, raw.trim());
+
+  static String? validatePhoneLast4(String raw) =>
+      RegExp(r'^[0-9]{4}$').hasMatch(raw.trim()) ? null : 'Nhập đúng 4 chữ số.';
 
   /// Kiểm tra nhanh để báo sớm khi người dùng chưa nhập đủ (không thay cho server).
   static String? validateOtp(String raw) {
@@ -156,9 +163,12 @@ class PickupCredential {
     return PickupCredential._(CredentialKind.qr, t);
   }
 
-  /// Phần credential của body: `{otp: ...}` hoặc `{qrToken: ...}` (đúng một trường).
-  Map<String, dynamic> toBody() =>
-      kind == CredentialKind.otp ? {'otp': value} : {'qrToken': value};
+  /// Phần credential của body (đúng một trường).
+  Map<String, dynamic> toBody() => switch (kind) {
+        CredentialKind.otp => {'otp': value},
+        CredentialKind.qr => {'qrToken': value},
+        CredentialKind.phone => {'recipientPhoneLast4': value},
+      };
 
   @override
   String toString() => 'PickupCredential($kind, ***)';

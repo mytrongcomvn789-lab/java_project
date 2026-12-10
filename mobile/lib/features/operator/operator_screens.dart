@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../auth/screens.dart' show signOut;
 import '../auth/session.dart';
-import '../orders/customer_order_models.dart' show OrderSummary, Station;
+import '../orders/customer_order_models.dart' show OrderSummary, Station, pickupMethodLabel;
 import '../orders/order_detail_controller.dart' show stationsProvider;
 import '../orders/order_screens.dart' show OrderListCard, StatusChip, formatTime;
 import '../../core/theme/app_theme.dart';
@@ -683,6 +683,9 @@ class _ReceiptDetailScreenState extends ConsumerState<ReceiptDetailScreen> {
       InfoCard('Lộ trình', [
         InfoRow('Trạm gửi', _stationName(stations, o.pickupStationId)),
         InfoRow('Trạm nhận', _stationName(stations, o.dropoffStationId)),
+        InfoRow('Cách gửi', pickupMethodLabel(o.pickupMethod)),
+        if (o.pickupMethod == 'HOME_PICKUP' && o.pickup != null)
+          InfoRow('Tới lấy tại', o.pickup!.addressLine),
       ]),
       InfoCard('Người gửi và người nhận', [
         InfoRow('Người gửi', ctx.senderName),

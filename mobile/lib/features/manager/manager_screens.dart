@@ -9,6 +9,7 @@ import '../ai/ai_panels.dart' show AiSourceBadge;
 import '../auth/screens.dart' show signOut;
 import '../auth/session.dart';
 import '../orders/order_models.dart' show labelOfStatus;
+import 'airspace_tab.dart';
 import 'manager_api.dart';
 import 'manager_controllers.dart';
 
@@ -75,7 +76,7 @@ class _ManagerHomeScreenState extends ConsumerState<ManagerHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(sessionProvider).user!;
-    final title = const ['Tổng quan', 'Tải trạm', 'Nhật ký'][_tab];
+    final title = const ['Tổng quan', 'Tải trạm', 'Vùng cấm bay', 'Nhật ký'][_tab];
     return Scaffold(
         backgroundColor: AppColors.background,
         body: Column(children: [
@@ -108,10 +109,11 @@ class _ManagerHomeScreenState extends ConsumerState<ManagerHomeScreen> {
                             icon: const Icon(Icons.logout, color: Colors.white)),
                       ])))),
           Expanded(
-              child: IndexedStack(index: _tab, children: const [
-            _OverviewTab(),
-            _StationsTab(),
-            _AuditTab(),
+              child: IndexedStack(index: _tab, children: [
+            const _OverviewTab(),
+            const _StationsTab(),
+            _tab == 2 ? const AirspaceTab() : const SizedBox.shrink(),
+            const _AuditTab(),
           ])),
         ]),
         bottomNavigationBar: AppBottomNav(
@@ -119,11 +121,12 @@ class _ManagerHomeScreenState extends ConsumerState<ManagerHomeScreen> {
             items: const [
               NavItem(Icons.insights_outlined, 'Tổng quan', key: Key('nav-overview')),
               NavItem(Icons.warehouse_outlined, 'Trạm', key: Key('nav-stations')),
+              NavItem(Icons.not_listed_location_outlined, 'Cấm bay', key: Key('nav-airspace')),
               NavItem(Icons.fact_check_outlined, 'Nhật ký', key: Key('nav-audit')),
               NavItem(Icons.person_outline, 'Hồ sơ', key: Key('nav-profile')),
             ],
             onTap: (i) {
-              if (i == 3) {
+              if (i == 4) {
                 context.go('/profile');
               } else {
                 setState(() => _tab = i);

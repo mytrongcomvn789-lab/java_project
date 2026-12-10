@@ -86,6 +86,13 @@ class CustomerOrdersApi {
         return OrderDetail.fromJson(res.data!);
       });
 
+  /// `POST /v1/orders/{id}/issues`: người gửi báo sự cố khi kiện chờ nhận
+  /// (AWAITING_PICKUP → FAILED). Server trả đơn không kèm lịch sử nên nơi gọi tải lại.
+  Future<void> reportIssue(String id, int version, String note) =>
+      guardApi(() => _dio.post<void>('/v1/orders/$id/issues',
+          data: {'note': note},
+          options: Options(headers: {'If-Match': '"$version"'})));
+
   Future<List<Station>> listStations() => guardApi(() async {
         final res = await _dio.get<List<dynamic>>('/v1/stations');
         return [

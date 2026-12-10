@@ -392,6 +392,8 @@ void main() {
 
     testWidgets('quét QR + ảnh + xác nhận: chỉ báo đã giao khi server xác nhận', (tester) async {
       await mount(tester);
+      await tester.tap(find.text('Quét QR'));
+      await tester.pumpAndSettle();
       expect(confirmButton(tester).onPressed, isNull);
       expect(find.textContaining('Chưa quét mã QR'), findsOneWidget);
       await tester.tap(find.byKey(const Key('scan-button')));
@@ -423,6 +425,8 @@ void main() {
 
     testWidgets('quét phải mã QR không liên quan: bỏ qua và quét tiếp', (tester) async {
       await mount(tester);
+      await tester.tap(find.text('Quét QR'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('scan-button')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('fake-scan-other')));
@@ -436,6 +440,8 @@ void main() {
 
     testWidgets('màn quét: có nút quay lại và đèn flash, bấm flash đổi trạng thái', (tester) async {
       await mount(tester);
+      await tester.tap(find.text('Quét QR'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('scan-button')));
       await tester.pumpAndSettle();
       expect(find.text('Quét mã nhận hàng'), findsOneWidget);
@@ -456,6 +462,24 @@ void main() {
       expect(find.byKey(const Key('qr-scanned')), findsNothing);
     });
 
+    testWidgets('mặc định đối chiếu 4 số cuối SĐT, số điện thoại bị che', (tester) async {
+      await mount(tester);
+      expect(find.text('0901234567'), findsNothing);
+      await addPhoto(tester);
+      await tester.enterText(find.byKey(const Key('phone-field')), '456');
+      await tester.pump();
+      expect(confirmButton(tester).onPressed, isNull);
+      await tester.enterText(find.byKey(const Key('phone-field')), '4567');
+      await tester.pump();
+      await tester.ensureVisible(find.byKey(const Key('confirm-button')));
+      await tester.tap(find.byKey(const Key('confirm-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-ok')));
+      await tester.pumpAndSettle();
+      expect(api.sent.single.toBody()['recipientPhoneLast4'], '4567');
+      expect(api.sent.single.toBody().containsKey('otp'), isFalse);
+    });
+
     testWidgets('nút xác nhận nằm trong thanh hành động cố định ở đáy', (tester) async {
       await mount(tester);
       expect(
@@ -471,6 +495,8 @@ void main() {
 
     testWidgets('camera bị từ chối quyền: hướng dẫn và quay lại để nhập OTP', (tester) async {
       await mount(tester, problem: ScanProblem.permissionDenied);
+      await tester.tap(find.text('Quét QR'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('scan-button')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('scan-problem')), findsOneWidget);

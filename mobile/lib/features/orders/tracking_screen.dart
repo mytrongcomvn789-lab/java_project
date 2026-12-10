@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,12 +12,14 @@ import '../../core/ui/async_state_view.dart';
 import '../../core/ui/demo_badge.dart';
 import '../ai/ai_panels.dart';
 import '../ai/ai_task_controller.dart';
+import '../airspace/airspace_api.dart';
 import '../flight/flight_api.dart';
 import 'customer_orders_api.dart';
 import 'delivery_evidence.dart';
 import 'order_models.dart';
 import 'order_screens.dart';
 import 'pickup_code.dart';
+import 'report_issue_card.dart';
 import 'tracking_controller.dart';
 import 'tracking_state.dart';
 
@@ -91,12 +94,7 @@ class _Content extends ConsumerWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
-          RouteMap(
-              key: const Key('route-map'),
-              pickup: s.pickup,
-              dropoff: s.dropoff,
-              phase: s.position?.phase,
-              simulated: s.position?.simulated ?? false),
+          _LiveRouteMap(state: s),
           const SizedBox(height: 14),
           Row(children: [
             KeyedSubtree(
@@ -132,6 +130,11 @@ class _Content extends ConsumerWidget {
           if (s.status == 'AWAITING_PICKUP') ...[
             PickupCodeCard(orderId: orderId),
             const SizedBox(height: 14),
+            ReportIssueCard(
+                orderId: orderId,
+                version: s.version,
+                onReported:
+                    ref.read(trackingProvider(orderId).notifier).reload),
           ],
           if (s.status == 'IN_TRANSIT') ...[
             _Telemetry(orderId: orderId),
@@ -149,6 +152,36 @@ class _Content extends ConsumerWidget {
           ]),
           if (realtimeDiag) DiagText(orderId: orderId, state: s),
         ]);
+  }
+}
+
+/// Bản đồ kèm đường bay né vùng cấm và các vùng cấm. Chưa tải được thì vẽ đường thẳng.
+class _LiveRouteMap extends ConsumerWidget {
+  const _LiveRouteMap({required this.state});
+  final TrackingState state;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = state.pickup, b = state.dropoff;
+    FlightRoute? route;
+    var zones = const <List<GeoPoint>>[];
+    if (a != null && b != null && a.hasCoordinates && b.hasCoordinates) {
+      route = ref
+          .watch(flightRouteProvider((
+            from: (lng: a.longitude!, lat: a.latitude!),
+            to: (lng: b.longitude!, lat: b.latitude!)
+          )))
+          .valueOrNull;
+      zones = ref.watch(noFlyZonesProvider).valueOrNull ?? zones;
+    }
+    return RouteMap(
+        key: const Key('route-map'),
+        pickup: a,
+        dropoff: b,
+        phase: state.position?.phase,
+        simulated: state.position?.simulated ?? false,
+        route: route,
+        zones: zones);
   }
 }
 
@@ -353,8 +386,18 @@ class DiagText extends ConsumerWidget {
 /// Khi đang bay, điểm giữa tuyến chỉ là minh hoạ và được ghi rõ "Vị trí mô phỏng" (chưa có GPS).
 class RouteMap extends StatelessWidget {
   const RouteMap(
-      {super.key, this.pickup, this.dropoff, this.phase, this.simulated = false});
+      {super.key,
+      this.pickup,
+      this.dropoff,
+      this.phase,
+      this.simulated = false,
+      this.route,
+      this.zones = const []});
   final StationPoint? pickup, dropoff;
+
+  /// Đường bay từ server; chỉ dùng các điểm giữa khi phải bay vòng.
+  final FlightRoute? route;
+  final List<List<GeoPoint>> zones;
 
   /// NOT_STARTED, AT_PICKUP, IN_FLIGHT, AT_DROPOFF hoặc UNKNOWN (null = chưa biết).
   final String? phase;
@@ -368,28 +411,60 @@ class RouteMap extends StatelessWidget {
         _ => null,
       };
 
-  /// Chiếu toạ độ vào khung [size] (giữ tỉ lệ ngang theo vĩ độ để tuyến không bị méo).
-  static (Offset, Offset) project(StationPoint a, StationPoint b, Size size) {
+  /// Hàm chiếu toạ độ vào khung [size] sao cho mọi điểm trong [points] nằm gọn bên trong (giữ tỉ lệ
+  /// ngang theo vĩ độ để tuyến không bị méo).
+  static Offset Function(GeoPoint) projector(List<GeoPoint> points, Size size) {
     const padX = 44.0, padY = 54.0;
-    final midLat = (a.latitude! + b.latitude!) / 2 * math.pi / 180;
-    final k = math.cos(midLat).abs().clamp(0.2, 1.0);
-    final ax = a.longitude! * k, bx = b.longitude! * k;
-    final ay = -a.latitude!, by = -b.latitude!;
+    final lngs = points.map((p) => p.lng), lats = points.map((p) => p.lat);
+    final minLng = lngs.reduce(math.min), maxLng = lngs.reduce(math.max);
+    final minLat = lats.reduce(math.min), maxLat = lats.reduce(math.max);
+    final k = math
+        .cos((minLat + maxLat) / 2 * math.pi / 180)
+        .abs()
+        .clamp(0.2, 1.0);
     final w = size.width - 2 * padX, h = size.height - 2 * padY;
-    final dx = (bx - ax).abs(), dy = (by - ay).abs();
-    // Hai trạm trùng nhau hoặc thẳng hàng: dùng cả bề rộng, đặt vào giữa theo chiều còn lại.
+    final dx = (maxLng - minLng) * k, dy = maxLat - minLat;
+    // Các điểm trùng nhau hoặc thẳng hàng: dùng cả bề rộng, đặt vào giữa theo chiều còn lại.
     final scale = (dx < 1e-9 && dy < 1e-9)
         ? 0.0
-        : math.min(dx < 1e-9 ? double.infinity : w / dx, dy < 1e-9 ? double.infinity : h / dy);
-    Offset at(double x, double y) => Offset(
-        padX + w / 2 + (x - (ax + bx) / 2) * scale,
-        padY + h / 2 + (y - (ay + by) / 2) * scale);
-    final pa = at(ax, ay), pb = at(bx, by);
+        : math.min(dx < 1e-9 ? double.infinity : w / dx,
+            dy < 1e-9 ? double.infinity : h / dy);
+    return (p) => Offset(
+        padX + w / 2 + (p.lng - (minLng + maxLng) / 2) * k * scale,
+        padY + h / 2 - (p.lat - (minLat + maxLat) / 2) * scale);
+  }
+
+  /// Vị trí hai trạm khi bay thẳng.
+  static (Offset, Offset) project(StationPoint a, StationPoint b, Size size) {
+    final ga = (lng: a.longitude!, lat: a.latitude!);
+    final gb = (lng: b.longitude!, lat: b.latitude!);
+    final at = projector([ga, gb], size);
+    final pa = at(ga), pb = at(gb);
     // Nếu hai trạm gần nhau tới mức chồng lên nhau, tách ra theo chiều ngang để vẫn đọc được.
     if ((pa - pb).distance < 48) {
-      return (Offset(size.width / 2 - 70, size.height / 2), Offset(size.width / 2 + 70, size.height / 2));
+      return (
+        Offset(size.width / 2 - 70, size.height / 2),
+        Offset(size.width / 2 + 70, size.height / 2)
+      );
     }
     return (pa, pb);
+  }
+
+  /// Điểm ở tỉ lệ [t] (0..1) tính theo độ dài đường gấp khúc.
+  static Offset along(List<Offset> path, double t) {
+    var left = 0.0;
+    for (var i = 1; i < path.length; i++) {
+      left += (path[i] - path[i - 1]).distance;
+    }
+    left *= t;
+    for (var i = 1; i < path.length; i++) {
+      final length = (path[i] - path[i - 1]).distance;
+      if (left <= length && length > 0) {
+        return Offset.lerp(path[i - 1], path[i], left / length)!;
+      }
+      left -= length;
+    }
+    return path.last;
   }
 
   @override
@@ -418,11 +493,42 @@ class RouteMap extends StatelessWidget {
 
   Widget _map(BoxConstraints c, StationPoint a, StationPoint b) {
     final size = Size(c.maxWidth, c.maxHeight);
-    final (pa, pb) = project(a, b, size);
+    final r = route;
+    final detour = r != null && r.allowed && r.detour && r.waypoints.length > 2;
+    final ga = (lng: a.longitude!, lat: a.latitude!);
+    final gb = (lng: b.longitude!, lat: b.latitude!);
+    final at = projector(detour ? [ga, gb, ...r.waypoints] : [ga, gb], size);
+    // Hai trạm chồng nhau thì vị trí bị tách giả, không vẽ được vùng cấm đúng chỗ.
+    final overlap = !detour && (at(ga) - at(gb)).distance < 48;
+    final (pa, pb) = detour ? (at(ga), at(gb)) : project(a, b, size);
+    final path = [
+      pa,
+      if (detour)
+        for (var i = 1; i < r.waypoints.length - 1; i++) at(r.waypoints[i]),
+      pb
+    ];
+    final rings = overlap
+        ? const <List<Offset>>[]
+        : [
+            for (final ring in zones) [for (final p in ring) at(p)]
+          ];
     final t = progressOf(phase);
-    final drone = t == null ? null : Offset.lerp(pa, pb, t)!;
+    final drone = t == null ? null : along(path, t);
+    final note = r != null && !r.allowed
+        ? (r.reason ?? 'Không có đường bay né vùng cấm.')
+        : detour
+            ? 'Đường bay vòng tránh vùng cấm'
+            : null;
     return Stack(children: [
-      Positioned.fill(child: CustomPaint(painter: _RoutePainter(pa, pb))),
+      Positioned.fill(child: CustomPaint(painter: _RoutePainter(path, rings))),
+      if (note != null)
+        Positioned(
+            left: 12,
+            right: 12,
+            bottom: 10,
+            child: Center(
+                child: _MapNote(
+                    key: const Key('map-route-note'), text: note))),
       _label(pa, a.name, above: false),
       _label(pb, b.name, above: false),
       _dot(pa),
@@ -480,8 +586,9 @@ class _MapNote extends StatelessWidget {
 }
 
 class _RoutePainter extends CustomPainter {
-  _RoutePainter(this.a, this.b);
-  final Offset a, b;
+  _RoutePainter(this.path, this.zones);
+  final List<Offset> path;
+  final List<List<Offset>> zones;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -494,19 +601,31 @@ class _RoutePainter extends CustomPainter {
     for (var y = 0.0; y < size.height; y += 32) {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
     }
+    // Vùng cấm bay: đỏ nhạt, vòng lỗ được trừ ra nhờ evenOdd.
+    if (zones.isNotEmpty) {
+      final area = Path()..fillType = PathFillType.evenOdd;
+      for (final ring in zones) {
+        area.addPolygon(ring, true);
+      }
+      canvas.drawPath(area,
+          Paint()..color = const Color(0xffff5a5f).withValues(alpha: 0.28));
+    }
     // Đường bay nét đứt.
     final line = Paint()
       ..color = AppColors.amber
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round;
-    final total = (b - a).distance;
-    if (total == 0) return;
-    final dir = (b - a) / total;
-    for (var d = 0.0; d < total; d += 14) {
-      canvas.drawLine(a + dir * d, a + dir * math.min(d + 8, total), line);
+    for (var i = 1; i < path.length; i++) {
+      final a = path[i - 1], total = (path[i] - a).distance;
+      if (total == 0) continue;
+      final dir = (path[i] - a) / total;
+      for (var d = 0.0; d < total; d += 14) {
+        canvas.drawLine(a + dir * d, a + dir * math.min(d + 8, total), line);
+      }
     }
   }
 
   @override
-  bool shouldRepaint(_RoutePainter old) => old.a != a || old.b != b;
+  bool shouldRepaint(_RoutePainter old) =>
+      !listEquals(old.path, path) || old.zones.length != zones.length;
 }

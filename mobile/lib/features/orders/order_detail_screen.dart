@@ -8,6 +8,7 @@ import '../ai/ai_task_controller.dart';
 import 'customer_order_models.dart';
 import 'order_detail_controller.dart';
 import 'order_screens.dart';
+import 'report_issue_card.dart';
 
 /// Chi tiết một đơn của khách. Route `/customer/orders/:id/detail`; từ đây
 /// sang màn theo dõi (6.3) qua `/customer/orders/:id`.
@@ -167,17 +168,33 @@ class OrderDetailScreen extends ConsumerWidget {
           // 7.6: ETA (công thức) và tóm tắt đơn. Khóa đổi khi đơn đổi trạng thái/phiên bản.
           AiEtaPanel(AiOrderKey(order.id, order.status, order.version)),
           AiSummaryPanel(AiOrderKey(order.id, order.status, order.version)),
+          if (order.status == 'AWAITING_PICKUP')
+            ReportIssueCard(
+                orderId: order.id,
+                version: order.version,
+                onReported: controller.reload),
           InfoCard('Lộ trình', [
             InfoRow(
                 'Trạm gửi',
-                order.pickupStationId.isEmpty
-                    ? 'Chờ điều phối xác nhận'
-                    : stationName(order.pickupStationId)),
+                order.pickupStationId.isNotEmpty
+                    ? stationName(order.pickupStationId)
+                    : order.suggestedPickupStationId != null
+                        ? '${stationName(order.suggestedPickupStationId!)} (dự kiến)'
+                        : 'Chờ điều phối xác nhận'),
             InfoRow(
                 'Trạm nhận',
                 order.dropoffStationId.isEmpty
                     ? 'Chờ điều phối xác nhận'
                     : stationName(order.dropoffStationId)),
+            InfoRow('Cách gửi', pickupMethodLabel(order.pickupMethod)),
+            if (const ['PENDING', 'APPROVED', 'SCHEDULED']
+                .contains(order.status))
+              Text(
+                  order.pickupMethod == 'HOME_PICKUP'
+                      ? 'Nhân viên trạm sẽ tới địa chỉ lấy hàng để nhận kiện.'
+                      : 'Bạn mang kiện tới trạm gửi trước khung giờ giao.',
+                  key: const Key('handover-hint'),
+                  style: const TextStyle(color: AppColors.textMuted)),
           ]),
           if (order.pickup != null)
             InfoCard('Nơi lấy hàng', [

@@ -6,6 +6,7 @@ import '../../core/network/api_failure.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/app_widgets.dart';
 import '../orders/customer_order_models.dart' show Station;
+import 'operator_controllers.dart' show scannedCredentialProvider;
 import '../orders/order_detail_controller.dart' show stationsProvider;
 import '../orders/order_screens.dart' show StatusChip;
 import 'confirmation_photo_controller.dart';
@@ -21,6 +22,12 @@ void _leave(BuildContext context) {
   } else {
     context.go('/operator');
   }
+}
+
+/// Che số điện thoại, giữ 3 số đầu (giống web).
+String maskPhone(String phone) {
+  final digits = phone.replaceAll(RegExp(r'\D'), '');
+  return digits.length < 7 ? '•••' : '${digits.substring(0, 3)} ••• ••••';
 }
 
 /// Quét mã QR nhận hàng của khách. Trả về [PickupCredential] qua `context.pop`. Chuỗi không đúng
@@ -222,8 +229,17 @@ class PickupConfirmScreen extends ConsumerStatefulWidget {
 class _PickupConfirmScreenState extends ConsumerState<PickupConfirmScreen> {
   final _otp = TextEditingController();
   final _note = TextEditingController();
-  CredentialKind _mode = CredentialKind.qr;
+  // Mặc định đối chiếu 4 số cuối SĐT như web; mở màn từ nút Quét QR thì đã có mã QR.
+  late CredentialKind _mode;
   String? _otpError;
+
+  @override
+  void initState() {
+    super.initState();
+    _mode = ref.read(scannedCredentialProvider) != null
+        ? CredentialKind.qr
+        : CredentialKind.phone;
+  }
 
   @override
   void dispose() {
@@ -246,10 +262,16 @@ class _PickupConfirmScreenState extends ConsumerState<PickupConfirmScreen> {
   }
 
   void _onOtpChanged(String v) {
-    final err = v.trim().isEmpty ? null : PickupCredential.validateOtp(v);
+    final phone = _mode == CredentialKind.phone;
+    final err = v.trim().isEmpty
+        ? null
+        : phone
+            ? PickupCredential.validatePhoneLast4(v)
+            : PickupCredential.validateOtp(v);
     setState(() => _otpError = err);
-    _controller.setCredential(
-        v.trim().isNotEmpty && err == null ? PickupCredential.otp(v) : null);
+    _controller.setCredential(v.trim().isNotEmpty && err == null
+        ? (phone ? PickupCredential.phone(v) : PickupCredential.otp(v))
+        : null);
   }
 
   Future<void> _scan() async {
@@ -263,7 +285,7 @@ class _PickupConfirmScreenState extends ConsumerState<PickupConfirmScreen> {
         builder: (ctx) => AlertDialog(
                 title: const Text('Xác nhận đã giao cho khách?'),
                 content: const Text(
-                    'Hệ thống sẽ kiểm tra mã nhận hàng. Khi xác nhận thành công, đơn chuyển sang "Đã giao" và không hoàn tác được.'),
+                    'Hệ thống sẽ đối chiếu người nhận. Khi xác nhận thành công, đơn chuyển sang "Đã giao" và không hoàn tác được.'),
                 actions: [
                   TextButton(
                       key: const Key('confirm-dismiss'),
@@ -389,7 +411,8 @@ class _PickupConfirmScreenState extends ConsumerState<PickupConfirmScreen> {
         InfoRow('Trạm gửi', name(order.pickupStationId)),
         InfoRow('Trạm nhận', name(order.dropoffStationId)),
         InfoRow('Người nhận', order.recipient.name),
-        InfoRow('Điện thoại', order.recipient.phone),
+        // Che số: nhân viên phải HỎI người nhận 4 số cuối chứ không đọc được trên màn hình.
+        InfoRow('Điện thoại', maskPhone(order.recipient.phone)),
         InfoRow('Kiện', '${order.package.description} · ${order.package.weightGrams} g'),
       ]),
       if (!state.awaitingPickup)
@@ -402,18 +425,20 @@ class _PickupConfirmScreenState extends ConsumerState<PickupConfirmScreen> {
             child: Text(
                 'Đơn không còn chờ khách nhận (trạng thái: ${order.statusLabel}).'))
       else ...[
-        InfoCard('Mã nhận hàng của khách', [
+        InfoCard('Đối chiếu người nhận', [
           SegmentedButton<CredentialKind>(
               key: const Key('mode'),
+              showSelectedIcon: false,
               segments: const [
                 ButtonSegment(
-                    value: CredentialKind.qr,
-                    icon: Icon(Icons.qr_code_scanner),
-                    label: Text('Quét QR')),
+                    value: CredentialKind.phone,
+                    label: Text('4 số SĐT')),
                 ButtonSegment(
                     value: CredentialKind.otp,
-                    icon: Icon(Icons.pin_outlined),
                     label: Text('Nhập OTP')),
+                ButtonSegment(
+                    value: CredentialKind.qr,
+                    label: Text('Quét QR')),
               ],
               selected: {_mode},
               onSelectionChanged:
@@ -436,6 +461,20 @@ class _PickupConfirmScreenState extends ConsumerState<PickupConfirmScreen> {
                     onPressed: state.submitting ? null : _scan,
                     icon: const Icon(Icons.qr_code_scanner),
                     label: const Text('Quét mã QR'))
+          else if (_mode == CredentialKind.phone)
+            TextField(
+                key: const Key('phone-field'),
+                controller: _otp,
+                enabled: !state.submitting,
+                keyboardType: TextInputType.number,
+                maxLength: 4,
+                enableSuggestions: false,
+                autocorrect: false,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: InputDecoration(
+                    labelText: 'Hỏi người nhận 4 số cuối SĐT',
+                    errorText: _otpError),
+                onChanged: _onOtpChanged)
           else
             TextField(
                 key: const Key('otp-field'),
@@ -485,7 +524,11 @@ class _PickupConfirmScreenState extends ConsumerState<PickupConfirmScreen> {
             ? Text(
                 [
                   if (state.credential == null)
-                    _mode == CredentialKind.qr ? 'Chưa quét mã QR.' : 'Chưa nhập mã OTP.',
+                    switch (_mode) {
+                      CredentialKind.qr => 'Chưa quét mã QR.',
+                      CredentialKind.otp => 'Chưa nhập mã OTP.',
+                      CredentialKind.phone => 'Chưa nhập 4 số cuối SĐT người nhận.',
+                    },
                   if (photo.fileId == null)
                     photo.uploading ? 'Ảnh đang tải lên…' : 'Chưa có ảnh xác nhận đã tải lên.',
                 ].join(' '),
@@ -525,7 +568,11 @@ class _Success extends StatelessWidget {
                 textAlign: TextAlign.center),
             const SizedBox(height: 4),
             Text(
-                'Phương thức: ${result.confirmation.method == 'QR' ? 'Quét QR' : 'Nhập OTP'}',
+                'Phương thức: ${switch (result.confirmation.method) {
+                  'QR' => 'Quét QR',
+                  'PHONE' => '4 số cuối SĐT',
+                  _ => 'Nhập OTP',
+                }}',
                 textAlign: TextAlign.center),
             const SizedBox(height: 16),
             FilledButton(
