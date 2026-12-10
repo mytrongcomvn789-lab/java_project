@@ -79,12 +79,12 @@ public class AiDataAccessGuard {
             sb.append("packagePhotos: ").append(p.photoFileIds() == null ? 0 : p.photoFileIds().size()).append('\n');
         }
         if (o.price() != null) {
-            sb.append("price: ").append(o.price().totalFee()).append(" VND (bảng giá ").append(o.price().tier())
-                    .append(", khoảng cách ").append(o.price().distanceKm()).append(" km đường chim bay")
+            sb.append("price: ").append(money(o.price().totalFee())).append(" (bảng giá ").append(o.price().tier())
+                    .append(", khoảng cách ").append(km(o.price().distanceKm())).append(" km đường chim bay")
                     .append(o.price().approximate() ? ", ước tính" : "").append(")\n");
         }
         if (o.proposedPrice() != null) {
-            sb.append("proposedPrice: ").append(o.proposedPrice().totalFee()).append(" VND, ")
+            sb.append("proposedPrice: ").append(money(o.proposedPrice().totalFee())).append(", ")
                     .append(o.proposedPriceAccepted() ? "khách đã đồng ý" : "đang chờ khách đồng ý trong chi tiết đơn")
                     .append('\n');
         }
@@ -123,6 +123,20 @@ public class AiDataAccessGuard {
     /** Tên trạm để đưa vào dữ liệu gửi AI; chưa chọn trạm thì ghi "chưa chọn". */
     private static String station(TrackingView.StationPoint s) {
         return s == null || s.name() == null ? "chưa chọn" : s.name();
+    }
+
+    /**
+     * Số tiền gửi AI, phân cách hàng nghìn bằng dấu phẩy (45000 -> "45,000 VND"). Viết liền "45000" thì
+     * PersonalDataRedactor coi là dãy số dài (OTP) và che thành [number], AI không trả lời được phí giao.
+     * Dấu phẩy cũng không nằm trong mẫu số điện thoại nên số tiền lớn (1,250,000) không bị che nhầm.
+     */
+    static String money(Long vnd) {
+        return vnd == null ? "chưa có" : String.format(java.util.Locale.US, "%,d VND", vnd);
+    }
+
+    /** Khoảng cách làm tròn 1 chữ số thập phân; số lẻ dài (12.3456789) cũng bị che thành [number]. */
+    static String km(Double value) {
+        return value == null ? "không rõ" : String.format(java.util.Locale.US, "%.1f", value);
     }
 
     /** Định dạng thời điểm theo giờ Việt Nam để gửi AI; không có thì ghi "không rõ". */

@@ -58,7 +58,7 @@ public class AiService {
             throw fail(task, userId, requestId, new ApiException(ErrorCode.AI_RATE_LIMITED), start, null);
         }
         AiRequest request = prompts.build(requestId, task, userId, blocks, props.sendPersonalData(),
-                props.gemini().maxOutputTokens());
+                props.activeMaxOutputTokens());
         AiBudget.Reservation reservation = budget.reserve(userId,
                 (long) request.estimatedInputTokens() + request.maxOutputTokens());
         if (reservation == null) {
