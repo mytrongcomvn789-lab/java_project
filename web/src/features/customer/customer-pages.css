@@ -599,7 +599,7 @@ button.slot.on small { color: #d9f3f0; }
   box-sizing: border-box;
 }
 .site-body .card input:focus, .site-body .card select:focus { outline: 0; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(8, 126, 139, 0.12); }
-.site-body .card button:not(.order-view-link):not(.slot):not(.rv-close):not(.admin-btn):not(.quick-filter):not(.perf-more),
+.site-body .card button:not(.order-view-link):not(.slot):not(.rv-close):not(.admin-btn):not(.quick-filter):not(.perf-more):not(.customer-primary),
 .site-body .station-actions button, .site-body .station-reload, .site-body .report-actions button {
   min-height: 38px;
   padding: 8px 16px;
@@ -616,6 +616,10 @@ button.slot.on small { color: #d9f3f0; }
 .site-body .card button.customer-primary, .site-body .station-actions button.station-primary,
 .site-body .report-actions button.secondary, .site-body .card button.btn-dark {
   background: var(--primary); border-color: var(--primary); color: #fff;
+}
+.site-body .card button.customer-primary {
+  min-height: 38px; padding: 8px 16px; border: 1px solid var(--primary); border-radius: 10px;
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
 }
 .site-body .card button.customer-primary:hover, .site-body .report-actions button.secondary:hover { color: #fff; filter: brightness(1.08); }
 .site-body .card button:disabled { opacity: 0.55; cursor: not-allowed; }
