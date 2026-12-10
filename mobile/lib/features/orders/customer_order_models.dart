@@ -3,6 +3,7 @@
 /// Phần theo dõi realtime (6.3) nằm ở order_models.dart.
 library;
 
+import 'dart:math' as math;
 import 'order_models.dart' show labelOfStatus;
 
 DateTime? _time(Object? v) =>
@@ -141,6 +142,50 @@ class OrderHistoryEntry {
           occurredAt: _time(json['occurredAt']));
 }
 
+/// Cỡ kiện có sẵn, khớp web (cm). Khối lượng tối đa khớp backend.
+const packageSizes = <({String code, String label, int length, int width, int height})>[
+  (code: 'S', label: 'Nhỏ', length: 25, width: 20, height: 10),
+  (code: 'M', label: 'Vừa', length: 35, width: 25, height: 15),
+  (code: 'L', label: 'Lớn', length: 50, width: 40, height: 30),
+];
+const maxWeightKg = 5.0;
+
+/// Trạm đang hoạt động và có tọa độ, gần điểm cho trước nhất lên đầu (đường chim bay).
+List<({Station station, double km})> stationsNear(
+    List<Station> stations, double latitude, double longitude) {
+  const r = math.pi / 180;
+  double distance(Station s) {
+    final h = math.pow(math.sin((s.latitude - latitude) * r / 2), 2) +
+        math.cos(latitude * r) *
+            math.cos(s.latitude * r) *
+            math.pow(math.sin((s.longitude - longitude) * r / 2), 2);
+    return 12742 * math.asin(math.min(1, math.sqrt(h)));
+  }
+
+  return [
+    for (final s in stations)
+      if (s.isActive && (s.latitude != 0 || s.longitude != 0))
+        (station: s, km: distance(s))
+  ]..sort((a, b) => a.km.compareTo(b.km));
+}
+
+/// Cách kiện tới trạm gửi (PickupMethod của backend), cùng nhãn với web.
+const pickupMethods = <String, String>{
+  'DROP_OFF': 'Tự mang đến trạm',
+  'HOME_PICKUP': 'Nhân viên đến lấy',
+};
+String pickupMethodLabel(String method) =>
+    pickupMethods[method] ?? pickupMethods['DROP_OFF']!;
+
+/// Người nhận nhập trực tiếp (RecipientInput). Không gửi tọa độ: server tự tìm từ địa chỉ.
+class DirectRecipient {
+  const DirectRecipient(
+      {required this.name, required this.phone, required this.addressLine});
+  final String name, phone, addressLine;
+  Map<String, dynamic> toJson() =>
+      {'name': name, 'phone': phone, 'addressLine': addressLine};
+}
+
 /// Chi tiết đơn + `version` (cũng là ETag) dùng cho `If-Match` khi hủy.
 class OrderDetail {
   const OrderDetail(
@@ -159,6 +204,8 @@ class OrderDetail {
       this.proposedPriceAccepted = false,
       this.proposedPickupStationId,
       this.proposedDropoffStationId,
+      this.pickupMethod = 'DROP_OFF',
+      this.suggestedPickupStationId,
       this.createdAt,
       this.updatedAt});
   final String id, status, statusLabel;
@@ -169,6 +216,10 @@ class OrderDetail {
   final PriceQuote? price, proposedPrice;
   final bool proposedPriceAccepted;
   final String? proposedPickupStationId, proposedDropoffStationId;
+  final String pickupMethod;
+
+  /// Trạm gửi gợi ý của đơn chờ duyệt (trạm khách chọn mang tới, hoặc trạm gần nhất).
+  final String? suggestedPickupStationId;
   final PackageInfo package;
   final List<OrderHistoryEntry> history;
   final DateTime? createdAt, updatedAt;
@@ -193,6 +244,8 @@ class OrderDetail {
       proposedPriceAccepted: view.proposedPriceAccepted,
       proposedPickupStationId: view.proposedPickupStationId,
       proposedDropoffStationId: view.proposedDropoffStationId,
+      pickupMethod: view.pickupMethod,
+      suggestedPickupStationId: view.suggestedPickupStationId,
       package: view.package,
       history: history,
       createdAt: view.createdAt,
@@ -220,6 +273,8 @@ class OrderDetail {
       proposedPriceAccepted: json['proposedPriceAccepted'] == true,
       proposedPickupStationId: json['proposedPickupStationId'] as String?,
       proposedDropoffStationId: json['proposedDropoffStationId'] as String?,
+      pickupMethod: json['pickupMethod'] as String? ?? 'DROP_OFF',
+      suggestedPickupStationId: json['suggestedPickupStationId'] as String?,
       package: PackageInfo.fromJson(json['package'] as Map<String, dynamic>),
       history: [
         for (final e in (json['history'] as List<dynamic>? ?? const []))
@@ -357,14 +412,25 @@ class Station {
 class CreateOrderInput {
   const CreateOrderInput(
       {required this.pickupAddressId,
-      required this.recipientAddressId,
+      this.recipientAddressId,
+      this.recipient,
+      this.pickupMethod = 'DROP_OFF',
+      this.dropOffStationId,
       required this.description,
       required this.weightGrams,
       required this.lengthCm,
       required this.widthCm,
       required this.heightCm,
       this.photoFileIds = const []});
-  final String pickupAddressId, recipientAddressId;
+  final String pickupAddressId;
+
+  /// Đúng một trong hai: địa chỉ trong sổ hoặc [recipient] nhập trực tiếp.
+  final String? recipientAddressId;
+  final DirectRecipient? recipient;
+  final String pickupMethod;
+
+  /// Chỉ gửi khi khách tự mang tới trạm; bỏ trống thì server chọn trạm gần nhất.
+  final String? dropOffStationId;
   final String description;
   final int weightGrams;
   final double lengthCm, widthCm, heightCm;
@@ -372,7 +438,11 @@ class CreateOrderInput {
 
   Map<String, dynamic> toJson() => {
         'pickupAddressId': pickupAddressId,
-        'recipientAddressId': recipientAddressId,
+        if (recipient == null) 'recipientAddressId': recipientAddressId,
+        if (recipient != null) 'recipient': recipient!.toJson(),
+        'pickupMethod': pickupMethod,
+        if (pickupMethod == 'DROP_OFF' && dropOffStationId != null)
+          'dropOffStationId': dropOffStationId,
         'package': {
           'description': description,
           'weightGrams': weightGrams,

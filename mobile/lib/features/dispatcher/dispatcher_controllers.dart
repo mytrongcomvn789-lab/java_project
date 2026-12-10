@@ -3,7 +3,7 @@ import '../../core/network/api_failure.dart';
 import '../auth/session.dart';
 import '../operator/operator_controllers.dart'
     show OperatorListState, operatorPageSize;
-import '../orders/customer_order_models.dart' show OrderDetail, PriceQuote;
+import '../orders/customer_order_models.dart' show OrderDetail, OrderPage, PriceQuote;
 import 'dispatcher_api.dart';
 
 /// Giá tăng chỉ được duyệt khi khách đã đồng ý đúng cặp trạm này và giá chốt
@@ -29,8 +29,24 @@ bool isProposalPending(
     order.proposedPickupStationId == pickup &&
     order.proposedDropoffStationId == dropoff;
 
-/// Ba nhóm đơn điều phối viên xử lý, đúng ba trang của web: chờ duyệt, chờ lên lịch, thất bại.
+/// Ba nhóm việc điều phối viên phải xử lý (có số đếm, như chip trên web).
 const dispatcherStatuses = ['PENDING', 'APPROVED', 'FAILED'];
+
+/// Mọi nhóm đơn trên trang chính, cùng bộ chip trạng thái của web ('' = tất cả).
+const dispatcherTabs = [
+  ...dispatcherStatuses,
+  'SCHEDULED',
+  'IN_TRANSIT',
+  'AWAITING_PICKUP',
+  'DELIVERED',
+  '',
+];
+
+/// Từ khóa đang tìm (đầu mã đơn, tên / SĐT / địa chỉ người nhận). Đổi từ khóa thì tải lại danh sách.
+final dispatcherSearchProvider = StateProvider.autoDispose<String>((ref) {
+  ref.watch(dispatcherUserProvider);
+  return '';
+});
 
 /// Id của điều phối viên đang đăng nhập, hoặc null. Dữ liệu gắn với id này nên đăng xuất hoặc đổi
 /// tài khoản thì danh sách của người trước bị bỏ ngay.
@@ -48,12 +64,24 @@ class DispatcherListController
   @override
   OperatorListState build(String arg) {
     ref.watch(dispatcherUserProvider);
+    ref.watch(dispatcherSearchProvider);
     ref.onDispose(() => _generation++);
     Future.microtask(reload);
     return const OperatorListState();
   }
 
   DispatcherApi get _api => ref.read(dispatcherApiProvider);
+
+  Future<OrderPage> _fetch(int page) {
+    final query = ref.read(dispatcherSearchProvider);
+    return query.isEmpty
+        ? _api.list(status: arg, page: page, pageSize: operatorPageSize)
+        : _api.search(
+            status: arg,
+            query: query,
+            page: page,
+            pageSize: operatorPageSize);
+  }
 
   Future<void> reload() async {
     final gen = ++_generation;
@@ -64,8 +92,7 @@ class DispatcherListController
         page: state.page,
         loading: !hadItems);
     try {
-      final page =
-          await _api.list(status: arg, page: 1, pageSize: operatorPageSize);
+      final page = await _fetch(1);
       if (gen != _generation) return;
       state = OperatorListState(
           items: page.items, total: page.total, page: 1, loading: false);
@@ -93,8 +120,7 @@ class DispatcherListController
         loading: false,
         loadingMore: true);
     try {
-      final next = await _api.list(
-          status: arg, page: s.page + 1, pageSize: operatorPageSize);
+      final next = await _fetch(s.page + 1);
       if (gen != _generation) return;
       final ids = {for (final o in s.items) o.id};
       state = OperatorListState(
@@ -232,7 +258,7 @@ class DispatcherDetailController
     try {
       await call(_api, order);
       _generation++; // bỏ phản hồi tải lại đang chờ (nếu có)
-      for (final s in dispatcherStatuses) {
+      for (final s in dispatcherTabs) {
         ref.invalidate(dispatcherListProvider(s)); // đơn đổi nhóm
       }
       state = state.copyWith(busy: false, notice: done);

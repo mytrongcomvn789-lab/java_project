@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,7 +13,7 @@ import '../auth/session.dart';
 import '../operator/operator_controllers.dart'
     show OperatorListState, assignedStationsProvider;
 import '../orders/customer_order_models.dart'
-    show OrderDetail, OrderSummary, Station, formatVnd;
+    show OrderDetail, OrderSummary, Station, formatVnd, pickupMethodLabel;
 import '../orders/order_detail_controller.dart' show stationsProvider;
 import '../orders/order_screens.dart'
     show OrderListCard, StatusChip, formatTime;
@@ -28,14 +29,15 @@ String _stationName(List<Station>? stations, String id) {
   return 'Trạm ${id.length >= 8 ? id.substring(0, 8) : id}';
 }
 
-/// Trang chính của điều phối viên (màn "Đơn cần xử lý"): ba nhóm đúng như web gồm chờ duyệt,
-/// chờ lên lịch và giao thất bại. Quyền do backend quyết định; app chỉ hiện nút theo trạng thái đơn.
+/// Trang chính của điều phối viên (màn "Đơn cần xử lý"): các nhóm trạng thái và ô tìm đơn như
+/// trang "Đơn hàng" của web. Quyền do backend quyết định; app chỉ hiện nút theo trạng thái đơn.
 class DispatcherHomeScreen extends ConsumerWidget {
   const DispatcherHomeScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) =>
-      const DefaultTabController(length: 3, child: _DispatcherScaffold());
+      DefaultTabController(
+          length: dispatcherTabs.length, child: const _DispatcherScaffold());
 }
 
 class _DispatcherScaffold extends ConsumerWidget {
@@ -53,14 +55,17 @@ class _DispatcherScaffold extends ConsumerWidget {
         backgroundColor: AppColors.background,
         body: Column(children: [
           _Header(lists: lists),
+          const _SearchField(),
           Container(
-              margin: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+              margin: const EdgeInsets.fromLTRB(16, 8, 16, 6),
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(AppRadii.pill),
                   border: Border.all(color: AppColors.border)),
               child: TabBar(
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
                   indicatorSize: TabBarIndicatorSize.tab,
                   indicator: BoxDecoration(
                       color: AppColors.primary,
@@ -69,7 +74,7 @@ class _DispatcherScaffold extends ConsumerWidget {
                   labelColor: Colors.white,
                   unselectedLabelColor: AppColors.textMuted,
                   // Bỏ đệm hai bên: nhãn có số đếm dài hơn tab nên bị cắt mất ")".
-                  labelPadding: EdgeInsets.zero,
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 12),
                   labelStyle: const TextStyle(
                       fontWeight: FontWeight.w700, fontSize: 13),
                   tabs: [
@@ -85,6 +90,17 @@ class _DispatcherScaffold extends ConsumerWidget {
                         key: const Key('tab-FAILED'),
                         height: 40,
                         text: 'Thất bại${count(lists['FAILED']!)}'),
+                    for (final (status, label) in const [
+                      ('SCHEDULED', 'Đã lên lịch'),
+                      ('IN_TRANSIT', 'Đang giao'),
+                      ('AWAITING_PICKUP', 'Chờ nhận'),
+                      ('DELIVERED', 'Đã giao'),
+                      ('', 'Tất cả'),
+                    ])
+                      Tab(
+                          key: Key('tab-${status.isEmpty ? 'ALL' : status}'),
+                          height: 40,
+                          text: label),
                   ])),
           Expanded(
               child: TabBarView(children: [
@@ -92,6 +108,11 @@ class _DispatcherScaffold extends ConsumerWidget {
               ('PENDING', 'Không có đơn nào đang chờ duyệt.', 'Xem và duyệt'),
               ('APPROVED', 'Không có đơn nào đang chờ lên lịch.', 'Lên lịch'),
               ('FAILED', 'Không có đơn nào giao thất bại cần xử lý.', 'Xử lý'),
+              ('SCHEDULED', 'Không có đơn nào đã lên lịch.', 'Xem chi tiết'),
+              ('IN_TRANSIT', 'Không có đơn nào đang giao.', 'Xem chi tiết'),
+              ('AWAITING_PICKUP', 'Không có đơn nào đang chờ nhận.', 'Xem chi tiết'),
+              ('DELIVERED', 'Chưa có đơn nào đã giao.', 'Xem chi tiết'),
+              ('', 'Không có đơn nào.', 'Xem chi tiết'),
             ])
               _OrderList(
                   key: Key('list-$status'),
@@ -119,6 +140,44 @@ class _DispatcherScaffold extends ConsumerWidget {
                 case 2:
                   context.go('/profile');
               }
+            }));
+  }
+}
+
+/// Ô tìm đơn: chờ người dùng ngừng gõ 400 ms rồi mới gọi server.
+class _SearchField extends ConsumerStatefulWidget {
+  const _SearchField();
+  @override
+  ConsumerState<_SearchField> createState() => _SearchFieldState();
+}
+
+class _SearchFieldState extends ConsumerState<_SearchField> {
+  Timer? _debounce;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.watch(dispatcherSearchProvider); // giữ từ khóa sống khi trang còn mở
+    return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        child: TextField(
+            key: const Key('order-search'),
+            maxLength: 64,
+            textInputAction: TextInputAction.search,
+            decoration: const InputDecoration(
+                hintText: 'Tìm mã đơn, tên, SĐT người nhận',
+                prefixIcon: Icon(Icons.search),
+                counterText: ''),
+            onChanged: (v) {
+              _debounce?.cancel();
+              _debounce = Timer(const Duration(milliseconds: 400), () {
+                ref.read(dispatcherSearchProvider.notifier).state = v.trim();
+              });
             }));
   }
 }
@@ -479,6 +538,7 @@ class _Body extends StatelessWidget {
                 order.status == 'PENDING'
                     ? 'Sẽ xác nhận khi duyệt'
                     : _stationName(stations, order.dropoffStationId)),
+            InfoRow('Cách gửi', pickupMethodLabel(order.pickupMethod)),
           ]),
           if (order.price != null) _PriceCard(order: order, stations: stations),
           if (order.pickup != null)

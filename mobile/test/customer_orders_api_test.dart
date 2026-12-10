@@ -103,7 +103,8 @@ void main() {
           widthCm: 2,
           heightCm: 3);
       final json = input.toJson();
-      expect(json.keys, {'pickupAddressId', 'recipientAddressId', 'package'});
+      expect(json.keys,
+          {'pickupAddressId', 'recipientAddressId', 'pickupMethod', 'package'});
       expect((json['package'] as Map).keys, {
         'description',
         'weightGrams',

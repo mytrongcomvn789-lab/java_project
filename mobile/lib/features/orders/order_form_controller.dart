@@ -48,10 +48,14 @@ class OrderFormValues {
       required this.weightGrams,
       required this.lengthCm,
       required this.widthCm,
-      required this.heightCm});
+      required this.heightCm,
+      this.recipient});
   final String description;
   final int weightGrams;
   final double lengthCm, widthCm, heightCm;
+
+  /// Khác null khi người nhận được nhập trực tiếp (thay cho địa chỉ trong sổ).
+  final DirectRecipient? recipient;
 }
 
 class OrderFormState {
@@ -64,8 +68,14 @@ class OrderFormState {
       this.photoError,
       this.created,
       this.editing,
-      this.keptPhotoIds = const []});
+      this.keptPhotoIds = const [],
+      this.pickupMethod = 'DROP_OFF',
+      this.dropOffStationId});
   final Address? pickupAddress;
+  final String pickupMethod;
+
+  /// Trạm khách chọn mang kiện tới; null = để server chọn trạm gần nhất.
+  final String? dropOffStationId;
 
   /// Khác null khi đang SỬA một đơn chờ duyệt (không phải tạo mới).
   final OrderDetail? editing;
@@ -96,6 +106,8 @@ class OrderFormState {
           CreatedOrder? created,
           OrderDetail? editing,
           List<String>? keptPhotoIds,
+          String? pickupMethod,
+          String? dropOffStationId,
           bool clearError = false,
           bool clearPhotoError = false}) =>
       OrderFormState(
@@ -107,7 +119,9 @@ class OrderFormState {
           photoError: clearPhotoError ? null : photoError ?? this.photoError,
           created: created ?? this.created,
           editing: editing ?? this.editing,
-          keptPhotoIds: keptPhotoIds ?? this.keptPhotoIds);
+          keptPhotoIds: keptPhotoIds ?? this.keptPhotoIds,
+          pickupMethod: pickupMethod ?? this.pickupMethod,
+          dropOffStationId: dropOffStationId ?? this.dropOffStationId);
 }
 
 /// Biểu mẫu tạo đơn. Mọi ràng buộc nghiệp vụ do server quyết định; ở đây chỉ
@@ -134,12 +148,36 @@ class OrderFormController extends AutoDisposeNotifier<OrderFormState> {
 
   /// Đơn chỉ lưu bản chụp địa chỉ nên khi sửa phải chọn lại hai địa chỉ.
   void startEdit(OrderDetail order) => state = OrderFormState(
-      editing: order, keptPhotoIds: List.of(order.package.photoFileIds));
+      editing: order,
+      keptPhotoIds: List.of(order.package.photoFileIds),
+      pickupMethod: order.pickupMethod,
+      dropOffStationId: order.suggestedPickupStationId);
 
   void removeKeptPhoto(String fileId) => state = state.copyWith(keptPhotoIds: [
         for (final id in state.keptPhotoIds)
           if (id != fileId) id
       ]);
+
+  void setPickupMethod(String method) =>
+      state = state.copyWith(pickupMethod: method, clearError: true);
+  void setDropOffStation(String id) =>
+      state = state.copyWith(dropOffStationId: id, clearError: true);
+
+  CreateOrderInput _input(OrderFormValues v) => CreateOrderInput(
+          pickupAddressId: state.pickupAddress!.id,
+          recipientAddressId: v.recipient == null ? state.address!.id : null,
+          recipient: v.recipient,
+          pickupMethod: state.pickupMethod,
+          dropOffStationId: state.dropOffStationId,
+          description: v.description.trim(),
+          weightGrams: v.weightGrams,
+          lengthCm: v.lengthCm,
+          widthCm: v.widthCm,
+          heightCm: v.heightCm,
+          photoFileIds: [
+            ...state.keptPhotoIds,
+            for (final p in state.photos) p.fileId!
+          ]);
 
   void setPickupAddress(Address a) =>
       state = state.copyWith(pickupAddress: a, clearError: true);
@@ -220,7 +258,8 @@ class OrderFormController extends AutoDisposeNotifier<OrderFormState> {
   }
 
   Future<PriceQuote> previewPrice(OrderFormValues v) async {
-    if (state.pickupAddress == null || state.address == null) {
+    if (state.pickupAddress == null ||
+        (v.recipient == null && state.address == null)) {
       throw const ApiFailure(
           FailureKind.validation, 'Cần chọn cả hai địa chỉ.');
     }
@@ -228,19 +267,7 @@ class OrderFormController extends AutoDisposeNotifier<OrderFormState> {
       throw const ApiFailure(
           FailureKind.validation, 'Hãy hoàn tất tải ảnh trước khi xem giá.');
     }
-    return _api.quoteOrder(CreateOrderInput(
-      pickupAddressId: state.pickupAddress!.id,
-      recipientAddressId: state.address!.id,
-      description: v.description.trim(),
-      weightGrams: v.weightGrams,
-      lengthCm: v.lengthCm,
-      widthCm: v.widthCm,
-      heightCm: v.heightCm,
-      photoFileIds: [
-        ...state.keptPhotoIds,
-        for (final p in state.photos) p.fileId!
-      ],
-    ));
+    return _api.quoteOrder(_input(v));
   }
 
   /// Gửi đơn. Trả true chỉ khi server xác nhận. Gọi lại khi đang gửi bị bỏ qua.
@@ -250,7 +277,7 @@ class OrderFormController extends AutoDisposeNotifier<OrderFormState> {
     if (state.pickupAddress == null) {
       local = const ApiFailure(
           FailureKind.validation, 'Cần chọn địa chỉ lấy hàng.');
-    } else if (state.address == null) {
+    } else if (v.recipient == null && state.address == null) {
       local = const ApiFailure(
           FailureKind.validation, 'Cần chọn địa chỉ người nhận.');
     } else if (state.uploading) {
@@ -264,18 +291,7 @@ class OrderFormController extends AutoDisposeNotifier<OrderFormState> {
       state = state.copyWith(error: local);
       return false;
     }
-    final input = CreateOrderInput(
-        pickupAddressId: state.pickupAddress!.id,
-        recipientAddressId: state.address!.id,
-        description: v.description.trim(),
-        weightGrams: v.weightGrams,
-        lengthCm: v.lengthCm,
-        widthCm: v.widthCm,
-        heightCm: v.heightCm,
-        photoFileIds: [
-          ...state.keptPhotoIds,
-          for (final p in state.photos) p.fileId!
-        ]);
+    final input = _input(v);
     final editing = state.editing;
     if (editing != null) return _update(editing, input);
     final fingerprint = jsonEncode(input.toJson());

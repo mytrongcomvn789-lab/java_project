@@ -82,15 +82,17 @@ ThemeData buildAppTheme() {
     fontFamily: fontFamily,
     colorScheme: scheme,
     scaffoldBackgroundColor: AppColors.background,
+    // Header xanh đậm, cùng màu header/footer của web.
     appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.dark,
+        foregroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
         elevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
             fontFamily: fontFamily,
-            color: AppColors.text,
+            color: Colors.white,
             fontSize: 20,
             fontWeight: FontWeight.w700)),
     cardTheme: CardThemeData(

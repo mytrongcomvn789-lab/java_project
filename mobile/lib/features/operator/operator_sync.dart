@@ -63,7 +63,9 @@ ConfirmRequest confirmOf(PendingAction a) {
   final p = a.payload;
   final credential = p['otp'] is String
       ? PickupCredential.otp(p['otp'] as String)
-      : PickupCredential.qr(p['qrToken'] as String);
+      : p['recipientPhoneLast4'] is String
+          ? PickupCredential.phone(p['recipientPhoneLast4'] as String)
+          : PickupCredential.qr(p['qrToken'] as String);
   return ConfirmRequest(
       orderId: a.orderId,
       version: (p['version'] as num).toInt(),

@@ -8,6 +8,7 @@ import '../../core/ui/app_widgets.dart';
 import '../addresses/address_controller.dart';
 import 'customer_order_models.dart';
 import 'customer_orders_api.dart';
+import 'order_detail_controller.dart' show stationsProvider;
 import 'order_form_controller.dart';
 import 'photo_picker.dart';
 
@@ -28,6 +29,12 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
   final _length = TextEditingController();
   final _width = TextEditingController();
   final _height = TextEditingController();
+  final _recipientName = TextEditingController();
+  final _recipientPhone = TextEditingController();
+  final _recipientAddress = TextEditingController();
+
+  /// false: chọn người nhận từ sổ địa chỉ; true: nhập trực tiếp.
+  bool _direct = false;
 
   ApiFailure? _loadError;
   bool _loading = false;
@@ -56,7 +63,7 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
       }
       ref.read(orderFormProvider.notifier).startEdit(order);
       _desc.text = order.package.description;
-      _weight.text = '${order.package.weightGrams}';
+      _weight.text = _fmtNum(order.package.weightGrams / 1000);
       _length.text = _fmtNum(order.package.lengthCm);
       _width.text = _fmtNum(order.package.widthCm);
       _height.text = _fmtNum(order.package.heightCm);
@@ -76,7 +83,16 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [_desc, _weight, _length, _width, _height]) {
+    for (final c in [
+      _desc,
+      _weight,
+      _length,
+      _width,
+      _height,
+      _recipientName,
+      _recipientPhone,
+      _recipientAddress
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -91,13 +107,19 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
     if (!_form.currentState!.validate()) return;
     final values = OrderFormValues(
         description: _desc.text,
-        weightGrams: int.parse(_weight.text.trim()),
+        weightGrams: (_num(_weight) * 1000).round(),
         lengthCm: _num(_length),
         widthCm: _num(_width),
-        heightCm: _num(_height));
+        heightCm: _num(_height),
+        recipient: _direct
+            ? DirectRecipient(
+                name: _recipientName.text.trim(),
+                phone: _recipientPhone.text.trim(),
+                addressLine: _recipientAddress.text.trim())
+            : null);
     final formState = ref.read(orderFormProvider);
     if (formState.pickupAddress == null ||
-        formState.address == null ||
+        (!_direct && formState.address == null) ||
         formState.uploading ||
         formState.hasFailedPhoto) {
       await controller.submit(values);
@@ -241,6 +263,21 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
                             padding: const EdgeInsets.all(16),
                             children: [
                               if (state.error != null) _ErrorBox(state.error!),
+                              InfoCard('Cách gửi kiện', [
+                                for (final m in pickupMethods.entries)
+                                  _MethodTile(
+                                      key: Key('method-${m.key}'),
+                                      icon: m.key == 'HOME_PICKUP'
+                                          ? Icons.home_outlined
+                                          : Icons.storefront_outlined,
+                                      title: m.value,
+                                      hint: m.key == 'HOME_PICKUP'
+                                          ? 'Nhân viên trạm tới địa chỉ người gửi để nhận kiện.'
+                                          : 'Bạn mang kiện tới trạm đã chọn trước khung giờ giao.',
+                                      selected: state.pickupMethod == m.key,
+                                      onTap: () =>
+                                          controller.setPickupMethod(m.key)),
+                              ]),
                               InfoCard('Địa chỉ lấy hàng', [
                                 ListTile(
                                     key: const Key('pick-pickup-address'),
@@ -258,8 +295,26 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
                                     isThreeLine: state.pickupAddress != null,
                                     trailing: const Icon(Icons.chevron_right),
                                     onTap: () => _pickAddress(pickup: true)),
+                                if (state.pickupMethod == 'DROP_OFF')
+                                  _stationPicker(state, controller),
                               ]),
                               InfoCard('Thông tin người nhận', [
+                                SegmentedButton<bool>(
+                                    key: const Key('recipient-mode'),
+                                    showSelectedIcon: false,
+                                    segments: const [
+                                      ButtonSegment(
+                                          value: false,
+                                          label: Text('Từ sổ địa chỉ')),
+                                      ButtonSegment(
+                                          value: true,
+                                          label: Text('Nhập trực tiếp')),
+                                    ],
+                                    selected: {_direct},
+                                    onSelectionChanged: (s) =>
+                                        setState(() => _direct = s.first)),
+                                const SizedBox(height: 8),
+                                if (_direct) ..._recipientFields() else
                                 ListTile(
                                     key: const Key('pick-address'),
                                     contentPadding: EdgeInsets.zero,
@@ -288,9 +343,25 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
                                         AddressValidation.required(v,
                                             name: 'Mô tả gói hàng')),
                                 const SizedBox(height: 4),
-                                _numberField(_weight, 'Trọng lượng (gam)',
+                                _numberField(_weight, 'Khối lượng (kg)',
                                     'package-weight',
-                                    integer: true),
+                                    max: maxWeightKg),
+                                const SizedBox(height: 10),
+                                Wrap(spacing: 8, runSpacing: 4, children: [
+                                  for (final s in packageSizes)
+                                    ChoiceChip(
+                                        key: Key('size-${s.code}'),
+                                        label: Text(
+                                            '${s.label} · ${s.length}×${s.width}×${s.height}'),
+                                        selected: _length.text == '${s.length}' &&
+                                            _width.text == '${s.width}' &&
+                                            _height.text == '${s.height}',
+                                        onSelected: (_) => setState(() {
+                                              _length.text = '${s.length}';
+                                              _width.text = '${s.width}';
+                                              _height.text = '${s.height}';
+                                            })),
+                                ]),
                                 Row(children: [
                                   Expanded(
                                       child: _numberField(_length, 'Dài (cm)',
@@ -368,17 +439,87 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
                                 : 'Tạo đơn'))));
   }
 
+  Widget _stationPicker(
+      OrderFormState state, OrderFormController controller) {
+    final pickup = state.pickupAddress;
+    if (pickup == null) {
+      return const Text('Chọn địa chỉ lấy hàng để xem các trạm gần bạn.',
+          style: TextStyle(color: AppColors.textMuted, fontSize: 13));
+    }
+    final stations = ref.watch(stationsProvider).valueOrNull;
+    if (stations == null) {
+      return const Text('Đang tải danh sách trạm…',
+          style: TextStyle(color: AppColors.textMuted, fontSize: 13));
+    }
+    final near = stationsNear(stations, pickup.latitude, pickup.longitude);
+    if (near.isEmpty) return const SizedBox.shrink();
+    final selected = near.any((n) => n.station.id == state.dropOffStationId)
+        ? state.dropOffStationId!
+        : near.first.station.id;
+    return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: DropdownButtonFormField<String>(
+            key: Key('dropoff-station-$selected'),
+            initialValue: selected,
+            isExpanded: true,
+            decoration:
+                const InputDecoration(labelText: 'Trạm bạn mang kiện đến'),
+            items: [
+              for (final (i, n) in near.indexed)
+                DropdownMenuItem(
+                    value: n.station.id,
+                    child: Text(
+                        '${n.station.name} · ${n.km.toStringAsFixed(1)} km${i == 0 ? ' (gần nhất)' : ''}',
+                        overflow: TextOverflow.ellipsis)),
+            ],
+            onChanged: (id) {
+              if (id != null) controller.setDropOffStation(id);
+            }));
+  }
+
+  List<Widget> _recipientFields() => [
+        TextFormField(
+            key: const Key('recipient-name'),
+            controller: _recipientName,
+            maxLength: 500,
+            decoration: const InputDecoration(
+                labelText: 'Tên người nhận', counterText: ''),
+            validator: (v) =>
+                AddressValidation.required(v, name: 'Tên người nhận')),
+        const SizedBox(height: 8),
+        TextFormField(
+            key: const Key('recipient-phone'),
+            controller: _recipientPhone,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(labelText: 'Số điện thoại'),
+            validator: (v) =>
+                RegExp(r'^\+?[0-9]{9,15}$').hasMatch(v?.trim() ?? '')
+                    ? null
+                    : 'Số điện thoại gồm 9–15 chữ số.'),
+        const SizedBox(height: 8),
+        TextFormField(
+            key: const Key('recipient-address'),
+            controller: _recipientAddress,
+            maxLength: 500,
+            decoration: const InputDecoration(
+                labelText: 'Địa chỉ giao hàng',
+                helperText: 'Số nhà, đường, phường, TP.HCM',
+                counterText: ''),
+            validator: (v) =>
+                AddressValidation.required(v, name: 'Địa chỉ giao hàng')),
+      ];
+
   Widget _numberField(TextEditingController c, String label, String key,
-          {bool integer = false}) =>
+          {double? max}) =>
       Padding(
           padding: const EdgeInsets.only(top: 8),
           child: TextFormField(
               key: Key(key),
               controller: c,
-              keyboardType: TextInputType.numberWithOptions(decimal: !integer),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
               inputFormatters: [
-                FilteringTextInputFormatter.allow(
-                    integer ? RegExp(r'[0-9]') : RegExp(r'[0-9.,]'))
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))
               ],
               decoration: InputDecoration(labelText: label),
               validator: (v) {
@@ -387,6 +528,9 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
                 final n = double.tryParse(t);
                 if (n == null || n.isNaN || n.isInfinite || n <= 0) {
                   return 'Phải lớn hơn 0.';
+                }
+                if (max != null && n > max) {
+                  return 'Tối đa ${_fmtNum(max)} kg.';
                 }
                 return null;
               }));
@@ -415,6 +559,37 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
                   child: const Icon(Icons.add_a_photo_outlined,
                       color: AppColors.primary))),
       ]);
+}
+
+class _MethodTile extends StatelessWidget {
+  const _MethodTile(
+      {super.key,
+      required this.icon,
+      required this.title,
+      required this.hint,
+      required this.selected,
+      required this.onTap});
+  final IconData icon;
+  final String title, hint;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+      selected: selected,
+      child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(icon,
+              color: selected ? AppColors.primary : AppColors.textMuted),
+          title: Text(title,
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text(hint),
+          trailing: Icon(
+              selected
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked,
+              color: selected ? AppColors.primary : AppColors.textMuted),
+          onTap: onTap));
 }
 
 class _PhotoTile extends StatelessWidget {

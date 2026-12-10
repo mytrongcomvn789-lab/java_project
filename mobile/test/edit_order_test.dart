@@ -229,7 +229,7 @@ void main() {
     late EditApi api;
 
     Future<void> mount(WidgetTester tester) async {
-      tester.view.physicalSize = const Size(1170, 3200);
+      tester.view.physicalSize = const Size(1170, 4800);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
       final router = GoRouter(initialLocation: '/edit', routes: [
@@ -265,7 +265,7 @@ void main() {
       await mount(tester);
       expect(find.text('Sửa đơn'), findsOneWidget);
       expect(find.text('Hộp cũ'), findsOneWidget);
-      expect(find.text('900'), findsOneWidget);
+      expect(find.text('0.9'), findsOneWidget);
       expect(find.text('12.5'), findsOneWidget);
       expect(find.text('Ảnh hiện có 1'), findsOneWidget);
       expect(find.text('Lưu thay đổi'), findsOneWidget);

@@ -364,7 +364,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(
           find.byKey(const Key('package-description')), 'Hộp quà');
-      await tester.enterText(find.byKey(const Key('package-weight')), '1200');
+      await tester.enterText(find.byKey(const Key('package-weight')), '1.2');
       await tester.enterText(find.byKey(const Key('package-length')), '30');
       await tester.enterText(find.byKey(const Key('package-width')), '20');
       await tester.enterText(find.byKey(const Key('package-height')), '10');
@@ -396,7 +396,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('xem và xác nhận giá trước khi gửi đơn'),
           findsOneWidget);
-      await tester.enterText(find.byKey(const Key('package-weight')), '2500');
+      await tester.enterText(find.byKey(const Key('package-weight')), '2.5');
       await tester.pump();
       expect(find.text('31.000 đ'), findsNothing);
     });

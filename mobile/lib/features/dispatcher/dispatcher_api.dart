@@ -114,6 +114,24 @@ class DispatcherApi {
           {required String status, int page = 1, int pageSize = 20}) =>
       _orders.listOrders(page: page, pageSize: pageSize, status: status);
 
+  /// Tìm theo đầu mã đơn hoặc tên / SĐT / địa chỉ người nhận (`q`, tối đa 64 ký tự).
+  Future<OrderPage> search(
+          {required String status,
+          required String query,
+          int page = 1,
+          int pageSize = 20}) =>
+      guardApi(() async {
+        final res = await _dio
+            .get<Map<String, dynamic>>('/v1/orders', queryParameters: {
+          'page': page,
+          'pageSize': pageSize,
+          'sort': 'createdAt,desc',
+          if (status.isNotEmpty) 'status': status,
+          'q': query,
+        });
+        return OrderPage.fromJson(res.data!);
+      });
+
   Future<OrderDetail> get(String id) => _orders.getOrder(id);
 
   Future<OrderDetail> _post(String path, int version,
