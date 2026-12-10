@@ -130,7 +130,7 @@ public class AiDataAccessGuard {
      * PersonalDataRedactor coi là dãy số dài (OTP) và che thành [number], AI không trả lời được phí giao.
      * Dấu phẩy cũng không nằm trong mẫu số điện thoại nên số tiền lớn (1,250,000) không bị che nhầm.
      */
-    static String money(Long vnd) {
+    public static String money(Long vnd) {
         return vnd == null ? "chưa có" : String.format(java.util.Locale.US, "%,d VND", vnd);
     }
 

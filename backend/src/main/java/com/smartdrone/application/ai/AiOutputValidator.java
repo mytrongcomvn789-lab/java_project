@@ -44,6 +44,11 @@ public class AiOutputValidator {
                 requireTextList(root, "insights");
                 requireTextList(root, "recommendations");
             }
+            case DISPATCH_ADVICE -> {
+                requireText(root, "preferred");
+                JsonNode reasons = root.path("reasons");
+                if (!reasons.isArray() || reasons.size() > MAX_LIST) throw invalid();
+            }
         }
         return root;
     }

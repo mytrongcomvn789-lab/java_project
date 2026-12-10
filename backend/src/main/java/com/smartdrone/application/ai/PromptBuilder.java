@@ -51,6 +51,9 @@ public class PromptBuilder {
                     + "Định dạng: {\"reply\": chuỗi}";
             case OPS_ANALYSIS -> "Tác vụ: chọn và sắp xếp các nhận định/khuyến nghị đã được Java kiểm chứng trong khối evidence_ID. Chỉ trả ID có trong dữ liệu hiện tại, không trả văn xuôi, số liệu mới, nguyên nhân hay dự báo. insights cần ít nhất một ID; recommendations có thể rỗng. Không chọn ID của báo cáo khác. Cả insights và recommendations đều CHỈ chứa ID (ví dụ \"ORDER_VOLUME\"), tuyệt đối không viết câu văn.\n"
                     + "Định dạng: {\"insights\": [ID], \"recommendations\": [ID]}";
+            case DISPATCH_ADVICE -> "Tác vụ: cho ý kiến về các phương án cặp trạm của một đơn giao hàng. Khối dispatch_options liệt kê phương án, A là phương án hệ thống đề xuất. Khối comparisons gồm các câu so sánh đã được kiểm chứng, đánh số từ 1, mỗi câu ghi sẵn [ủng hộ X] là ủng hộ phương án X.\n"
+                    + "preferred là chữ cái phương án bạn chọn. Chọn A, trừ khi một phương án khác chậm hơn không đáng kể mà lợi hơn nhiều về giá hoặc tải trạm. reasons là 1 đến 3 số thứ tự của các câu có ghi [ủng hộ đúng phương án bạn chọn]; không lấy câu ủng hộ phương án khác. Chỉ trả số thứ tự có trong comparisons, không viết câu văn.\n"
+                    + "Định dạng: {\"preferred\": chữ cái, \"reasons\": [số]}";
         };
     }
 

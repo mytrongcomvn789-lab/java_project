@@ -13,7 +13,9 @@ public enum AiTask {
     /** 7.4: trợ lý hỏi đáp. */
     CHAT(Set.of(RoleName.CUSTOMER)),
     /** 7.5/7.6: phân tích vận hành, chỉ trên số liệu tổng hợp của thống kê 5.1. */
-    OPS_ANALYSIS(Set.of(RoleName.LOGISTICS_MANAGER));
+    OPS_ANALYSIS(Set.of(RoleName.LOGISTICS_MANAGER)),
+    /** Trợ lý điều phối: ý kiến về các phương án cặp trạm đã được hệ thống tính và xếp hạng. */
+    DISPATCH_ADVICE(Set.of(RoleName.DISPATCHER));
 
     private final Set<RoleName> allowedRoles;
 

@@ -82,6 +82,7 @@ class AiApiIntegrationTest {
                 case ETA -> "{\"etaMinutes\":15,\"confidence\":\"LOW\",\"explanation\":\"fixture\"}";
                 case ORDER_SUMMARY -> "{\"summary\":\"fixture\",\"highlights\":[]}";
                 case CHAT -> chatText == null ? "{\"reply\":\"fixture\"}" : chatText;
+                case DISPATCH_ADVICE -> "{\"preferred\":\"A\",\"reasons\":[1]}";
                 case OPS_ANALYSIS -> "{\"insights\":[],\"recommendations\":[]}";
             };
             return new AiResponse(r.requestId(), text, "fixture-model", AiSource.MOCK, false,

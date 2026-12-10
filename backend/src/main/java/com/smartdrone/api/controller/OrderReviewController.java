@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.*;
+import com.smartdrone.application.advice.DispatchAdviceService;
 import com.smartdrone.application.common.IfMatchVersion;
 import com.smartdrone.application.orders.OrderReviewService;
 import com.smartdrone.application.orders.dto.ApproveOrderRequest;
@@ -25,7 +26,12 @@ import jakarta.validation.Valid;
 @SecurityRequirement(name = "bearerAuth")
 public class OrderReviewController {
     private final OrderReviewService service;
-    public OrderReviewController(OrderReviewService service) { this.service = service; }
+    private final DispatchAdviceService advice;
+
+    public OrderReviewController(OrderReviewService service, DispatchAdviceService advice) {
+        this.service = service;
+        this.advice = advice;
+    }
 
     /** POST /v1/orders/{id}/approve: điều phối viên duyệt đơn, có thể chọn lại cặp trạm gửi/nhận. */
     @PostMapping("/{id}/approve")
@@ -48,6 +54,15 @@ public class OrderReviewController {
             JwtAuthenticationToken auth, @PathVariable UUID id) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(service.suggestions(UUID.fromString(auth.getName()), id));
+    }
+
+    /** GET /v1/orders/{id}/dispatch-options: các phương án cặp trạm đã xếp hạng, tốt nhất trước. */
+    @GetMapping("/{id}/dispatch-options")
+    @Operation(summary = "Phương án điều phối cho đơn PENDING: thời gian giao, giá, tải trạm của từng cặp trạm")
+    public ResponseEntity<DispatchAdviceService.DispatchOptions> dispatchOptions(
+            JwtAuthenticationToken auth, @PathVariable UUID id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(advice.options(UUID.fromString(auth.getName()), id));
     }
 
     /** GET /v1/orders/{id}/price-preview: xem giá đơn nếu đổi sang cặp trạm khác. */

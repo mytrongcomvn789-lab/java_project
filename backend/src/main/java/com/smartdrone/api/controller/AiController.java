@@ -47,11 +47,14 @@ public class AiController {
 
     private final com.smartdrone.application.eta.EtaService eta;
     private final com.smartdrone.application.ai.summary.OrderSummaryService summaries;
+    private final com.smartdrone.application.advice.DispatchExplanationService dispatch;
 
     public AiController(AiService ai, AiDataAccessGuard guard, com.smartdrone.application.ai.chat.CustomerChatService chat,
             com.smartdrone.application.eta.EtaService eta,
             com.smartdrone.application.ai.analytics.OperationsAnalyticsService analytics,
-            com.smartdrone.application.ai.summary.OrderSummaryService summaries) {
+            com.smartdrone.application.ai.summary.OrderSummaryService summaries,
+            com.smartdrone.application.advice.DispatchExplanationService dispatch) {
+        this.dispatch = dispatch;
         this.summaries = summaries;
         this.analytics = analytics;
         this.ai = ai;
@@ -80,6 +83,14 @@ public class AiController {
     @Operation(summary = "7.3: Tóm tắt giao hàng từ timeline đơn, kiểm chứng đầu ra và fallback xác định")
     public ResponseEntity<AiResult> summary(JwtAuthenticationToken auth, @PathVariable UUID id) {
         return ok(summaries.summarize(user(auth), role(auth), id));
+    }
+
+    /** POST /v1/ai/orders/{id}/dispatch-advice: ý kiến của AI về các phương án cặp trạm của đơn chờ duyệt. */
+    @PostMapping("/orders/{id}/dispatch-advice")
+    @PreAuthorize("hasRole('DISPATCHER')")
+    @Operation(summary = "Trợ lý điều phối: AI chọn lý do từ các so sánh đã kiểm chứng; không đổi đơn")
+    public ResponseEntity<AiResult> dispatchAdvice(JwtAuthenticationToken auth, @PathVariable UUID id) {
+        return ok(dispatch.explain(user(auth), id));
     }
 
     /** POST /v1/ai/chat: khách hàng hỏi trợ lý AI, có thể gắn với một đơn và một hội thoại. */
