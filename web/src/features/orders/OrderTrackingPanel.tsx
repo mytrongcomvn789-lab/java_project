@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ApiRequestError } from '../../lib/apiClient';
+import type { MapStation } from '../../components/map/DroneRouteMap';
 import { dispatchService, type DispatchView } from '../../lib/dispatchService';
 import {
   mergeTimeline,
@@ -16,11 +17,14 @@ interface Props {
   orderId: string;
   /** Gọi khi phiên bản đơn đổi, để trang cha tải lại dữ liệu đơn. */
   onVersionChange?: (version: number) => void;
+  /** Đơn chờ duyệt: cặp trạm điều phối viên đang chọn, để vẽ trước đường bay. */
+  preview?: { pickup: MapStation; dropoff: MapStation } | null;
 }
 
 export default function OrderTrackingPanel({
   orderId,
   onVersionChange,
+  preview,
 }: Props) {
   const [t, setT] = useState<Tracking | null>(null);
   // Giờ cất cánh / đến dự kiến của chuyến (để drone trên bản đồ di chuyển theo thời gian); không có thì bỏ qua.
@@ -126,8 +130,8 @@ export default function OrderTrackingPanel({
       <div className="tracking-map">
         <Suspense fallback={<p className="muted">Đang tải bản đồ…</p>}>
           <DroneRouteMap
-            pickup={t.pickup}
-            dropoff={t.dropoff}
+            pickup={preview?.pickup ?? t.pickup}
+            dropoff={preview?.dropoff ?? t.dropoff}
             status={t.status}
             departureAt={flight?.plannedDepartureAt}
             arrivalAt={flight?.plannedArrivalAt}

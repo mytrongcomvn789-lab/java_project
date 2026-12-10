@@ -1,4 +1,5 @@
 import apiClient, { ApiRequestError } from "./apiClient";
+import type { DispatchOptions } from "./orderService";
 import type {
   DailyOrderStats,
   DateBasis,
@@ -159,6 +160,20 @@ export interface AnalyticsResult {
   readOnly: true;
 }
 
+// ---- Trợ lý điều phối ----
+
+export interface DispatchAdviceResult {
+  /** AI_VERIFIED: AI chọn, câu chữ do hệ thống kiểm chứng. RULES: không có phương án nào đáng hỏi AI. */
+  mode: "AI_VERIFIED" | "DETERMINISTIC_FALLBACK" | "RULES";
+  /** Phương án hệ thống đề xuất (A); null khi không có cặp trạm nào dùng được. */
+  recommended: string | null;
+  preferred: string | null;
+  reasons: string[];
+  tradeoffs: string[];
+  /** Bảng phương án đúng lúc AI trả lời, để chữ cái luôn khớp. */
+  dispatch: DispatchOptions;
+}
+
 // ---- Hủy yêu cầu ----
 
 /** Yêu cầu bị hủy chủ động (rời màn hình, đổi đơn, đăng xuất). Không phải lỗi, màn hình bỏ qua. */
@@ -194,6 +209,11 @@ export const aiService = {
   summary: (orderId: string, signal?: AbortSignal) =>
     call<OrderSummaryResult>(signal, (o) =>
       apiClient.post(`/v1/ai/orders/${enc(orderId)}/summary`, undefined, o),
+    ),
+
+  dispatchAdvice: (orderId: string, signal?: AbortSignal) =>
+    call<DispatchAdviceResult>(signal, (o) =>
+      apiClient.post(`/v1/ai/orders/${enc(orderId)}/dispatch-advice`, undefined, o),
     ),
 
   chat: (body: ChatRequest, signal?: AbortSignal) =>

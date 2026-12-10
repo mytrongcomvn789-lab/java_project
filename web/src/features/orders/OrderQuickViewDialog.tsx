@@ -9,11 +9,11 @@ import { formatWeight } from "../../lib/packageService";
 import { trackingService, type Tracking } from "../../lib/trackingService";
 import { useOrderRealtime } from "../../lib/useOrderRealtime";
 import { useAuth } from "../auth/AuthContext";
-import { stationService, type Station } from "../../lib/stationService";
+import { stationPoint, stationService, type Station } from "../../lib/stationService";
 import ConfirmDeliveryPanel from "./ConfirmDeliveryPanel";
 import { ReceiveActions } from "./CustomerOrderDetail";
 import OrderFailurePanel from "./OrderFailurePanel";
-import OrderReviewActions from "./OrderReviewActions";
+import OrderReviewActions, { type StationPair } from "./OrderReviewActions";
 import OrderScheduleActions from "./OrderScheduleActions";
 import PriceProposalPanel from "./PriceProposalPanel";
 import ReceiptPanel from "./ReceiptPanel";
@@ -97,6 +97,11 @@ export default function OrderQuickViewDialog({ orderId, onClose, onChanged }: {
 
   const order = data?.order;
   const pkg = order?.package;
+  // Đơn chờ duyệt chưa chốt trạm: vẽ trước đường bay của cặp trạm điều phối viên đang chọn.
+  const [chosen, setChosen] = useState<StationPair | null>(null);
+  const planning = order?.status === "PENDING" && chosen;
+  const from = planning ? stationPoint(stations.get(chosen.pickup)) : data?.tracking.pickup;
+  const to = planning ? stationPoint(stations.get(chosen.dropoff)) : data?.tracking.dropoff;
 
   return (
     <div className="rv-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -133,13 +138,14 @@ export default function OrderQuickViewDialog({ orderId, onClose, onChanged }: {
                 stationName={(sid) => (sid ? stations.get(sid)?.name ?? "trạm" : "—")}
                 onDone={(message) => { setNotice(message); load(); onChanged?.(message); }}
                 onReload={load}
+                onStationsChange={setChosen}
               />
             )}
             <div className="qv-map">
               <Suspense fallback={<div className="qv-map-loading">Đang tải bản đồ…</div>}>
                 <DroneRouteMap
-                  pickup={data.tracking.pickup}
-                  dropoff={data.tracking.dropoff}
+                  pickup={from ?? data.tracking.pickup}
+                  dropoff={to ?? data.tracking.dropoff}
                   status={order.status}
                   departureAt={data.dispatch?.plannedDepartureAt}
                   arrivalAt={data.dispatch?.plannedArrivalAt}
@@ -155,7 +161,8 @@ export default function OrderQuickViewDialog({ orderId, onClose, onChanged }: {
               <div>
                 <strong>{data.dispatch?.message || droneFallback(order.status)}</strong>
                 <small>
-                  {data.tracking.pickup.name ?? "Trạm gửi chưa chọn"} → {data.tracking.dropoff.name ?? "Trạm nhận chưa chọn"}
+                  {planning && from?.name ? "Dự kiến: " : ""}
+                  {from?.name ?? "Trạm gửi chưa chọn"} → {to?.name ?? "Trạm nhận chưa chọn"}
                   {data.dispatch?.droneCode ? ` · Drone ${data.dispatch.droneCode}` : ""}
                   {data.dispatch?.batchOrderCount && data.dispatch.batchOrderCount > 1
                     ? ` · bay chung ${data.dispatch.batchOrderCount} đơn` : ""}
@@ -220,19 +227,21 @@ export default function OrderQuickViewDialog({ orderId, onClose, onChanged }: {
 }
 
 /** Việc nhân viên làm được với đơn ở trạng thái hiện tại (giống trang chi tiết nhân viên, gọn trong cửa sổ). */
-function StaffActions({ order, role, stationName, onDone, onReload }: {
+function StaffActions({ order, role, stationName, onDone, onReload, onStationsChange }: {
   order: OrderDetail;
   role: string;
   stationName: (id: string | null) => string;
   onDone: (message: string) => void;
   onReload: () => void;
+  onStationsChange: (stations: StationPair) => void;
 }) {
   const done = (_o: unknown, message: string) => onDone(message);
   return (
     <div className="qv-actions">
       <PriceProposalPanel key={`p:${order.version}`} order={order} isCustomer={false} stationName={stationName} onAccepted={onDone} />
       {role === "DISPATCHER" && order.status === "PENDING" && (
-        <OrderReviewActions key={`r:${order.version}`} order={order} onReviewed={done} onReload={onReload} />
+        <OrderReviewActions key={`r:${order.version}`} order={order} onReviewed={done} onReload={onReload}
+          onStationsChange={onStationsChange} />
       )}
       {role === "DISPATCHER" && (order.status === "APPROVED" || order.status === "FAILED") && (
         <OrderScheduleActions key={`s:${order.version}`} order={order} onScheduled={done} onReload={onReload} />

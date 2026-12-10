@@ -366,11 +366,11 @@
 .cod .card.customer-panel h3, .rv-dialog .card.customer-panel h3 { margin: 0 0 8px; font-size: 18px; font-weight: 700; color: var(--dark); }
 .cod .card.customer-panel p, .rv-dialog .card.customer-panel p { margin: 0 0 6px; font-size: 14px; }
 .cod .card.customer-panel .muted, .rv-dialog .card.customer-panel .muted { font-size: 13px; }
-.cod .card.customer-panel button, .rv-dialog .card.customer-panel button {
+.cod .card.customer-panel button, .rv-dialog .card.customer-panel button:not(.advice-btn) {
   min-height: 38px; padding: 8px 16px; border-radius: 10px; border: 1px solid var(--border);
   background: var(--surface); color: var(--dark); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
 }
-.cod .card.customer-panel button:hover, .rv-dialog .card.customer-panel button:hover { border-color: var(--primary); color: var(--primary); }
+.cod .card.customer-panel button:hover, .rv-dialog .card.customer-panel button:not(.advice-btn):hover { border-color: var(--primary); color: var(--primary); }
 
 .rv-dialog .card.customer-panel button.customer-primary, .cod .card.customer-panel button.customer-primary {
   background: var(--primary); border-color: var(--primary); color: #fff;
@@ -599,7 +599,7 @@ button.slot.on small { color: #d9f3f0; }
   box-sizing: border-box;
 }
 .site-body .card input:focus, .site-body .card select:focus { outline: 0; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(8, 126, 139, 0.12); }
-.site-body .card button:not(.order-view-link):not(.slot):not(.rv-close):not(.admin-btn):not(.quick-filter):not(.perf-more):not(.customer-primary),
+.site-body .card button:not(.order-view-link):not(.slot):not(.rv-close):not(.admin-btn):not(.quick-filter):not(.perf-more):not(.advice-btn):not(.customer-primary),
 .site-body .station-actions button, .site-body .station-reload, .site-body .report-actions button {
   min-height: 38px;
   padding: 8px 16px;
@@ -672,8 +672,8 @@ body .rv-dialog :where(input:not([type="checkbox"]):not([type="radio"]):not([typ
 
 /* Nút chính: cao 40, chữ 14 đậm 600 */
 .site .site-body :is(.ch-btn, .btn-dark, .report-actions button, .station-actions button, .station-reload),
-.site .site-body .card button:not(.order-view-link):not(.slot):not(.rv-close):not(.admin-btn):not(.quick-filter):not(.perf-more),
-body .rv-dialog .card.customer-panel button {
+.site .site-body .card button:not(.order-view-link):not(.slot):not(.rv-close):not(.admin-btn):not(.quick-filter):not(.perf-more):not(.advice-btn),
+body .rv-dialog .card.customer-panel button:not(.advice-btn) {
   min-height: var(--h-control);
   padding-top: 0;
   padding-bottom: 0;

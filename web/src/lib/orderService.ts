@@ -60,6 +60,32 @@ export interface StationSuggestions {
   forDropoff: StationCandidate[];
 }
 
+// Một cặp trạm đã tính sẵn; label A là phương án hệ thống đề xuất.
+export interface DispatchOption {
+  label: string;
+  pickupStationId: string;
+  pickupStationName: string;
+  dropoffStationId: string;
+  dropoffStationName: string;
+  pickupDistanceKm: number | null; // đường chim bay từ nơi lấy hàng; null: không rõ tọa độ
+  dropoffDistanceKm: number | null;
+  flightKm: number;
+  flightMinutes: number;
+  detour: boolean;
+  estimatedDeliveryAt: string;
+  price: number | null; // null: đơn cũ chưa có giá
+  priceChange: number | null;
+  needsCustomerConsent: boolean;
+  loadPercent: number;
+  current: boolean;
+}
+
+export interface DispatchOptions {
+  groundSpeedKmh: number;
+  options: DispatchOption[]; // tốt nhất trước
+  rejected: { pickupStationName: string; dropoffStationName: string; reason: string }[];
+}
+
 export interface PriceQuote {
   tier: 'SMALL' | 'MEDIUM' | 'BULKY';
   distanceKm: number;
@@ -189,6 +215,9 @@ export const orderService = {
   // Điều phối viên: trạm gợi ý gần nơi lấy hàng và nơi giao hàng.
   suggestions: async (id: string) =>
     (await apiClient.get<StationSuggestions>(`/v1/orders/${id}/station-suggestions`)).data,
+  // Điều phối viên: các cặp trạm đã tính và xếp hạng cho đơn PENDING.
+  dispatchOptions: async (id: string) =>
+    (await apiClient.get<DispatchOptions>(`/v1/orders/${id}/dispatch-options`)).data,
   // Khách sửa đơn PENDING của mình (thay toàn bộ nội dung). Sai phiên bản: 412; đơn không còn PENDING: 409.
   update: async (id: string, etag: string, body: OrderRequestBody) =>
     (
