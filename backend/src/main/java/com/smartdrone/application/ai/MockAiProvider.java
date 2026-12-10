@@ -21,6 +21,7 @@ public class MockAiProvider implements AiProvider {
             case ETA -> "{\"etaMinutes\":25,\"confidence\":\"LOW\",\"explanation\":\"[MOCK] Dữ liệu giả lập, không phải ước lượng thật.\"}";
             case ORDER_SUMMARY -> "{\"summary\":\"[MOCK] Tóm tắt giả lập, không phải kết quả AI thật.\",\"highlights\":[\"[MOCK]\"]}";
             case CHAT -> "{\"reply\":\"[MOCK] Câu trả lời giả lập, không phải kết quả AI thật.\"}";
+            case DISPATCH_ADVICE -> "{\"preferred\":\"A\",\"reasons\":[1]}";
             case OPS_ANALYSIS -> "{\"insights\":[\"ORDER_VOLUME\"],\"recommendations\":[\"ORDER_VOLUME\"]}";
         };
         return new AiResponse(request.requestId(), text, MODEL, AiSource.MOCK, false,

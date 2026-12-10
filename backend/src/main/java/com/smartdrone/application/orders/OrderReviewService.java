@@ -176,7 +176,7 @@ public class OrderReviewService {
     }
 
     /** Khách đã đồng ý đúng cặp trạm này và giá chốt không vượt số tiền khách đã đồng ý. */
-    private static boolean acceptedByCustomer(Order order, UUID pickup, UUID dropoff, PriceQuote next) {
+    public static boolean acceptedByCustomer(Order order, UUID pickup, UUID dropoff, PriceQuote next) {
         PriceQuote agreed = order.getProposedPrice();
         return order.isProposedPriceAccepted() && agreed != null
                 && pickup.equals(order.getProposedPickupStationId())

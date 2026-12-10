@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import DispatchAdvicePanel from './DispatchAdvicePanel';
 import { ApiRequestError } from '../../lib/apiClient';
 import { orderService, type OrderDetail, type StationCandidate, type StationSuggestions } from '../../lib/orderService';
 import type { PriceQuote } from '../../lib/orderService';
@@ -12,9 +13,16 @@ interface Props {
   order: OrderDetail;
   onReviewed: (order: OrderDetail, message: string) => void;
   onReload: () => void;
+  /** Cặp trạm đang chọn đổi: trang cha vẽ đường bay dự kiến lên bản đồ. */
+  onStationsChange?: (stations: StationPair) => void;
 }
 
-export default function OrderReviewActions({ order, onReviewed, onReload }: Props) {
+export interface StationPair {
+  pickup: string;
+  dropoff: string;
+}
+
+export default function OrderReviewActions({ order, onReviewed, onReload, onStationsChange }: Props) {
   const [choice, setChoice] = useState<'approve' | 'reject' | null>(null);
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
@@ -25,6 +33,7 @@ export default function OrderReviewActions({ order, onReviewed, onReload }: Prop
   const [suggestError, setSuggestError] = useState('');
   const [pickupStation, setPickupStation] = useState('');
   const [dropoffStation, setDropoffStation] = useState('');
+  const [defaultPair, setDefaultPair] = useState<StationPair | null>(null);
   const [pricePreview, setPricePreview] = useState<PriceQuote | null>(null);
   const [priceLoading, setPriceLoading] = useState(false);
   const [priceError, setPriceError] = useState('');
@@ -40,10 +49,13 @@ export default function OrderReviewActions({ order, onReviewed, onReload }: Prop
         const pickup = order.proposedPickupStationId ?? r.currentPickupStationId ?? r.suggestedPickupStationId ?? r.forPickup[0]?.stationId ?? '';
         const dropoff = order.proposedDropoffStationId ?? r.currentDropoffStationId ?? r.suggestedDropoffStationId
           ?? r.forDropoff.find((candidate) => candidate.stationId !== pickup)?.stationId ?? '';
-        setPickupStation(pickup);
-        setDropoffStation(dropoff === pickup
+        const dropoffChoice = dropoff === pickup
           ? r.forDropoff.find((candidate) => candidate.stationId !== pickup)?.stationId ?? ''
-          : dropoff);
+          : dropoff;
+        setPickupStation(pickup);
+        setDropoffStation(dropoffChoice);
+        // Cặp đã gửi giá cho khách thì giữ nguyên, không tự đổi.
+        setDefaultPair(order.proposedPickupStationId ? null : { pickup, dropoff: dropoffChoice });
       })
       .catch((e: unknown) => {
         if (active) setSuggestError(e instanceof Error ? e.message : 'Không tải được trạm gợi ý.');
@@ -52,6 +64,10 @@ export default function OrderReviewActions({ order, onReviewed, onReload }: Prop
       active = false;
     };
   }, [order.id, order.version]);
+
+  useEffect(() => {
+    onStationsChange?.({ pickup: pickupStation, dropoff: dropoffStation });
+  }, [pickupStation, dropoffStation, onStationsChange]);
 
   // Mỗi lần đổi trạm: bỏ giá, lỗi và trạng thái chờ của cặp trạm trước rồi tính lại.
   useEffect(() => {
@@ -158,6 +174,11 @@ export default function OrderReviewActions({ order, onReviewed, onReload }: Prop
         <form onSubmit={(e) => { e.preventDefault(); void confirm(); }}>
           <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0 }}>
             <legend>{choice === 'approve' ? 'Xác nhận duyệt yêu cầu này?' : 'Lý do từ chối'}</legend>
+            {choice === 'approve' && (
+              <DispatchAdvicePanel key={order.id} orderId={order.id} defaultPair={defaultPair} pickupStation={pickupStation} dropoffStation={dropoffStation}
+                disabled={!suggest}
+                onPick={(pickup, dropoff) => { setPickupStation(pickup); setDropoffStation(dropoff); }} />
+            )}
             {choice === 'approve' && (
               <div className="customer-form-grid">
                 {suggestError && <p role="alert">{suggestError}</p>}

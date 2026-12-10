@@ -18,6 +18,13 @@ export interface Station {
   longitude?: number;
 }
 
+/** Điểm trạm để vẽ lên bản đồ; trạm chưa biết thì tọa độ null. */
+export const stationPoint = (s: Station | undefined) => ({
+  name: s?.name ?? null,
+  latitude: s?.latitude ?? null,
+  longitude: s?.longitude ?? null,
+});
+
 // ---- 4.6: giám sát trạm. Khớp StationMonitoringView của backend, web chỉ hiển thị, không tự tính. ----
 
 export interface StationConnection {

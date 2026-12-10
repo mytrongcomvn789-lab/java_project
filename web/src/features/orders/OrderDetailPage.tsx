@@ -7,12 +7,12 @@ import {
   ORDER_STATUS_OPTIONS,
   type OrderDetail,
 } from "../../lib/orderService";
-import { stationService, type Station } from "../../lib/stationService";
+import { stationPoint, stationService, type Station } from "../../lib/stationService";
 import { formatWeight } from "../../lib/packageService";
 import SecureImage from "../../components/ui/SecureImage";
 import { failureReasonLabel } from "../../lib/failureService";
 import { useAuth } from "../auth/AuthContext";
-import OrderReviewActions from "./OrderReviewActions";
+import OrderReviewActions, { type StationPair } from "./OrderReviewActions";
 import OrderCustomerActions from "./OrderCustomerActions";
 import OrderScheduleActions from "./OrderScheduleActions";
 import OrderTrackingPanel from "./OrderTrackingPanel";
@@ -67,6 +67,7 @@ function StaffOrderDetail() {
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const [chosen, setChosen] = useState<StationPair | null>(null); // cặp trạm đang chọn khi duyệt
   const [stations, setStations] = useState<Map<string, Station>>(new Map());
 
   // Tên trạm chỉ để hiển thị; lỗi thì vẫn xem được đơn với mã rút gọn.
@@ -147,6 +148,7 @@ function StaffOrderDetail() {
               <OrderReviewActions
                 key={`review:${order.id}:${order.version}`}
                 order={order}
+                onStationsChange={setChosen}
                 onReviewed={(updated, message) => {
                   setOrder(updated);
                   setNotice(message);
@@ -307,6 +309,14 @@ function StaffOrderDetail() {
             )}
             <OrderTrackingPanel
               orderId={order.id}
+              preview={
+                order.status === "PENDING" && chosen
+                  ? {
+                      pickup: stationPoint(stations.get(chosen.pickup)),
+                      dropoff: stationPoint(stations.get(chosen.dropoff)),
+                    }
+                  : null
+              }
               onVersionChange={() => setRetry((n) => n + 1)}
             />
             <OrderDispatchPanel orderId={order.id} status={order.status} version={order.version} />

@@ -37,6 +37,7 @@
 | `GET /v1/ai/orders/{id}/eta` | đơn của mình | đơn thuộc trạm được phân công | như DISPATCHER | 403 | 403 |
 | `POST /v1/ai/orders/{id}/summary` | đơn của mình | theo trạm | theo trạm | 403 | 403 |
 | `POST /v1/ai/chat` | có | có | có | 403 | 403 |
+| `POST /v1/ai/orders/{id}/dispatch-advice` ([trợ lý điều phối](dispatch-advice-api.md)) | 403 | theo trạm | 403 | 403 | 403 |
 | `POST /v1/ai/analytics` | 403 | 403 | 403 | có (số liệu tổng hợp) | 403 |
 
 Ghi chú: `GET /v1/orders/{id}/eta` và `/summary` (không có `ai`) là route nghiệp vụ khác trong `RbacPolicy`, không thuộc task này.
