@@ -32,6 +32,7 @@ Base URL local: `http://localhost:5000/api`. Tất cả API cần Bearer token.
 | GET /v1/orders?status=PENDING | Không | Authorization | Danh sách phân trang trong phạm vi đã cấp |
 | GET /v1/orders/{id} | Không | Authorization | OrderDetail và ETag |
 | GET /v1/orders/{id}/station-suggestions | Không | Authorization | 200 trạm gợi ý (xem dưới) |
+| GET /v1/orders/{id}/dispatch-options | Không | Authorization | 200 phương án điều phối đã xếp hạng ([trợ lý điều phối](dispatch-advice-api.md)) |
 | POST /v1/orders/{id}/approve | Tùy chọn: `{"pickupStationId":"<uuid>","dropoffStationId":"<uuid>"}` | Authorization, If-Match | 200 OrderDetail mới |
 | POST /v1/orders/{id}/reject | `{"reason":"Hàng dễ vỡ, chưa đủ điều kiện vận chuyển"}` | Authorization, If-Match | 200 OrderDetail mới |
 
