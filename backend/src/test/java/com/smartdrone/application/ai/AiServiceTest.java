@@ -47,6 +47,8 @@ class AiServiceTest {
         return new AiProperties(AiProperties.Provider.AUTO, fallback, false, 1000,
                 new AiProperties.Gemini("k", "m", "http://x", "v1beta", Duration.ofSeconds(1), Duration.ofSeconds(1), 2,
                         Duration.ofMillis(10), Duration.ofSeconds(1), 256, 0.2),
+                new AiProperties.Ollama("http://x", "qwen2.5:3b", Duration.ofSeconds(1), Duration.ofSeconds(1), 512,
+                        0.2, 8192, Duration.ofMinutes(10), 2, Duration.ofSeconds(1)),
                 new AiProperties.RateLimit(perUser, 100), new AiProperties.Budget(userBudget, 1_000_000, "UTC"),
                 new AiProperties.Breaker(3, Duration.ofSeconds(30)));
     }

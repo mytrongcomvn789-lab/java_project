@@ -91,7 +91,9 @@ app:
 
 smartdrone:
   ai: # 7.1: AI Service. Mọi giá trị hạn mức là ƯỚC LƯỢNG thấp hơn gói miễn phí Gemini; đối chiếu trang rate limit trong AI Studio.
-    provider: AUTO # AUTO: có key -> Gemini; không key -> Mock (chỉ profile dev/test/h2/demo) hoặc Disabled
+    # AUTO: có key -> Gemini; không key -> Mock (chỉ profile dev/test/h2/demo) hoặc Disabled.
+    # OLLAMA: AI chạy cục bộ, không cần khóa; đặt SMARTDRONE_AI_PROVIDER=OLLAMA trong .env (xem docs/08-deployment/ai-configuration.md).
+    provider: ${SMARTDRONE_AI_PROVIDER:AUTO}
     fallback-enabled: false # true: khi provider lỗi/không cấu hình trả degraded=true thay vì lỗi 5xx
     send-personal-data: false # false: che email/SĐT/dãy số dài trước khi gửi ra ngoài (khuyến nghị cho gói miễn phí)
     max-chat-message-chars: 1000
@@ -104,6 +106,16 @@ smartdrone:
       read-timeout: PT15S
       max-retries: 2 # tối đa 2
       max-output-tokens: 1024
+    ollama:
+      base-url: "${SMARTDRONE_AI_OLLAMA_BASE_URL:http://localhost:11434}" # máy khác trong nhóm: http://<IP-máy-chạy-Ollama>:11434
+      model: "${SMARTDRONE_AI_OLLAMA_MODEL:qwen2.5:3b}" # phải tải trước: ollama pull <model>
+      connect-timeout: PT3S
+      read-timeout: PT60S # model chạy trên máy chậm hơn cloud; lần đầu còn phải nạp model vào bộ nhớ
+      max-output-tokens: 1024
+      context-tokens: 8192 # mặc định của Ollama nhỏ hơn và cắt bớt prompt mà không báo
+      keep-alive: PT10M # giữ model trong bộ nhớ 10 phút sau câu hỏi cuối
+      max-concurrent: 2 # số câu hỏi gửi Ollama cùng lúc; phần còn lại xếp hàng
+      queue-timeout: PT20S # xếp hàng quá thời gian này thì báo AI đang bận
     rate-limit:
       per-user-per-minute: 5
       global-per-minute: 10
