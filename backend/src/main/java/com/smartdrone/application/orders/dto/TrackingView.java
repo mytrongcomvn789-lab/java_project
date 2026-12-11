@@ -21,7 +21,10 @@ public record TrackingView(UUID orderId, long version, OrderStatus status, Strin
                            boolean terminal, Attempt attempt, StationPoint pickup, StationPoint dropoff,
                            MapInfo map, Position position, List<TimelineEntry> timeline, List<OrderAction> allowedActions,
                            List<AttemptView> attempts, int maxAttempts,
-                           Instant generatedAt) {
+                           Instant generatedAt, RoutePath route) {
+
+    /** Đường bay đã điều phối: các điểm [kinh độ, vĩ độ]; null nếu chưa điều phối. */
+    public record RoutePath(List<double[]> waypoints, double distanceKm) { }
 
     public record Attempt(UUID id, int attemptNo, Instant slotStart, Instant slotEnd) { }
 

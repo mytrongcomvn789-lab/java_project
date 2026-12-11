@@ -2,13 +2,16 @@ package com.smartdrone.application.orders;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.smartdrone.application.airspace.AirspaceService;
 import com.smartdrone.application.common.ApiException;
 import com.smartdrone.application.common.ErrorCode;
 import com.smartdrone.application.orders.dto.TrackingView;
@@ -18,14 +21,17 @@ import com.smartdrone.application.stations.StaffStationScope;
 import com.smartdrone.application.scheduling.ScheduleProperties;
 import com.smartdrone.domain.workflow.TransitionRules;
 import com.smartdrone.domain.entity.DeliveryAttempt;
+import com.smartdrone.domain.entity.DroneAssignment;
 import com.smartdrone.domain.entity.Order;
 import com.smartdrone.domain.entity.OrderStatusHistory;
 import com.smartdrone.domain.entity.Station;
+import com.smartdrone.domain.enums.AssignmentStatus;
 import com.smartdrone.domain.enums.AttemptStatus;
 import com.smartdrone.domain.enums.OrderAction;
 import com.smartdrone.domain.enums.OrderStatus;
 import com.smartdrone.domain.enums.RoleName;
 import com.smartdrone.infrastructure.persistence.DeliveryAttemptRepository;
+import com.smartdrone.infrastructure.persistence.DroneAssignmentRepository;
 import com.smartdrone.infrastructure.persistence.OrderRepository;
 import com.smartdrone.infrastructure.persistence.OrderStatusHistoryRepository;
 import com.smartdrone.infrastructure.persistence.StationRepository;
@@ -45,10 +51,13 @@ public class OrderTrackingService {
     private final StaffStationScope staffScope;
     private final Clock clock;
     private final ScheduleProperties props;
+    private final DroneAssignmentRepository assignments;
 
     public OrderTrackingService(OrderRepository orders, OrderStatusHistoryRepository history,
             DeliveryAttemptRepository attempts, StationRepository stations, OrderScopeResolver scopes,
-            StaffStationScope staffScope, Clock clock, ScheduleProperties props) {
+            StaffStationScope staffScope, Clock clock, ScheduleProperties props,
+            DroneAssignmentRepository assignments) {
+        this.assignments = assignments;
         this.props = props;
         this.orders = orders; this.history = history; this.attempts = attempts; this.stations = stations;
         this.scopes = scopes; this.staffScope = staffScope; this.clock = clock;
@@ -90,7 +99,28 @@ public class OrderTrackingService {
                 TrackingView.Position.of(order.getStatus()), timeline, allowedActions(actorId, role, order, all.size()),
                 all.stream().map(a -> new TrackingView.AttemptView(a.getId(), a.getAttemptNo(), a.getStatus(),
                         a.getSlotStart(), a.getSlotEnd(), a.getCreatedAt(), a.getReleasedAt())).toList(),
-                props.maxAttempts(), Instant.now(clock));
+                props.maxAttempts(), Instant.now(clock), flightPath(order));
+    }
+
+    private AirspaceService airspace;
+
+    @Autowired(required = false)
+    public void setAirspace(AirspaceService airspace) { this.airspace = airspace; }
+
+    /** Đường bay đã lưu của lần điều phối gần nhất; chưa cất cánh mà nay đi qua vùng cấm thì không trả. */
+    private TrackingView.RoutePath flightPath(Order order) {
+        var a = assignments.findByOrderIdIn(List.of(order.getId())).stream()
+                .filter(x -> x.getStatus() != AssignmentStatus.CANCELLED && !x.routePoints().isEmpty()
+                        && x.getPickupStationId().equals(order.getPickupStationId())
+                        && x.getDropoffStationId().equals(order.getDropoffStationId()))
+                .max(Comparator.comparing(DroneAssignment::getUpdatedAt)).orElse(null);
+        if (a == null) return null;
+        var path = a.routePoints();
+        if (a.getStatus() == AssignmentStatus.ASSIGNED && airspace != null
+                && airspace.activeNoFly().stream().anyMatch(w -> w.crossedByPath(path))) {
+            return null;
+        }
+        return new TrackingView.RoutePath(path, a.getFlightKm());
     }
 
     /** Đổi một dòng lịch sử thành mốc thời gian; khách không thấy ghi chú nội bộ, chỉ thấy lý do từ chối/thất bại. */
