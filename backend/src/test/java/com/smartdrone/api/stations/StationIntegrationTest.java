@@ -87,7 +87,8 @@ class StationIntegrationTest {
         return new LinkedHashMap<>(Map.of(
                 "name", "Trạm trung tâm",
                 "address", "12 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh",
-                "capacity", 4));
+                "capacity", 4,
+                "latitude", 10.7741, "longitude", 106.7038));
     }
 
     private HttpResponse<String> call(String method, String path, Actor actor, Object body) throws Exception {
