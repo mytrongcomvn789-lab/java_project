@@ -125,6 +125,7 @@ export default function CustomerOrderDetail({ id, initialNotice }: { id: string;
                 <DroneRouteMap
                   pickup={tracking.pickup}
                   dropoff={tracking.dropoff}
+                  route={tracking.route?.waypoints}
                   status={order.status}
                   departureAt={dispatch?.plannedDepartureAt}
                   arrivalAt={dispatch?.plannedArrivalAt}

@@ -102,7 +102,7 @@ export default function NotificationBell({ userId }: { userId: string }) {
           )}
           <ul className="notif-list" data-lenis-prevent>
             {items.map((n) => {
-              const Icon = STATUS_ICON[n.status] ?? Package;
+              const Icon = n.type === "NO_FLY_ZONE" ? TriangleAlert : STATUS_ICON[n.status] ?? Package;
               return (
                 <li key={n.id}>
                   <button

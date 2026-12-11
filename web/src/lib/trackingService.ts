@@ -56,6 +56,8 @@ export interface Tracking {
   attempts: AttemptView[];
   maxAttempts: number;
   generatedAt: string;
+  /** Đường bay đã điều phối [kinh độ, vĩ độ]; null nếu chưa điều phối. */
+  route: { waypoints: [number, number][]; distanceKm: number } | null;
 }
 
 export const trackingService = {

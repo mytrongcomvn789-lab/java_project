@@ -132,6 +132,7 @@ export default function OrderTrackingPanel({
           <DroneRouteMap
             pickup={preview?.pickup ?? t.pickup}
             dropoff={preview?.dropoff ?? t.dropoff}
+            route={preview ? undefined : t.route?.waypoints}
             status={t.status}
             departureAt={flight?.plannedDepartureAt}
             arrivalAt={flight?.plannedArrivalAt}

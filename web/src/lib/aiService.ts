@@ -51,6 +51,8 @@ export interface EtaResult {
   /** false: áp dụng nhưng không tính được (reason = COORDINATES_MISSING, SPEED_INVALID, WAIT_INVALID). */
   computed: boolean;
   reason?: string;
+  /** Có khi reason = NO_FLY_ZONE. */
+  blockedReason?: string;
   etaAt?: string | null;
   etaMinutes?: number | null;
   travelMinutes?: number;

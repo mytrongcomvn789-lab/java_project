@@ -741,3 +741,11 @@ body .rv-dialog .card.customer-panel button:not(.advice-btn) {
 .st-picker { display: grid; gap: 6px; }
 .st-picker-map { height: 300px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
 .st-picker p { margin: 0; font-size: var(--fs-sm); }
+
+/* trạm trong vùng cấm bay và chọn vị trí trạm */
+.nf-badge { justify-self: start; width: fit-content; }
+.st-picker-label { font-size: var(--fs-sm); font-weight: 600; color: var(--dark); }
+.st-picker { display: grid; gap: 6px; }
+.st-picker-map { height: 300px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
+.st-picker p { margin: 0; font-size: var(--fs-sm); }
+.drm-sim.drm-blocked { background: #fdecea; color: #b42318; font-weight: 600; }
