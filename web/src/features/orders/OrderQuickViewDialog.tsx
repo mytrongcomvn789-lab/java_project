@@ -15,6 +15,7 @@ import { ReceiveActions } from "./CustomerOrderDetail";
 import OrderFailurePanel from "./OrderFailurePanel";
 import OrderReviewActions, { type StationPair } from "./OrderReviewActions";
 import OrderScheduleActions from "./OrderScheduleActions";
+import OrderStationActions from "./OrderStationActions";
 import PriceProposalPanel from "./PriceProposalPanel";
 import ReceiptPanel from "./ReceiptPanel";
 import "./orders.css";
@@ -246,6 +247,9 @@ function StaffActions({ order, role, stationName, onDone, onReload, onStationsCh
       )}
       {role === "DISPATCHER" && (order.status === "APPROVED" || order.status === "FAILED") && (
         <OrderScheduleActions key={`s:${order.version}`} order={order} onScheduled={done} onReload={onReload} />
+      )}
+      {role === "DISPATCHER" && ["APPROVED", "SCHEDULED", "FAILED"].includes(order.status) && (
+        <OrderStationActions key={`st:${order.version}`} order={order} stationName={stationName} onChanged={done} onReload={onReload} />
       )}
       {role === "STATION_OPERATOR" && order.status === "SCHEDULED" && (
         <ReceiptPanel key={`rc:${order.version}`} order={order} onReceived={onDone} onReload={onReload} />

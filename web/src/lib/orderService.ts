@@ -213,6 +213,12 @@ export const orderService = {
     return { ...response.data, etag: response.headers.etag };
   },
   // Điều phối viên: trạm gợi ý gần nơi lấy hàng và nơi giao hàng.
+  /** Đổi trạm cho đơn đã duyệt, đã lên lịch hoặc giao thất bại (điều phối viên). */
+  changeStations: async (id: string, etag: string, pickupStationId: string, dropoffStationId: string): Promise<OrderDetail> => {
+    const r = await apiClient.post<OrderDetail>(`/v1/orders/${id}/stations`,
+      { pickupStationId, dropoffStationId }, { headers: { 'If-Match': etag } });
+    return { ...r.data, etag: r.headers.etag };
+  },
   suggestions: async (id: string) =>
     (await apiClient.get<StationSuggestions>(`/v1/orders/${id}/station-suggestions`)).data,
   // Điều phối viên: các cặp trạm đã tính và xếp hạng cho đơn PENDING.

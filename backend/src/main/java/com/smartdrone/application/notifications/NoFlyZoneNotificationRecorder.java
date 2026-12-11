@@ -56,7 +56,8 @@ public class NoFlyZoneNotificationRecorder {
             String title = "Cấm bay mới: " + orders.size() + " đơn bị ảnh hưởng";
             String body = "Đã cấm bay " + String.join(", ", event.wardNames()) + ". " + first.reason()
                     + (orders.size() > 1 ? " (và " + (orders.size() - 1) + " đơn khác)" : "")
-                    + ". Đơn không bị hủy; hãy đổi trạm cho đơn bị ảnh hưởng.";
+                    + ". Đơn không bị hủy. Điều phối viên đổi trạm ngay trên đơn; "
+                    + "đơn đang chuẩn bị thì báo giao thất bại rồi mới đổi.";
             out.add(notifications.save(new CustomerNotification(UUID.randomUUID(), staffId, first.orderId(), EVENT,
                     OrderStatus.valueOf(first.status()), 0, cut(title, 150), cut(body, 500), clock.instant())));
         });

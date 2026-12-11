@@ -1,5 +1,6 @@
 package com.smartdrone.api.controller;
 
+import com.smartdrone.application.orders.OrderStationChangeService;
 import java.util.UUID;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -27,10 +28,13 @@ import jakarta.validation.Valid;
 public class OrderReviewController {
     private final OrderReviewService service;
     private final DispatchAdviceService advice;
+    private final OrderStationChangeService stationChange;
 
-    public OrderReviewController(OrderReviewService service, DispatchAdviceService advice) {
+    public OrderReviewController(OrderReviewService service, DispatchAdviceService advice,
+            OrderStationChangeService stationChange) {
         this.service = service;
         this.advice = advice;
+        this.stationChange = stationChange;
     }
 
     /** POST /v1/orders/{id}/approve: điều phối viên duyệt đơn, có thể chọn lại cặp trạm gửi/nhận. */
@@ -90,6 +94,18 @@ public class OrderReviewController {
             @Valid @RequestBody RejectOrderRequest request) {
         return response(service.reject(UUID.fromString(auth.getName()), id,
                 IfMatchVersion.parse(ifMatch), request.reason()));
+    }
+
+    /** POST /v1/orders/{id}/stations: đổi trạm cho đơn đã duyệt, đã lên lịch hoặc giao thất bại. */
+    @PostMapping("/{id}/stations")
+    @Operation(summary = "Đổi trạm cho đơn APPROVED/SCHEDULED/FAILED; bắt buộc If-Match. Phí đã chốt giữ nguyên")
+    public ResponseEntity<OrderDetail> changeStations(JwtAuthenticationToken auth, @PathVariable UUID id,
+            @RequestHeader(value = "If-Match", required = false) String ifMatch,
+            @RequestBody(required = false) ApproveOrderRequest request) {
+        long version = IfMatchVersion.parse(ifMatch);
+        return response(stationChange.change(UUID.fromString(auth.getName()), id, version,
+                request == null ? null : request.pickupStationId(),
+                request == null ? null : request.dropoffStationId()));
     }
 
     /** Trả chi tiết đơn kèm no-store và ETag phiên bản mới. */

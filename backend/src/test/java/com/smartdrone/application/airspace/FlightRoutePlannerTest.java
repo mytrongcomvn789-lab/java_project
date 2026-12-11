@@ -82,7 +82,7 @@ class FlightRoutePlannerTest {
 
     @Test
     void ranhGioiThatCuaPhuongCamBay() {
-        assertEquals(63, noFly.size(), "đủ 63 phường/xã/đặc khu cấm bay có ranh giới");
+        assertEquals(62, noFly.size(), "đủ 62 phường/xã cấm bay có ranh giới");
         assertTrue(real.cornerCount() > 0);
         // Hai cặp trạm phường thật: cả hai trạm ngoài vùng cấm, đường thẳng đi qua vùng cấm.
         double[][] pairs = {

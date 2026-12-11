@@ -21,7 +21,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Ranh giới 168 phường/xã/đặc khu TP.HCM, nạp một lần từ seed/hcm-ward-boundaries.json
+ * Ranh giới phường/xã TP.HCM (không gồm khu Bà Rịa – Vũng Tàu cũ), nạp một lần từ seed/hcm-ward-boundaries.json
  * (OpenStreetMap, ODbL; đã giản lược điểm). Thiếu file thì danh mục rỗng: không chặn gì.
  */
 @Component
@@ -76,6 +76,7 @@ public class WardBoundaryCatalog {
         try (var reader = new BufferedReader(new InputStreamReader(resource.getInputStream(), StandardCharsets.UTF_8))) {
             var missing = reader.lines().filter(l -> !l.isBlank() && !l.startsWith("#")).skip(1) // dòng tiêu đề
                     .map(l -> l.split(",", -1)).filter(f -> f.length > 1 && !byCode.containsKey(f[0].strip()))
+                    .filter(f -> !(f.length > 6 && f[6].strip().startsWith("78"))) // Bà Rịa – Vũng Tàu cũ: cố ý không có
                     .map(f -> f[1].strip() + " (" + f[0].strip() + ")").toList();
             if (!missing.isEmpty()) {
                 log.warn("{} đơn vị thiếu ranh giới trong {}: {}", missing.size(), RESOURCE, String.join(", ", missing));

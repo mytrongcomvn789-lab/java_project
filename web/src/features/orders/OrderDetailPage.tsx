@@ -15,6 +15,7 @@ import { useAuth } from "../auth/AuthContext";
 import OrderReviewActions, { type StationPair } from "./OrderReviewActions";
 import OrderCustomerActions from "./OrderCustomerActions";
 import OrderScheduleActions from "./OrderScheduleActions";
+import OrderStationActions from "./OrderStationActions";
 import OrderTrackingPanel from "./OrderTrackingPanel";
 import OrderDispatchPanel from "./OrderDispatchPanel";
 import OrderEtaPanel from "./OrderEtaPanel";
@@ -162,6 +163,19 @@ function StaffOrderDetail() {
                   key={`schedule:${order.id}:${order.version}`}
                   order={order}
                   onScheduled={(updated, message) => {
+                    setOrder(updated);
+                    setNotice(message);
+                  }}
+                  onReload={() => setRetry((n) => n + 1)}
+                />
+              )}
+            {user?.role === "DISPATCHER" &&
+              ["APPROVED", "SCHEDULED", "FAILED"].includes(order.status) && (
+                <OrderStationActions
+                  key={`stations:${order.id}:${order.version}`}
+                  order={order}
+                  stationName={(sid) => stationLabel(stations, sid)}
+                  onChanged={(updated, message) => {
                     setOrder(updated);
                     setNotice(message);
                   }}

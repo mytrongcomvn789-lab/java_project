@@ -42,10 +42,10 @@ public class DeliveryAttempt {
     @Column(name = "attempt_no", nullable = false, updatable = false)
     private int attemptNo;
 
-    @Column(name = "pickup_station_id", nullable = false, updatable = false)
+    @Column(name = "pickup_station_id", nullable = false)
     private UUID pickupStationId;
 
-    @Column(name = "dropoff_station_id", nullable = false, updatable = false)
+    @Column(name = "dropoff_station_id", nullable = false)
     private UUID dropoffStationId;
 
     @Column(name = "slot_start", nullable = false, updatable = false)
@@ -80,6 +80,13 @@ public class DeliveryAttempt {
         this.slotEnd = slotEnd;
         this.createdBy = createdBy;
         this.createdAt = createdAt;
+    }
+
+    /** Điều phối đổi trạm của lần giao đang giữ chỗ (khung giờ giữ nguyên, id giữ nguyên để khớp lịch sử). */
+    public void moveTo(UUID pickupStationId, UUID dropoffStationId) {
+        if (status != AttemptStatus.ACTIVE) throw new IllegalStateException("Lần giao đã trả chỗ, không đổi trạm được");
+        this.pickupStationId = pickupStationId;
+        this.dropoffStationId = dropoffStationId;
     }
 
     /** Trả chỗ. Gọi nhiều lần không sao (lần sau không làm gì). */
