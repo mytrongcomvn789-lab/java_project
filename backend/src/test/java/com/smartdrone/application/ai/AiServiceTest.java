@@ -103,8 +103,8 @@ class AiServiceTest {
     @Test
     void budgetExceededReturnsBudgetErrorAndReleasesNothingExtra() {
         var p = new FakeProvider();
-        p.tokens = 0; // nhà cung cấp không báo token: giữ nguyên mức ước lượng (~750 token/lượt)
-        var s = service(p, props(false, 50, 700));
+        p.tokens = 0; // nhà cung cấp không báo token: giữ nguyên mức ước lượng (dưới 1000 token/lượt)
+        var s = service(p, props(false, 50, 1000));
         s.run(user, RoleName.CUSTOMER, AiTask.CHAT, data());
         assertEquals(ErrorCode.AI_BUDGET_EXCEEDED, errorOf(s, RoleName.CUSTOMER, AiTask.CHAT));
         assertEquals(1, p.calls.get());
