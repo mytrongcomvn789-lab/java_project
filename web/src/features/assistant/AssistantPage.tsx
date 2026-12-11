@@ -446,7 +446,7 @@ export default function AssistantPage() {
                 </div>
               </div>
             )}
-            {shown.map((t) => (
+            {shown.map((t, index) => (
               <div key={t.id} className={`assistant-row assistant-row-${t.role}`}>
                 {t.role === "assistant" && <div className="assistant-avatar"><SparkIcon /></div>}
                 <div className={`assistant-bubble assistant-${t.role}`}>
@@ -472,6 +472,16 @@ export default function AssistantPage() {
                           <small className="muted">Đây là danh mục quy tắc, không chứng minh mọi câu trả lời đều đúng.</small>
                         </details>
                       )}
+                    </div>
+                  )}
+                  {/* Gợi ý chỉ hiện dưới câu trả lời mới nhất. */}
+                  {index === shown.length - 1 && !pending && !!t.envelope?.result?.suggestions?.length && (
+                    <div className="assistant-followups" role="group" aria-label="Câu hỏi gợi ý">
+                      {t.envelope.result.suggestions.map((s) => (
+                        <button key={s} type="button" disabled={exhausted || orderMissing} onClick={() => void send(s)}>
+                          {s}
+                        </button>
+                      ))}
                     </div>
                   )}
                 </div>

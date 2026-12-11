@@ -200,6 +200,22 @@
 .assistant-chips button:hover:not(:disabled) { background: var(--hero); border-color: var(--green); }
 .assistant-chips button:disabled { opacity: 0.5; cursor: not-allowed; }
 
+/* Câu hỏi gợi ý sau câu trả lời: giống chip ở màn hình đầu, xếp trái cho thẳng với bong bóng. */
+.assistant-followups { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.assistant-followups button {
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.assistant-followups button:hover:not(:disabled) { background: var(--hero); border-color: var(--green); }
+.assistant-followups button:disabled { opacity: 0.5; cursor: not-allowed; }
+
 .assistant-row { display: flex; gap: 10px; }
 .assistant-row-user { justify-content: flex-end; }
 .assistant-bubble { max-width: min(78%, 680px); line-height: 1.55; }

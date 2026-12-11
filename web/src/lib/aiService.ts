@@ -109,6 +109,8 @@ export interface ChatResult {
   /** true nếu câu hỏi không liên quan đến đơn hàng hay dịch vụ giao hàng. */
   offTopic?: boolean;
   sources: ChatSourceRef[];
+  /** Câu hỏi gợi ý để hỏi tiếp (tối đa 3). Lịch sử cũ lưu trong trình duyệt không có trường này. */
+  suggestions?: string[];
 }
 
 // ---- Phân tích vận hành (7.5) ----
