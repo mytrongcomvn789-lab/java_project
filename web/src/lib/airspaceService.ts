@@ -98,6 +98,12 @@ export const airspaceService = {
       { codes, noFly, note: note.trim() || null }, SLOW)).data,
   impact: async (codes: string[]) =>
     (await apiClient.post<AffectedOrder[]>("/v1/airspace/wards/impact", { codes, noFly: true }, SLOW)).data,
+  defaultsPreview: async () =>
+    (await apiClient.get<{ toAdd: { code: string; name: string }[]; total: number; kept: number }>(
+      "/v1/airspace/wards/defaults")).data,
+  loadDefaults: async () =>
+    (await apiClient.post<{ wards: WardRestriction[]; affectedOrders: AffectedOrder[] }>(
+      "/v1/airspace/wards/defaults", undefined, SLOW)).data,
   at: async (lat: number, lng: number) =>
     (await apiClient.get<WardAt>("/v1/airspace/at", { params: { lat, lng } })).data,
   /** Biên khoảng đệm an toàn quanh vùng cấm, mỗi vòng là danh sách [kinh độ, vĩ độ]. */

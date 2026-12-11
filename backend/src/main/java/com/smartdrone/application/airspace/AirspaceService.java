@@ -28,6 +28,7 @@ import com.smartdrone.application.admin.AuditService;
 import com.smartdrone.application.airspace.WardBoundaryCatalog.Ward;
 import com.smartdrone.application.airspace.dto.AffectedOrder;
 import com.smartdrone.application.airspace.dto.AirspaceCheck;
+import com.smartdrone.application.airspace.dto.DefaultNoFlyPreview;
 import com.smartdrone.application.airspace.dto.NoFlyZoneView;
 import com.smartdrone.application.airspace.dto.RoutePlan;
 import com.smartdrone.application.airspace.dto.RouteView;
@@ -387,6 +388,32 @@ public class AirspaceService {
         var views = new ArrayList<WardRestrictionView>();
         for (int i = 0; i < wards.size(); i++) views.add(viewOf(wards.get(i), rows.get(i), all, open));
         return new WardBulkResult(views, affected);
+    }
+
+    /** Xem trước nút "Nạp danh sách mặc định": chỉ thêm đơn vị chưa từng có trong bảng. */
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
+    public DefaultNoFlyPreview defaultsPreview() {
+        var defaults = DefaultNoFlyList.wards(catalog);
+        var missing = missing(defaults);
+        return new DefaultNoFlyPreview(
+                missing.stream().map(w -> new DefaultNoFlyPreview.Item(w.code(), w.name())).toList(),
+                defaults.size(), defaults.size() - missing.size());
+    }
+
+    /** Cấm bay các đơn vị trong danh sách mặc định còn thiếu; không đụng tới dòng đã có trong bảng. */
+    @Transactional
+    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
+    public WardBulkResult loadDefaults(UUID actorId) {
+        var codes = missing(DefaultNoFlyList.wards(catalog)).stream().map(Ward::code).toList();
+        if (codes.isEmpty()) return new WardBulkResult(List.of(), List.of());
+        return apply(actorId, codes, true, DefaultNoFlyList.NOTE);
+    }
+
+    private List<Ward> missing(List<Ward> defaults) {
+        var existing = restrictions.findAll().stream().map(WardFlightRestriction::getWardCode)
+                .collect(Collectors.toSet());
+        return defaults.stream().filter(w -> !existing.contains(w.code())).toList();
     }
 
     // ----- hỗ trợ -----

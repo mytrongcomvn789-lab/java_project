@@ -5,6 +5,7 @@ import {
 } from "../../lib/airspaceService";
 import { stationService, type Station } from "../../lib/stationService";
 import { ApiRequestError } from "../../lib/apiClient";
+import { useAuth } from "../auth/AuthContext";
 import { formatMinutes } from "../../lib/formatDuration";
 import StationPicker, { fold } from "./StationPicker";
 import type { TrialRoute } from "./AirspaceMap";
@@ -13,7 +14,7 @@ const AirspaceMap = lazy(() => import("./AirspaceMap"));
 
 type Filter = "" | "noFly" | "allowed";
 /** Thay đổi đang chờ xác nhận: các phường sẽ chuyển sang noFly. */
-interface Pending { wards: WardRestriction[]; noFly: boolean }
+interface Pending { wards: WardRestriction[]; noFly: boolean; defaults?: boolean }
 
 const km = (v: number) => `${v.toLocaleString("vi-VN")} km`;
 const errorText = (e: unknown) =>
@@ -39,6 +40,8 @@ function AffectedList({ orders }: { orders: AffectedOrder[] }) {
  * trạm nằm trong vùng cấm không được cất/hạ cánh; không còn đường (hoặc vòng quá xa) thì không giao drone.
  */
 export default function AirspacePage() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "SYSTEM_ADMIN";
   const [wards, setWards] = useState<WardRestriction[] | null>(null);
   const [boundaries, setBoundaries] = useState<NoFlyZone[]>([]);
   const [buffer, setBuffer] = useState<[number, number][][]>([]);
@@ -111,11 +114,26 @@ export default function AirspacePage() {
   const grounded = (wards ?? []).filter((w) => w.noFly).reduce((n, w) => n + w.stations.length, 0);
   const picked = (wards ?? []).filter((w) => checked.has(w.code));
 
+  /** Nạp danh sách mặc định: chỉ các đơn vị chưa từng có trong bảng, vẫn xem trước ảnh hưởng rồi mới xác nhận. */
+  async function askDefaults() {
+    setMessage("");
+    setError("");
+    try {
+      const preview = await airspaceService.defaultsPreview();
+      const codes = new Set(preview.toAdd.map((x) => x.code));
+      const list = (wards ?? []).filter((w) => codes.has(w.code));
+      if (list.length === 0) return setMessage(`Danh sách mặc định (${preview.total} đơn vị) đã được nạp đủ, không có gì để thêm.`);
+      ask(list, true, true);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
+
   /** Mở hộp thoại xác nhận; bật cấm thì hỏi trước các đơn bị ảnh hưởng. */
-  function ask(list: WardRestriction[], next: boolean) {
+  function ask(list: WardRestriction[], next: boolean, defaults = false) {
     const changing = list.filter((w) => w.noFly !== next);
     if (changing.length === 0) return;
-    setPending({ wards: changing, noFly: next });
+    setPending({ wards: changing, noFly: next, defaults });
     setNote(changing.length === 1 ? changing[0].note ?? "" : "");
     setMessage("");
     setAffectedError("");
@@ -131,7 +149,9 @@ export default function AirspacePage() {
     if (!pending) return;
     setBusy(true);
     try {
-      const result = await airspaceService.setWards(pending.wards.map((w) => w.code), pending.noFly, note);
+      const result = pending.defaults
+        ? await airspaceService.loadDefaults()
+        : await airspaceService.setWards(pending.wards.map((w) => w.code), pending.noFly, note);
       const next = new Map(result.wards.map((w) => [w.code, w]));
       setWards((list) => (list ?? []).map((w) => next.get(w.code) ?? w));
       airspaceService.reset(); // các bản đồ tuyến bay tải lại vùng cấm
@@ -168,6 +188,9 @@ export default function AirspacePage() {
         <h1>Vùng cấm bay</h1>
         <p>Drone không bay qua ranh giới các phường, xã, đặc khu đang cấm mà bay vòng theo đường ngắn nhất; trạm nằm trong vùng cấm không được cất/hạ cánh.</p>
       </div>
+      {isAdmin && <button type="button" className="ch-btn ghost inline" disabled={!wards} onClick={() => void askDefaults()}>
+        Nạp danh sách mặc định
+      </button>}
     </header>
 
     {message && <div className="ch-success" role="status">{message} <button type="button" className="so-dismiss" onClick={() => setMessage("")}>Đóng</button></div>}
@@ -258,10 +281,11 @@ export default function AirspacePage() {
             : affected.length === 0 ? <p className="ch-muted">Không có đơn đang xử lý nào bị ảnh hưởng.</p>
             : <><p><b>{affected.length} đơn bị ảnh hưởng.</b> Đơn không bị hủy; điều phối viên cần đổi trạm.</p><AffectedList orders={affected} /></>)}
           {!pending.noFly && <p className="ch-muted">Các tuyến đang bay vòng qua đây sẽ được tính lại khi điều phối.</p>}
-          <label className="cf-field">
+          {pending.defaults && <p className="ch-muted">Chỉ thêm đơn vị chưa từng được chỉnh. Phường đã có trong bảng, kể cả phường quản lý đã mở lại, được giữ nguyên.</p>}
+          {!pending.defaults && <label className="cf-field">
             <span>Ghi chú (lý do, số văn bản, không bắt buộc)</span>
             <textarea rows={2} maxLength={300} value={note} disabled={busy} onChange={(e) => setNote(e.target.value)} />
-          </label>
+          </label>}
           <div className="cu-edit-actions">
             <button type="button" className="ch-btn ghost" disabled={busy} onClick={() => setPending(null)}>Hủy</button>
             <button className={`ch-btn ${pending.noFly ? "danger" : "primary"} inline`} disabled={busy || affected === null}>

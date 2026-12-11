@@ -179,6 +179,28 @@ class AirspaceIntegrationTest {
         assertTrue(after.get("route").get("waypoints").size() > 2, "điều phối lại thì lưu đường vòng");
     }
 
+    @Test void loadingTheDefaultListOnlyAddsMissingWardsAndKeepsManagerChoices() throws Exception {
+        String manager = token(RoleName.LOGISTICS_MANAGER);
+        String admin = token(RoleName.SYSTEM_ADMIN);
+        call("PUT", "/v1/airspace/wards/" + SAI_GON, manager, "{\"noFly\":false,\"note\":\"Quản lý mở lại\"}");
+
+        var preview = JSON.readTree(call("GET", "/v1/airspace/wards/defaults", admin, null).body());
+        int total = preview.get("total").asInt();
+        assertEquals(63, total);
+        assertEquals(preview.get("kept").asInt() + preview.get("toAdd").size(), total);
+        assertEquals(403, call("POST", "/v1/airspace/wards/defaults", manager, null).statusCode());
+
+        var loaded = call("POST", "/v1/airspace/wards/defaults", admin, null);
+        assertEquals(200, loaded.statusCode(), loaded.body());
+        assertEquals(preview.get("toAdd").size(), JSON.readTree(loaded.body()).get("wards").size());
+        var saiGonRow = restrictions.findById(SAI_GON).orElseThrow();
+        assertFalse(saiGonRow.isNoFly(), "phường quản lý đã chỉnh được giữ nguyên");
+        assertEquals("Quản lý mở lại", saiGonRow.getNote());
+
+        var again = JSON.readTree(call("GET", "/v1/airspace/wards/defaults", admin, null).body());
+        assertEquals(0, again.get("toAdd").size(), "nạp lại không thêm gì");
+    }
+
     private Order order(User customer, Station from, Station to) {
         var order = new Order(customer.getId(), from.getId(), to.getId(),
                 new RecipientSnapshot("Người nhận", "0900000000", "1 Lê Lợi", 10.77, 106.70), Instant.now());

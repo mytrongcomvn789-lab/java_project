@@ -69,6 +69,8 @@ public final class RbacPolicy {
             rule(GET, "/v1/airspace/wards/{code}/impact", LOGISTICS_MANAGER, SYSTEM_ADMIN),
             rule(POST, "/v1/airspace/wards/impact", LOGISTICS_MANAGER, SYSTEM_ADMIN),
             rule(GET, "/v1/airspace/buffer", LOGISTICS_MANAGER, SYSTEM_ADMIN),
+            rule(GET, "/v1/airspace/wards/defaults", SYSTEM_ADMIN),
+            rule(POST, "/v1/airspace/wards/defaults", SYSTEM_ADMIN),
             rule(GET, "/v1/airspace/at", RoleName.values()),
             rule(GET, "/v1/airspace/check", DISPATCHER, LOGISTICS_MANAGER),
 

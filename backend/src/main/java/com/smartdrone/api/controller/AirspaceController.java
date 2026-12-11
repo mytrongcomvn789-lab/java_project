@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.smartdrone.application.airspace.AirspaceService;
 import com.smartdrone.application.airspace.dto.AffectedOrder;
+import com.smartdrone.application.airspace.dto.DefaultNoFlyPreview;
 import com.smartdrone.application.airspace.dto.WardAtView;
 import com.smartdrone.application.airspace.dto.WardBulkInput;
 import com.smartdrone.application.airspace.dto.WardBulkResult;
@@ -99,6 +100,22 @@ public class AirspaceController {
     @Operation(summary = "Bật/tắt cấm bay cho nhiều phường/xã")
     public WardBulkResult setMany(JwtAuthenticationToken auth, @Valid @RequestBody WardBulkInput input) {
         return service.setMany(UUID.fromString(auth.getName()), input);
+    }
+
+    /** GET /v1/airspace/wards/defaults: danh sách mặc định còn thiếu những đơn vị nào. */
+    @GetMapping("/wards/defaults")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
+    @Operation(summary = "Xem trước việc nạp danh sách cấm bay mặc định")
+    public DefaultNoFlyPreview defaults() {
+        return service.defaultsPreview();
+    }
+
+    /** POST /v1/airspace/wards/defaults: cấm bay các đơn vị mặc định còn thiếu. */
+    @PostMapping("/wards/defaults")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
+    @Operation(summary = "Nạp danh sách cấm bay mặc định (không ghi đè dòng đã có)")
+    public WardBulkResult loadDefaults(JwtAuthenticationToken auth) {
+        return service.loadDefaults(UUID.fromString(auth.getName()));
     }
 
     /** GET /v1/airspace/at: phường/xã chứa một điểm (dùng khi đặt vị trí trạm). */
