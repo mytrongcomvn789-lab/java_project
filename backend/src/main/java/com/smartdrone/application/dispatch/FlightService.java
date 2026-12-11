@@ -54,10 +54,12 @@ public class FlightService {
     private final OrderDeliveryProgressService progress;
     private final DispatchProperties props;
     private final Clock clock;
+    private final DroneDispatchService dispatch;
 
     public FlightService(DroneAssignmentRepository assignments, OrderRepository orders, OrderPackageRepository packages,
             DroneRepository drones, StationRepository stations, StaffStationScope staffScope,
-            OrderDeliveryProgressService progress, DispatchProperties props, Clock clock) {
+            OrderDeliveryProgressService progress, DispatchProperties props, Clock clock, DroneDispatchService dispatch) {
+        this.dispatch = dispatch;
         this.assignments = assignments;
         this.orders = orders;
         this.packages = packages;
@@ -101,6 +103,8 @@ public class FlightService {
         var waiting = members.stream().filter(a -> a.getStatus() == AssignmentStatus.ASSIGNED).toList();
         if (waiting.isEmpty()) throw new ApiException(ErrorCode.REQUEST_ERROR, "Chuyến này không còn đơn nào chờ khởi hành");
         var byId = ordersOf(members);
+        var head = byId.get(waiting.getFirst().getOrderId());
+        if (head != null) dispatch.requireFlyable(head);
         String block = departBlock(waiting, byId, now);
         if (block != null) throw new ApiException(ErrorCode.REQUEST_ERROR, block);
         waiting.stream().map(a -> byId.get(a.getOrderId())).sorted(Comparator.comparing(Order::getCreatedAt))
@@ -159,6 +163,8 @@ public class FlightService {
                 return "Có đơn trong chuyến không còn ở trạng thái đang chuẩn bị; hãy chờ hệ thống xếp lại chuyến";
             }
         }
+        String banned = dispatch.blockedReason(byId.get(waiting.getFirst().getOrderId()));
+        if (banned != null) return banned;
         Instant departure = waiting.getFirst().getPlannedDepartureAt();
         if (departure.isAfter(now)) {
             long minutes = (Duration.between(now, departure).getSeconds() + 59) / 60;

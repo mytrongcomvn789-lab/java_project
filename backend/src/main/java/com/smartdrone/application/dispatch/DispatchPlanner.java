@@ -47,7 +47,12 @@ public final class DispatchPlanner {
 
     /** Drone có thể nhận việc. batteryNow là pin hiện tại; onCharger = đang cắm vào thiết bị sạc. */
     public record DroneCandidate(UUID droneId, String code, UUID stationId, Geo at, int batteryNow,
-                                 boolean onCharger) { }
+                                 boolean onCharger, Double repositionKm) {
+        /** repositionKm = độ dài đường bay né vùng cấm tới trạm gửi; null = tính theo đường chim bay. */
+        public DroneCandidate(UUID droneId, String code, UUID stationId, Geo at, int batteryNow, boolean onCharger) {
+            this(droneId, code, stationId, at, batteryNow, onCharger, null);
+        }
+    }
 
     /** Thiết bị sạc ở trạm đích. freeAt = lúc dự kiến nhận được drone (đã gồm khoảng đệm); reserved = đã có đơn khác đặt. */
     public record DestinationDevice(UUID id, String code, boolean maintenance, boolean reserved, Instant freeAt) { }
@@ -85,7 +90,8 @@ public final class DispatchPlanner {
                       boolean charging, boolean repositioning) { }
 
         Optional<Option> best = drones.stream().map(d -> {
-            double repKm = d.stationId().equals(pickupStationId) ? 0 : d.at().km(pickup);
+            double repKm = d.stationId().equals(pickupStationId) ? 0
+                    : d.repositionKm() != null ? d.repositionKm() : d.at().km(pickup);
             int needed = (int) Math.ceil((repKm + flightKm) * DRAIN_PERCENT_PER_KM) + RESERVE_PERCENT;
             if (needed > 100) return null;
             Instant ready = now;

@@ -64,7 +64,7 @@ public class OrderScheduleService {
         this.clock = clock;
     }
 
-    /** Vùng cấm bay (giai đoạn 1: chặn tuyến đi qua phường cấm bay). Không có bean thì không kiểm tra. */
+    /** Vùng cấm bay: chặn cặp trạm không bay được (kể cả khi đã tính đường vòng). Không có bean thì không kiểm tra. */
     private com.smartdrone.application.airspace.AirspaceService airspace;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)

@@ -40,9 +40,15 @@ public class StationSuggestionService {
     /** Danh sách trạm ACTIVE và không nằm trong phường cấm bay, gần nhất trước. lat/lon null thì sắp theo tên. */
     @Transactional(readOnly = true)
     public List<Candidate> nearest(Double lat, Double lon) {
-        List<Station> active = stations.findByStatus(StationStatus.ACTIVE);
-        var grounded = airspace == null ? java.util.Set.<UUID>of() : airspace.groundedStationIds();
-        return active.stream()
+        return nearest(lat, lon, grounded());
+    }
+
+    private java.util.Set<UUID> grounded() {
+        return airspace == null ? java.util.Set.of() : airspace.groundedStationIds();
+    }
+
+    private List<Candidate> nearest(Double lat, Double lon, java.util.Set<UUID> grounded) {
+        return stations.findByStatus(StationStatus.ACTIVE).stream()
                 .filter(s -> !grounded.contains(s.getId()))
                 .map(s -> new Candidate(s.getId(), s.getName(), s.getAddress(), distance(lat, lon, s)))
                 .sorted(Comparator
@@ -64,11 +70,12 @@ public class StationSuggestionService {
             throw new ApiException(ErrorCode.VALIDATION_ERROR,
                     "Trạm bạn chọn không tồn tại hoặc đang tạm ngừng, vui lòng chọn trạm khác");
         }
-        if (airspace != null && airspace.groundedStationIds().contains(pickupStationId)) {
+        var grounded = grounded();
+        if (grounded.contains(pickupStationId)) {
             throw new ApiException(ErrorCode.NO_FLY_ZONE,
                     "Trạm bạn chọn nằm trong vùng cấm bay, vui lòng chọn trạm khác");
         }
-        UUID dropoff = nearest(dropLat, dropLon).stream()
+        UUID dropoff = nearest(dropLat, dropLon, grounded).stream()
                 .map(Candidate::stationId).filter(id -> !id.equals(pickupStationId)).findFirst()
                 .orElseThrow(() -> new ApiException(ErrorCode.VALIDATION_ERROR,
                         "Hiện chưa đủ trạm đang hoạt động để nhận đơn, vui lòng thử lại sau"));

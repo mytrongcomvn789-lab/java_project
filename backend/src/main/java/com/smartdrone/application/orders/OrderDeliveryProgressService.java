@@ -101,6 +101,7 @@ public class OrderDeliveryProgressService {
                     "Không thể " + action + " khi đơn đang ở trạng thái " + order.getStatus());
         }
         DeliveryAttempt attempt = currentAttempt(order);
+        if (action == OrderAction.DISPATCH) droneDispatch.requireFlyable(order); // vùng cấm: không cho cất cánh
         var result = transitions.transition(order, new TransitionCommand(action, actor,
                 role, version, note, attempt.getId(), null));
         // Drone cất cánh khi đơn khởi hành, hạ cánh và cắm sạc khi đơn đến trạm nhận.

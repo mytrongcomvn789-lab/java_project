@@ -19,6 +19,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 import com.smartdrone.application.airspace.AirspaceService;
 import com.smartdrone.application.airspace.WardBoundaryCatalog;
+import com.smartdrone.application.airspace.dto.RoutePlan;
 import com.smartdrone.application.common.ApiException;
 import com.smartdrone.application.common.ErrorCode;
 import com.smartdrone.domain.entity.Station;
@@ -33,7 +34,7 @@ import com.smartdrone.application.auth.AccessTokenIssuer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/** Vùng cấm bay giai đoạn 1: bật/tắt theo phường, chặn trạm nằm trong và tuyến thẳng đi qua phường cấm bay. */
+/** Vùng cấm bay: bật/tắt theo phường, chặn trạm nằm trong và bay vòng tránh phường cấm bay. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
     "spring.datasource.url=jdbc:h2:mem:airspace;MODE=MSSQLServer;DB_CLOSE_DELAY=-1",
     "app.jwt.key=airspace-test-signing-key-longer-than-32-characters",
@@ -134,7 +135,9 @@ class AirspaceIntegrationTest {
         for (int i = 1; i < w.size(); i++) {
             assertFalse(saiGonWard.crossedBy(w.get(i - 1)[1], w.get(i - 1)[0], w.get(i)[1], w.get(i)[0]), "đoạn " + i);
         }
-        assertTrue(airspace.routeKm(tanDinh.getId(), xomChieu.getId()) > detour.route().straightKm());
+        var plan = airspace.plan(tanDinh.getId(), xomChieu.getId());
+        assertEquals(RoutePlan.Status.DETOUR, plan.status());
+        assertTrue(plan.km() > detour.route().straightKm());
 
         // Trạm nằm trong phường cấm: không cất/hạ cánh được.
         var grounded = airspace.check(saiGon.getId(), vinhHoi.getId());

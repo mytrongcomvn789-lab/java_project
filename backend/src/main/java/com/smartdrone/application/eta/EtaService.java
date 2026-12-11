@@ -9,6 +9,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 import com.smartdrone.application.ai.AiResult;
+import com.smartdrone.application.airspace.AirspaceService;
+import com.smartdrone.application.airspace.dto.RoutePlan;
 import com.smartdrone.application.ai.AiSource;
 import com.smartdrone.application.ai.AiUsage;
 import com.smartdrone.application.orders.OrderTrackingService;
@@ -41,11 +43,11 @@ public class EtaService {
         this.clock = clock;
     }
 
-    /** Đường bay né vùng cấm: có thì ETA tính theo độ dài đường vòng. Không có bean thì dùng đường chim bay. */
-    private com.smartdrone.application.airspace.AirspaceService airspace;
+    /** Đường bay né vùng cấm: ETA tính theo đường vòng, bị chặn thì không có ETA. */
+    private AirspaceService airspace;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    public void setAirspace(com.smartdrone.application.airspace.AirspaceService airspace) { this.airspace = airspace; }
+    public void setAirspace(AirspaceService airspace) { this.airspace = airspace; }
 
     /**
      * Ước tính giờ đến của đơn bằng công thức (khoảng cách, vận tốc, thời gian chờ trạm) theo trạng thái hiện tại;
@@ -68,17 +70,28 @@ public class EtaService {
             return wrap(r, now);
         }
         r.put("applicable", true);
+        RoutePlan route = flightPlan(t);
+        if (route != null && route.blocked()) { // không bay được thì không đoán theo đường chim bay
+            r.put("computed", false);
+            r.put("reason", "NO_FLY_ZONE");
+            r.put("blockedReason", route.reason());
+            r.putNull("etaAt");
+            r.putNull("etaMinutes");
+            return wrap(r, now);
+        }
+        // Chỉ đường vòng mới dùng độ dài đường bay (và ghi chú giới hạn tương ứng).
+        Double routeKm = route != null && route.status() == RoutePlan.Status.DETOUR ? route.km() : null;
         EtaEstimate e;
         if (t.status() == OrderStatus.IN_TRANSIT) {
             Instant departed = t.timeline().stream().filter(x -> x.toStatus() == OrderStatus.IN_TRANSIT)
                     .map(TrackingView.TimelineEntry::occurredAt).reduce((a, b) -> b).orElse(null);
             e = EtaCalculator.estimateInFlight(t.pickup().latitude(), t.pickup().longitude(),
-                    t.dropoff().latitude(), t.dropoff().longitude(), props.speedKmh(), departed, now, routeKm(t));
+                    t.dropoff().latitude(), t.dropoff().longitude(), props.speedKmh(), departed, now, routeKm);
         } else {
             Instant slotStart = t.attempt() == null ? null : t.attempt().slotStart();
             e = EtaCalculator.estimate(t.pickup().latitude(), t.pickup().longitude(),
                     t.dropoff().latitude(), t.dropoff().longitude(), props.speedKmh(),
-                    props.stationWaitMinutes(), slotStart, now, routeKm(t));
+                    props.stationWaitMinutes(), slotStart, now, routeKm);
         }
         if (!e.computed()) {
             r.put("computed", false);
@@ -105,13 +118,10 @@ public class EtaService {
         return new AiResult(result, null, false, false, AiSource.FORMULA, AiUsage.NONE, UUID.randomUUID(), now, null);
     }
 
-    /** Độ dài đường bay né vùng cấm giữa hai trạm của đơn; null nếu không tính được. */
-    private Double routeKm(TrackingView t) {
-        if (airspace == null || t.pickup() == null || t.dropoff() == null) return null;
-        try {
-            return airspace.routeKm(t.pickup().id(), t.dropoff().id());
-        } catch (RuntimeException e) {
-            return null; // tìm đường lỗi không được làm hỏng ETA: quay về đường chim bay
-        }
+    /** Đường bay giữa hai trạm của đơn; null nếu không có bean hoặc trạm chưa có tọa độ (EtaCalculator tự báo). */
+    private RoutePlan flightPlan(TrackingView t) {
+        if (airspace == null || t.pickup() == null || t.dropoff() == null
+                || t.pickup().latitude() == null || t.dropoff().latitude() == null) return null;
+        return airspace.plan(t.pickup().id(), t.dropoff().id());
     }
 }
