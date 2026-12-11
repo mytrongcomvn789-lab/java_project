@@ -23,6 +23,7 @@ import { useOrderRealtime } from "../../lib/useOrderRealtime";
 import { StatusPill, TrackSteps } from "../customer/CustomerUi";
 import "../customer/customer-pages.css";
 import DeliveryEvidencePanel from "./DeliveryEvidencePanel";
+import OrderIssuePanel, { hasDeliveryIssue } from "./OrderIssuePanel";
 import OrderSummaryPanel from "./OrderSummaryPanel";
 import PriceProposalPanel from "./PriceProposalPanel";
 
@@ -188,6 +189,11 @@ export default function CustomerOrderDetail({ id, initialNotice }: { id: string;
           </section>
 
           {order.status === "DELIVERED" && <DeliveryEvidencePanel orderId={order.id} />}
+
+          {hasDeliveryIssue(order.status) && (
+            <OrderIssuePanel key={`issue:${order.id}:${order.version}`} orderId={order.id}
+              status={order.status} version={order.version} />
+          )}
 
           <OrderSummaryPanel orderId={order.id} status={order.status} version={order.version}
             pickupAddress={order.pickup?.addressLine ?? null} />
