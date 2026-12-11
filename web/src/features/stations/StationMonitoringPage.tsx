@@ -1,4 +1,6 @@
 import { ChevronRight, RefreshCw, Search, X } from "lucide-react";
+import NoFlyBadge from "../../components/ui/NoFlyBadge";
+import { useNoFlyStations } from "../../lib/useNoFlyStations";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -71,6 +73,8 @@ export default function StationMonitoringPage() {
   const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+
+  const noFly = useNoFlyStations(updatedAt);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -192,6 +196,7 @@ export default function StationMonitoringPage() {
                       <span className="sm-name">
                         <strong>{r.name}</strong>
                         <small>{r.address ?? "Chưa có địa chỉ"}</small>
+                        <NoFlyBadge ward={noFly.byId.get(r.id)} />
                       </span>
                       <span className="sm-state">
                         <span className={`sm-pill ${r.status.toLowerCase()}`}>{STATUS_LABELS[r.status]}</span>

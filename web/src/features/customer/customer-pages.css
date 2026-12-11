@@ -734,3 +734,10 @@ body .rv-dialog .card.customer-panel button:not(.advice-btn) {
 .as-trial strong { font-size: var(--fs-md); color: var(--dark); margin-right: 4px; }
 .as-trial select { flex: 1 1 180px; max-width: 260px; border: 1px solid var(--border); padding: 0 10px; background: var(--surface); }
 .as-trial-result { flex-basis: 100%; font-size: var(--fs-sm); color: var(--dark); }
+
+/* trạm trong vùng cấm bay và chọn vị trí trạm */
+.nf-badge { justify-self: start; width: fit-content; }
+.st-picker-label { font-size: var(--fs-sm); font-weight: 600; color: var(--dark); }
+.st-picker { display: grid; gap: 6px; }
+.st-picker-map { height: 300px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
+.st-picker p { margin: 0; font-size: var(--fs-sm); }

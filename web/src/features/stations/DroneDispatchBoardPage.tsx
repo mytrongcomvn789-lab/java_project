@@ -1,4 +1,6 @@
 import { Info, Plane, RefreshCw, Search } from "lucide-react";
+import NoFlyBadge from "../../components/ui/NoFlyBadge";
+import { useNoFlyStations } from "../../lib/useNoFlyStations";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatMinutes } from "../../lib/formatDuration";
 import {
@@ -28,7 +30,7 @@ const FLEET_FILTERS: { value: FleetFilter; label: string }[] = [
 ];
 // Màu nhãn theo giai đoạn điều phối của đơn.
 const STAGE_TONE: Record<DispatchStage, string> = {
-  NONE: "wait", PLANNED: "wait", ASSIGNED: "going", IN_FLIGHT: "going", COMPLETED: "done", NO_DRONE: "bad", NO_CHARGER: "bad",
+  NONE: "wait", PLANNED: "wait", ASSIGNED: "going", IN_FLIGHT: "going", COMPLETED: "done", NO_DRONE: "bad", NO_CHARGER: "bad", NO_FLY_ZONE: "bad",
 };
 
 const clock = (iso: string | null) =>
@@ -110,6 +112,10 @@ export default function DroneDispatchBoardPage() {
   const needDrone = (board?.orders ?? []).filter((o) => !o.dispatch.assigned && o.dispatch.stage !== "IN_FLIGHT").length;
   const activeTab: Tab = tab ?? (flights.length ? "flights" : board?.orders.length ? "orders" : "fleet");
 
+  const noFly = useNoFlyStations(board);
+  // Nhãn cho các trạm bị cấm bay trong một dòng (tên trạm là duy nhất trên bảng).
+  const banned = (...names: string[]) => names.map((n) => <NoFlyBadge key={n} name={n} ward={noFly.byName.get(n)} />);
+
   // Drone đang làm đơn nào (trong phạm vi đơn tài khoản này xem được).
   const missionOf = useMemo(() => {
     const m = new Map<string, NonNullable<DispatchBoard["orders"]>[number]>();
@@ -188,6 +194,7 @@ export default function DroneDispatchBoardPage() {
                         <span className="dd-drone"><Plane size={16} aria-hidden="true" /><strong>{f.droneCode ?? "—"}</strong></span>
                         <span className="dd-main">
                           <strong>{f.pickupStationName} → {f.dropoffStationName}</strong>
+                          {banned(f.pickupStationName, f.dropoffStationName)}
                           <span className="dd-orders">
                             {f.orders.map((o) => (
                               <OrderViewLink key={o.orderId} orderId={o.orderId} className="order-view-link dd-chip">
@@ -241,6 +248,7 @@ export default function DroneDispatchBoardPage() {
                       <span className="dd-code"><OrderViewLink orderId={row.orderId} className="order-view-link order-id">#{row.orderId.slice(0, 8)}</OrderViewLink></span>
                       <span className="dd-main">
                         <strong>{row.pickupStationName} → {row.dropoffStationName}</strong>
+                        {banned(row.pickupStationName, row.dropoffStationName)}
                         <small>{d.message ?? extra}</small>
                       </span>
                       <span className="dd-main">
@@ -298,6 +306,7 @@ export default function DroneDispatchBoardPage() {
                         <div className="dd-tile-head"><strong>{d.code}</strong><span>{label}</span></div>
                         <div className={`dd-batt ${pct < 30 ? "low" : ""}`} aria-label={`Pin ${pct}%`}><span style={{ width: `${pct}%` }} /></div>
                         <small>{pct}% · {d.stationName ?? "Đang bay giữa các trạm"}</small>
+                        {d.stationName && <NoFlyBadge ward={noFly.byName.get(d.stationName)} />}
                         {mission && (
                           <OrderViewLink orderId={mission.orderId} className="order-view-link dd-mission">
                             #{mission.orderId.slice(0, 8).toUpperCase()} · {mission.pickupStationName} → {mission.dropoffStationName}
