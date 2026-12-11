@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import PageHeader from "../../components/ui/PageHeader";
 import AiSourceBadge from "../../components/ui/AiSourceBadge";
 import {
   aiService,
   describeAiError,
+  describeAiSource,
   isAiCanceled,
   type AiEnvelope,
   type AiErrorInfo,
@@ -98,6 +99,9 @@ const SendIcon = () => (
 export default function AssistantPage() {
   const { user, isDemo } = useAuth();
   const userId = user?.id;
+  // Mở từ nút "Hỏi trợ lý AI" của một đơn (/assistant?orderId=...): vào thẳng chế độ hỏi về đơn đó.
+  const [searchParams] = useSearchParams();
+  const linkedOrderId = searchParams.get("orderId") ?? "";
   const [orders, setOrders] = useState<OrderSummary[]>([]);
   const [ordersError, setOrdersError] = useState("");
   const [mode, setMode] = useState<Mode>("general");
@@ -143,11 +147,11 @@ export default function AssistantPage() {
   useEffect(() => {
     resetConversation();
     setOrders([]);
-    setOrderId("");
-    setMode("general");
+    setOrderId(linkedOrderId);
+    setMode(linkedOrderId ? "order" : "general");
     setDraft("");
     setHistory(userId ? loadHistory(userId) : []);
-  }, [userId, resetConversation]);
+  }, [userId, linkedOrderId, resetConversation]);
 
   useEffect(() => {
     if (isDemo || !userId) return;
@@ -399,6 +403,8 @@ export default function AssistantPage() {
                 disabled={pending}
               >
                 <option value="">Chọn một đơn…</option>
+                {/* Đơn mở từ liên kết có thể không nằm trong 50 đơn đầu (hoặc danh sách chưa tải xong). */}
+                {orderId && !selectedOrder && <option value={orderId}>{orderId.slice(0, 8)}…</option>}
                 {orders.map((o) => (
                   <option key={o.id} value={o.id}>
                     {orderLabel(o)}
@@ -447,7 +453,14 @@ export default function AssistantPage() {
                   <div className="assistant-text">{t.text}</div>
                   {t.envelope && (
                     <div className="assistant-meta">
-                      <AiSourceBadge envelope={t.envelope} />
+                      {/* Chỉ nhắc khi hỏi lạc đề; câu trả lời giả lập hoặc dự phòng (không phải AI) vẫn luôn được ghi rõ. */}
+                      {describeAiSource(t.envelope).tone !== "ai" ? (
+                        <AiSourceBadge envelope={t.envelope} />
+                      ) : t.envelope.result?.offTopic ? (
+                        <span className="ai-source ai-source-fallback">
+                          <small>Câu hỏi có vẻ không liên quan đến đơn hàng, câu trả lời có thể không chính xác.</small>
+                        </span>
+                      ) : null}
                       {t.envelope.result && t.envelope.result.sources.length > 0 && (
                         <details>
                           <summary>Quy tắc hệ thống được cung cấp cho trợ lý</summary>

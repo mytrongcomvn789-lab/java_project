@@ -239,7 +239,7 @@ export default function CustomerOrderDetail({ id, initialNotice }: { id: string;
             {order.status === "AWAITING_PICKUP" && (
               <ReceiveActions order={order} onChanged={(message) => { setNotice(message); load(); }} />
             )}
-            <Link className="ch-btn ghost" to="/assistant"><Bot size={15} aria-hidden="true" /> Hỏi trợ lý AI về đơn này</Link>
+            <Link className="ch-btn ghost" to={`/assistant?orderId=${order.id}`}><Bot size={15} aria-hidden="true" /> Hỏi trợ lý AI về đơn này</Link>
           </section>
 
         </aside>

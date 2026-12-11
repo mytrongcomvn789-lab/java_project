@@ -265,7 +265,7 @@ function ActiveOrder({ orderId, onChanged }: { orderId: string; onChanged: () =>
             ) : order.status === "PENDING" ? (
               <Link className="ch-btn ghost" to={`/deliveries/${order.id}/edit`}><PencilLine size={15} aria-hidden="true" /> Sửa đơn</Link>
             ) : (
-              <Link className="ch-btn ghost" to="/assistant"><Bot size={15} aria-hidden="true" /> Hỏi trợ lý AI</Link>
+              <Link className="ch-btn ghost" to={`/assistant?orderId=${order.id}`}><Bot size={15} aria-hidden="true" /> Hỏi trợ lý AI</Link>
             )}
           </div>
         </div>
