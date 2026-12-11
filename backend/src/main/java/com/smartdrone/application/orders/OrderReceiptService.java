@@ -40,6 +40,12 @@ public class OrderReceiptService {
         this.packages = packages; this.history = history; this.stations = stations; this.transitions = transitions;
     }
 
+    /** Vùng cấm bay: không nhận kiện cho cặp trạm không bay được. Không có bean thì không kiểm tra. */
+    private com.smartdrone.application.airspace.AirspaceService airspace;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAirspace(com.smartdrone.application.airspace.AirspaceService airspace) { this.airspace = airspace; }
+
     /** Điều kiện lọc đơn có trạm gửi thuộc trạm được phân công của nhân viên. */
     private Specification<Order> pickupScope(UUID actor) {
         var ids = stations.stationIdsFor(actor, RoleName.STATION_OPERATOR);
@@ -100,6 +106,12 @@ public class OrderReceiptService {
                 .orElseThrow(() -> new ApiException(ErrorCode.VALIDATION_ERROR, "Đơn chưa có kiện hàng"));
         if (!pkg.getId().equals(request.packageId()))
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "Kiện hàng không khớp với đơn");
+        // Lệnh cấm bay có thể bật sau khi lên lịch: nhận kiện lúc này chỉ làm kiện kẹt lại trạm.
+        if (airspace != null) {
+            var route = airspace.check(order.getPickupStationId(), order.getDropoffStationId());
+            if (!route.allowed()) throw new ApiException(ErrorCode.NO_FLY_ZONE,
+                    "Chưa thể nhận kiện: " + route.reason() + ". Hãy báo điều phối viên đổi trạm cho đơn.");
+        }
         String note = request.note() == null || request.note().isBlank() ? null : request.note().strip();
         // Shared workflow atomically updates @Version and records actor/time/note/attempt.
         // Repeated/concurrent requests cannot add a second RECEIVE for this order version.
