@@ -267,7 +267,7 @@ class NotificationIntegrationTest {
     }
 
     @Test
-    void staffAndWildcardChannelsAreForbiddenAndRestIsCustomerOnly() throws Exception {
+    void othersChannelsAndWildcardsAreForbiddenAndManagersHaveNoInbox() throws Exception {
         Actor customer = actor(RoleName.CUSTOMER);
         Actor dispatcherUser = actor(RoleName.DISPATCHER);
 
@@ -281,7 +281,9 @@ class NotificationIntegrationTest {
         wildcard.subscribe("/topic/notifications/+");
         assertRejectedWith(wildcard, "FORBIDDEN");
 
-        assertEquals(403, rest("GET", "/notifications", dispatcherUser.token(), null).statusCode());
+        // Điều phối viên có hộp thông báo riêng (cảnh báo cấm bay) nhưng không thấy thông báo của khách.
+        assertEquals(0, getJson("/notifications", dispatcherUser.token()).get("total").asInt());
+        assertEquals(403, rest("GET", "/notifications", actor(RoleName.LOGISTICS_MANAGER).token(), null).statusCode());
         assertEquals(401, rest("GET", "/notifications", null, null).statusCode());
     }
 

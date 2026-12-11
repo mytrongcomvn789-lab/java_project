@@ -203,7 +203,7 @@ export default function MainLayout() {
           </nav>
 
           <div className="header-actions">
-            {user.role === "CUSTOMER" && !isDemo && (
+            {["CUSTOMER", "DISPATCHER", "STATION_OPERATOR"].includes(user.role) && !isDemo && (
               <NotificationBell userId={user.id} />
             )}
             <Link className="user" to="/profile" title={`Hồ sơ của tôi · ${user.email}`}>

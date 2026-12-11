@@ -6,6 +6,7 @@ import { useAiTask } from "../../lib/useAiTask";
 const when = (v: string) => new Date(v).toLocaleString("vi-VN");
 
 const REASONS: Record<string, string> = {
+  NO_FLY_ZONE: "Không có đường bay hợp lệ do vùng cấm bay nên chưa ước tính được.",
   STATUS_NOT_APPLICABLE: "Trạng thái hiện tại của đơn không áp dụng ước tính thời gian giao.",
   COORDINATES_MISSING: "Chưa có toạ độ trạm nên chưa ước tính được.",
   SPEED_INVALID: "Cấu hình ước tính chưa hợp lệ nên chưa ước tính được.",
@@ -13,6 +14,7 @@ const REASONS: Record<string, string> = {
 };
 
 const LIMITATIONS: Record<string, string> = {
+  ROUTE_AVOIDS_NO_FLY_ZONES: "Tính theo đường bay vòng tránh vùng cấm.",
   STRAIGHT_LINE_DISTANCE: "Dùng khoảng cách đường chim bay, không tính đường bay thực tế.",
   CONSTANT_SPEED_UNCALIBRATED: "Vận tốc là giả định cố định, chưa hiệu chuẩn.",
   CONSTANT_STATION_WAIT: "Thời gian chờ tại trạm là giá trị cố định.",
@@ -23,7 +25,7 @@ const LIMITATIONS: Record<string, string> = {
 
 function EtaBody({ eta }: { eta: EtaResult }) {
   if (!eta.applicable || !eta.computed) {
-    return <p>{REASONS[eta.reason ?? ""] ?? "Chưa ước tính được thời gian giao."}</p>;
+    return <p>{REASONS[eta.reason ?? ""] ?? "Chưa ước tính được thời gian giao."}{eta.blockedReason ? ` (${eta.blockedReason})` : ""}</p>;
   }
   return (
     <>

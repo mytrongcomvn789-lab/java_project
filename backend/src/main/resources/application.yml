@@ -90,6 +90,12 @@ app:
     otp-digits: 6
 
 smartdrone:
+  airspace:
+    # Khoảng đệm quanh vùng cấm và mức đơn giản hóa ranh giới khi tìm đường (mét).
+    buffer-meters: 150
+    simplify-meters: 40
+    # Đường vòng dài hơn ngần này lần đường thẳng thì coi như không bay được.
+    max-detour-ratio: 1.6
   ai: # 7.1: AI Service. Mọi giá trị hạn mức là ƯỚC LƯỢNG thấp hơn gói miễn phí Gemini; đối chiếu trang rate limit trong AI Studio.
     # AUTO: có key -> Gemini; không key -> Mock (chỉ profile dev/test/h2/demo) hoặc Disabled.
     # OLLAMA: AI chạy cục bộ, không cần khóa; đặt SMARTDRONE_AI_PROVIDER=OLLAMA trong .env (xem docs/08-deployment/ai-configuration.md).

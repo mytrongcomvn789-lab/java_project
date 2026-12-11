@@ -21,6 +21,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.smartdrone.application.admin.AuditService;
+import com.smartdrone.application.airspace.AirspaceService;
+import com.smartdrone.application.airspace.dto.RoutePlan;
 import com.smartdrone.application.charging.ChargingRules;
 import com.smartdrone.application.common.ApiException;
 import com.smartdrone.application.common.ErrorCode;
@@ -147,6 +149,7 @@ public class DroneDispatchService {
             throw new ApiException(ErrorCode.REQUEST_ERROR, "Chỉ điều phối drone cho đơn đã nhận kiện tại trạm gửi");
         }
         Instant now = Instant.now(clock);
+        requireFlyable(order);
         // Điều phối thủ công là đơn gấp: đi ngay, không chờ ghép (vẫn ghép được với đơn cùng tuyến đang có sẵn).
         dispatchRoute(order.getPickupStationId(), order.getDropoffStationId(), now, Set.of(order.getId()));
         Optional<DroneAssignment> saved = assignments.findFirstByOrderIdAndStatusIn(order.getId(), ACTIVE);
@@ -175,6 +178,11 @@ public class DroneDispatchService {
         if (assignment.isEmpty()) return;
         Instant now = Instant.now(clock);
         var a = assignment.get();
+        // Vùng cấm có thể đã đổi từ lúc phân công: lưu đúng đường bay lúc cất cánh.
+        if (airspace != null) {
+            var route = airspace.plan(order.getPickupStationId(), order.getDropoffStationId());
+            if (!route.blocked()) a.route(route.waypoints(), route.km());
+        }
         var drone = drones.findById(a.getDroneId()).orElse(null);
         if (drone == null) return;
         if (drone.getStatus() == DroneStatus.IN_FLIGHT) { // đơn ghép cùng chuyến: drone đã cất cánh cùng đơn trước
@@ -319,8 +327,9 @@ public class DroneDispatchService {
         Order head = flight.getFirst();
         Set<UUID> except = flight.stream().map(o -> existing.get(o.getId())).filter(java.util.Objects::nonNull)
                 .map(DroneAssignment::getId).collect(Collectors.toSet());
-        Plan plan = computePlan(head, now, except);
-        if (plan == null || !plan.assignable()) {
+        Computed computed = computePlan(head, now, except);
+        Plan plan = computed == null ? null : computed.plan();
+        if (plan == null || !plan.assignable()) { // gồm cả trường hợp vùng cấm: không giao drone
             flight.forEach(o -> { var a = existing.get(o.getId()); if (a != null) a.cancel(now); });
             return;
         }
@@ -334,6 +343,7 @@ public class DroneDispatchService {
                     plan.flightKm(), plan.consumptionPercent(), plan.batteryAtDeparture(), plan.departureAt(),
                     plan.arrivalAt(), plan.waitMinutes(), plan.waitReason(), now);
             a.joinFlight(flightId);
+            if (computed.route() != null) a.route(computed.route().waypoints(), computed.route().km());
             assignments.save(a);
         }
     }
@@ -349,14 +359,30 @@ public class DroneDispatchService {
         return weights.getOrDefault(orderId, props.maxPayloadGrams());
     }
 
-    /** Đường bay né vùng cấm: có thì thời gian bay và pin tính theo đường vòng. Không có bean thì dùng đường chim bay. */
-    private com.smartdrone.application.airspace.AirspaceService airspace;
+    /** Đường bay né vùng cấm: thời gian bay và pin tính theo đường vòng, bị chặn thì không giao drone. */
+    private AirspaceService airspace;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    public void setAirspace(com.smartdrone.application.airspace.AirspaceService airspace) { this.airspace = airspace; }
+    public void setAirspace(AirspaceService airspace) { this.airspace = airspace; }
+
+    /** Lý do đơn không bay được (vùng cấm, trạm chưa có tọa độ); null nếu bay được hoặc hệ thống chưa dùng drone. */
+    String blockedReason(Order order) {
+        if (airspace == null || drones.count() == 0) return null;
+        var route = airspace.plan(order.getPickupStationId(), order.getDropoffStationId());
+        return route.blocked() ? route.reason() : null;
+    }
+
+    /** Ném NO_FLY_ZONE nếu không được giao drone cho đơn này (đơn giữ nguyên, nhân viên đổi trạm). */
+    public void requireFlyable(Order order) {
+        String reason = blockedReason(order);
+        if (reason != null) throw new ApiException(ErrorCode.NO_FLY_ZONE, reason);
+    }
+
+    /** Kế hoạch dự kiến; plan = null khi bị chặn (blocked nói lý do). route = đường bay trạm gửi → trạm nhận. */
+    private record Computed(Plan plan, String blocked, RoutePlan route) { }
 
     /** null nếu trạm chưa có tọa độ hợp lệ (không tính được khoảng cách). exceptAssignments: kế hoạch của chính chuyến này không chiếm chỗ. */
-    private Plan computePlan(Order order, Instant now, Set<UUID> exceptAssignments) {
+    private Computed computePlan(Order order, Instant now, Set<UUID> exceptAssignments) {
         var byId = stations.findAllById(java.util.Set.of(order.getPickupStationId(), order.getDropoffStationId())).stream()
                 .collect(Collectors.toMap(Station::getId, Function.identity()));
         Station pickup = byId.get(order.getPickupStationId());
@@ -365,6 +391,9 @@ public class DroneDispatchService {
                 || !GeoDistance.isValid(dropoff.getLatitude(), dropoff.getLongitude())) {
             return null;
         }
+        RoutePlan route = airspace == null ? null
+                : airspace.plan(order.getPickupStationId(), order.getDropoffStationId());
+        if (route != null && route.blocked()) return new Computed(null, route.reason(), route);
         var active = assignments.findByStatusIn(ACTIVE).stream()
                 .filter(a -> !exceptAssignments.contains(a.getId())).toList();
         Set<UUID> busyDrones = active.stream().map(DroneAssignment::getDroneId).collect(Collectors.toSet());
@@ -374,25 +403,28 @@ public class DroneDispatchService {
         var geo = stations.findAll().stream().filter(s -> GeoDistance.isValid(s.getLatitude(), s.getLongitude()))
                 .collect(Collectors.toMap(Station::getId, s -> new Geo(s.getLatitude(), s.getLongitude())));
         var candidates = new ArrayList<DroneCandidate>();
+        var legs = new HashMap<UUID, RoutePlan>(); // đường bay từ trạm của drone tới trạm gửi
         for (Drone d : drones.findAll()) {
             if (busyDrones.contains(d.getId()) || d.getStationId() == null || geo.get(d.getStationId()) == null) continue;
             if (d.getStatus() != DroneStatus.IDLE && d.getStatus() != DroneStatus.CHARGING) continue;
             boolean onCharger = d.getStatus() == DroneStatus.CHARGING;
+            Double repositionKm = null;
+            if (airspace != null && !d.getStationId().equals(order.getPickupStationId())) {
+                var leg = legs.computeIfAbsent(d.getStationId(), id -> airspace.plan(id, order.getPickupStationId()));
+                if (leg.blocked()) continue; // không có đường tới trạm gửi: không phải ứng viên
+                repositionKm = leg.km();
+            }
             candidates.add(new DroneCandidate(d.getId(), d.getCode(), d.getStationId(), geo.get(d.getStationId()),
-                    currentBattery(d, now), onCharger));
+                    currentBattery(d, now), onCharger, repositionKm));
         }
         var destination = new ArrayList<DestinationDevice>();
         for (ChargingDevice c : devices.findByStationIdOrderByCode(order.getDropoffStationId())) {
             destination.add(new DestinationDevice(c.getId(), c.getCode(), c.isMaintenance(),
                     reservedChargers.contains(c.getId()), freeAt(c, now)));
         }
-        Double routeKm = null; // đường bay né vùng cấm; lỗi hoặc không có thì dùng đường chim bay
-        if (airspace != null) {
-            try { routeKm = airspace.routeKm(order.getPickupStationId(), order.getDropoffStationId()); }
-            catch (RuntimeException ignored) { }
-        }
-        return DispatchPlanner.plan(order.getPickupStationId(), geo.get(order.getPickupStationId()),
-                geo.get(order.getDropoffStationId()), candidates, destination, now, eta.speedKmh(), routeKm);
+        return new Computed(DispatchPlanner.plan(order.getPickupStationId(), geo.get(order.getPickupStationId()),
+                geo.get(order.getDropoffStationId()), candidates, destination, now, eta.speedKmh(),
+                route == null ? null : route.km()), null, route);
     }
 
     /** Lúc dự kiến thiết bị nhận được drone khác (đã gồm khoảng đệm). Trống: ngay bây giờ. */
@@ -443,6 +475,8 @@ public class DroneDispatchService {
                 EnumSet.of(AssignmentStatus.ASSIGNED, AssignmentStatus.IN_FLIGHT, AssignmentStatus.COMPLETED));
         if (existing.isPresent()) {
             var a = existing.get();
+            String banned = a.getStatus() == AssignmentStatus.ASSIGNED ? blockedReason(order) : null;
+            if (banned != null) return noFly(order, now, banned);
             String drone = staff ? drones.findById(a.getDroneId()).map(Drone::getCode).orElse(null) : null;
             String charger = staff && a.getReservedChargerId() != null
                     ? devices.findById(a.getReservedChargerId()).map(ChargingDevice::getCode).orElse(null) : null;
@@ -461,7 +495,9 @@ public class DroneDispatchService {
                     null, null, SOURCE, now, null, null, null);
         }
         // Chưa phân công: xem trước để biết dự kiến (không lưu gì).
-        Plan plan = drones.count() == 0 ? null : computePlan(order, now, Set.of());
+        Computed computed = drones.count() == 0 ? null : computePlan(order, now, Set.of());
+        if (computed != null && computed.blocked() != null) return noFly(order, now, computed.blocked());
+        Plan plan = computed == null ? null : computed.plan();
         if (plan == null) {
             return new DispatchView(order.getId(), status, "NONE", false, null, null,
                     drones.count() == 0 ? "Hệ thống chưa có drone." : "Trạm chưa có tọa độ để tính điều phối.",
@@ -483,6 +519,12 @@ public class DroneDispatchService {
                 staff ? plan.drone().code() : null,
                 staff ? names.get(plan.drone().stationId()) : null, staff ? plan.repositionKm() : null,
                 staff ? plan.chargerCode() : null, SOURCE, now, null, null, staff ? props.maxPayloadGrams() : null);
+    }
+
+    /** Đơn không được giao drone vì vùng cấm bay hoặc trạm thiếu tọa độ. */
+    private static DispatchView noFly(Order order, Instant now, String reason) {
+        return new DispatchView(order.getId(), order.getStatus().name(), "NO_FLY_ZONE", false, null, "NO_FLY_ZONE",
+                reason, null, null, null, null, null, null, SOURCE, now, null, null, null);
     }
 
     private record Batch(int orders, int grams) { }

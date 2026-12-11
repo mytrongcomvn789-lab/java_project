@@ -47,6 +47,18 @@ class DispatchPlannerTest {
     }
 
     @Test
+    void repositionFollowsTheDetourForBatteryAndDistance() {
+        var near = drone("DR-NEAR", C, GC, 60, false); // đủ pin nếu bay thẳng
+        var detoured = new DroneCandidate(near.droneId(), near.code(), C, GC, 60, false, 15.0);
+        var devices = List.of(freeDevice("B-01"));
+        assertEquals(Outcome.NO_DRONE, plan(List.of(detoured), devices).outcome(), "đường vòng tốn thêm pin");
+        assertTrue(plan(List.of(near), devices).assignable());
+
+        var full = new DroneCandidate(near.droneId(), near.code(), C, GC, 100, false, 15.0);
+        assertEquals(15.0, plan(List.of(full), devices).repositionKm());
+    }
+
+    @Test
     void prefersDroneAtPickupOverNearbyStation() {
         var local = drone("DR-LOCAL", A, GA, 80, false);
         var near = drone("DR-NEAR", C, GC, 100, false);

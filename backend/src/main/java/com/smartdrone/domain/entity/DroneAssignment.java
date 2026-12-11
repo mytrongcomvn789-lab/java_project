@@ -1,7 +1,11 @@
 package com.smartdrone.domain.entity;
 
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import com.smartdrone.domain.enums.AssignmentStatus;
 
@@ -63,6 +67,10 @@ public class DroneAssignment {
     @Column(name = "flight_km", nullable = false)
     private double flightKm;
 
+    /** Đường bay đã điều phối, dạng "kinhđộ,vĩđộ;kinhđộ,vĩđộ"; null ở dữ liệu cũ. */
+    @Column(name = "route_waypoints", length = 8000)
+    private String routeWaypoints;
+
     /** Mức pin tiêu hao ước tính cho cả chặng (tới trạm gửi + giao). */
     @Column(name = "consumption_percent", nullable = false)
     private int consumptionPercent;
@@ -119,6 +127,21 @@ public class DroneAssignment {
         this.waitMinutes = waitMinutes;
         this.waitReason = waitReason;
         this.updatedAt = now;
+    }
+
+    /** Lưu đường bay (các điểm [kinh độ, vĩ độ]) và độ dài của nó. Đường quá dài để lưu thì bỏ qua các điểm. */
+    public void route(List<double[]> waypoints, double km) {
+        String encoded = waypoints.stream()
+                .map(p -> String.format(Locale.ROOT, "%.6f,%.6f", p[0], p[1])).collect(Collectors.joining(";"));
+        this.routeWaypoints = encoded.isEmpty() || encoded.length() > 8000 ? null : encoded;
+        this.flightKm = km;
+    }
+
+    /** Các điểm [kinh độ, vĩ độ] của đường bay đã lưu; rỗng nếu chưa có. */
+    public List<double[]> routePoints() {
+        if (routeWaypoints == null || routeWaypoints.isBlank()) return List.of();
+        return Arrays.stream(routeWaypoints.split(";")).map(pair -> pair.split(","))
+                .map(f -> new double[] {Double.parseDouble(f[0]), Double.parseDouble(f[1])}).toList();
     }
 
     /** Gắn phân công vào một chuyến bay (các đơn cùng chuyến có chung flightId). */

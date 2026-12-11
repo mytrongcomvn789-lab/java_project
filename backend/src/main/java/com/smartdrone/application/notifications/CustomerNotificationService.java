@@ -21,7 +21,7 @@ import com.smartdrone.infrastructure.persistence.CustomerNotificationRepository;
 
 /** Đọc/đánh dấu đã đọc. Mọi truy vấn đều gắn userId của người gọi, không có cách xem thông báo của người khác. */
 @Service
-@PreAuthorize("hasRole('CUSTOMER')")
+@PreAuthorize("hasAnyRole('CUSTOMER','DISPATCHER','STATION_OPERATOR')")
 public class CustomerNotificationService {
     private static final int MAX_PAGE_SIZE = 50;
 

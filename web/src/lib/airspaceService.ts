@@ -16,6 +16,26 @@ export interface WardRestriction {
   note: string | null;
   updatedAt: string | null;
   stations: string[]; // tên các trạm nằm trong phường
+  orderCount: number; // đơn chưa kết thúc dùng các trạm đó
+  affectedOrders: AffectedOrder[]; // chỉ có sau khi vừa bật cấm
+}
+
+export interface AffectedOrder {
+  orderId: string;
+  status: string;
+  statusLabel: string;
+  pickupStationId: string;
+  pickupStationName: string;
+  dropoffStationId: string;
+  dropoffStationName: string;
+  reason: string;
+}
+
+/** Phường/xã chứa một điểm; null nếu ngoài ranh giới đã biết. */
+export interface WardAt {
+  code: string | null;
+  name: string | null;
+  noFly: boolean;
 }
 
 /** Đường bay giữa hai điểm: waypoints [kinh độ, vĩ độ]; detour = phải bay vòng tránh vùng cấm. */
@@ -26,6 +46,8 @@ export interface FlightRoute {
   distanceKm: number;
   straightKm: number;
   detour: boolean;
+  status: "DIRECT" | "DETOUR" | "BLOCKED";
+  minutes: number;
 }
 
 export interface AirspaceCheck {
@@ -50,6 +72,9 @@ export function toFeatureCollection(zones: NoFlyZone[], props?: (z: NoFlyZone) =
   };
 }
 
+// Cấm nhiều phường cùng lúc phải tính lại đường bay cho mọi đơn đang xử lý: chờ lâu hơn mặc định.
+const SLOW = { timeout: 120_000 };
+
 export const airspaceService = {
   noFlyZones: (): Promise<NoFlyZone[]> => {
     zonesOnce ??= apiClient
@@ -68,6 +93,21 @@ export const airspaceService = {
   wards: async () => (await apiClient.get<WardRestriction[]>("/v1/airspace/wards")).data,
   setWard: async (code: string, noFly: boolean, note: string) =>
     (await apiClient.put<WardRestriction>(`/v1/airspace/wards/${code}`, { noFly, note: note.trim() || null })).data,
+  setWards: async (codes: string[], noFly: boolean, note: string) =>
+    (await apiClient.put<{ wards: WardRestriction[]; affectedOrders: AffectedOrder[] }>("/v1/airspace/wards",
+      { codes, noFly, note: note.trim() || null }, SLOW)).data,
+  impact: async (codes: string[]) =>
+    (await apiClient.post<AffectedOrder[]>("/v1/airspace/wards/impact", { codes, noFly: true }, SLOW)).data,
+  defaultsPreview: async () =>
+    (await apiClient.get<{ toAdd: { code: string; name: string }[]; total: number; kept: number }>(
+      "/v1/airspace/wards/defaults")).data,
+  loadDefaults: async () =>
+    (await apiClient.post<{ wards: WardRestriction[]; affectedOrders: AffectedOrder[] }>(
+      "/v1/airspace/wards/defaults", undefined, SLOW)).data,
+  at: async (lat: number, lng: number) =>
+    (await apiClient.get<WardAt>("/v1/airspace/at", { params: { lat, lng } })).data,
+  /** Biên khoảng đệm an toàn quanh vùng cấm, mỗi vòng là danh sách [kinh độ, vĩ độ]. */
+  buffer: async () => (await apiClient.get<[number, number][][]>("/v1/airspace/buffer")).data,
   route: async (fromLat: number, fromLng: number, toLat: number, toLng: number) =>
     (await apiClient.get<FlightRoute>("/v1/airspace/route", { params: { fromLat, fromLng, toLat, toLng } })).data,
   check: async (pickupStationId: string, dropoffStationId: string) =>

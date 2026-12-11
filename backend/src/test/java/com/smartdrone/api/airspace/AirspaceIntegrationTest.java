@@ -7,6 +7,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.UUID;
 
 import org.junit.jupiter.api.AfterEach;
@@ -19,9 +20,22 @@ import org.springframework.test.context.ActiveProfiles;
 
 import com.smartdrone.application.airspace.AirspaceService;
 import com.smartdrone.application.airspace.WardBoundaryCatalog;
+import com.smartdrone.application.airspace.dto.RoutePlan;
 import com.smartdrone.application.common.ApiException;
 import com.smartdrone.application.common.ErrorCode;
+import com.smartdrone.domain.entity.ChargingDevice;
+import com.smartdrone.domain.entity.Drone;
+import com.smartdrone.domain.entity.Order;
+import com.smartdrone.domain.entity.RecipientSnapshot;
+import com.smartdrone.domain.entity.StaffStationAssignment;
 import com.smartdrone.domain.entity.Station;
+import com.smartdrone.domain.enums.DroneStatus;
+import com.smartdrone.domain.enums.OrderStatus;
+import com.smartdrone.infrastructure.persistence.ChargingDeviceRepository;
+import com.smartdrone.infrastructure.persistence.DroneAssignmentRepository;
+import com.smartdrone.infrastructure.persistence.DroneRepository;
+import com.smartdrone.infrastructure.persistence.OrderRepository;
+import com.smartdrone.infrastructure.persistence.StaffStationAssignmentRepository;
 import com.smartdrone.domain.entity.User;
 import com.smartdrone.domain.enums.RoleName;
 import com.smartdrone.infrastructure.persistence.RoleRepository;
@@ -33,7 +47,7 @@ import com.smartdrone.application.auth.AccessTokenIssuer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/** Vùng cấm bay giai đoạn 1: bật/tắt theo phường, chặn trạm nằm trong và tuyến thẳng đi qua phường cấm bay. */
+/** Vùng cấm bay: bật/tắt theo phường, chặn trạm nằm trong và bay vòng tránh phường cấm bay. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
     "spring.datasource.url=jdbc:h2:mem:airspace;MODE=MSSQLServer;DB_CLOSE_DELAY=-1",
     "app.jwt.key=airspace-test-signing-key-longer-than-32-characters",
@@ -54,11 +68,22 @@ class AirspaceIntegrationTest {
     @Autowired AirspaceService airspace;
     @Autowired AccessTokenIssuer tokens;
 
+    @Autowired StaffStationAssignmentRepository staff;
+    @Autowired OrderRepository orders;
+    @Autowired DroneRepository drones;
+    @Autowired ChargingDeviceRepository devices;
+    @Autowired DroneAssignmentRepository assignments;
+
     // Tọa độ trạm phường thật (seed/hcm-ward-stations.csv).
     Station tanDinh, xomChieu, benThanh, vinhHoi, saiGon;
 
     @BeforeEach void setup() {
         restrictions.deleteAll();
+        assignments.deleteAll();
+        devices.deleteAll();
+        drones.deleteAll();
+        orders.deleteAll();
+        staff.deleteAll();
         tanDinh = station("Trạm Tân Định QA", 10.790563, 106.69446);
         xomChieu = station("Trạm Xóm Chiếu QA", 10.760195, 106.712091);
         benThanh = station("Trạm Bến Thành QA", 10.770381, 106.695107);
@@ -84,6 +109,108 @@ class AirspaceIntegrationTest {
                 .header("Authorization", "Bearer " + token)
                 .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
         return http.send(req.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test void aStationCannotBeCreatedOrMovedIntoANoFlyZone() throws Exception {
+        String manager = token(RoleName.LOGISTICS_MANAGER);
+        call("PUT", "/v1/airspace/wards/" + SAI_GON, manager, "{\"noFly\":true}");
+        String inside = "{\"name\":\"Trạm A\",\"address\":\"1 Lê Lợi\",\"capacity\":4,\"latitude\":10.779197,\"longitude\":106.699928}";
+        var refused = call("POST", "/v1/stations", manager, inside);
+        assertEquals(422, refused.statusCode(), refused.body());
+        assertEquals("NO_FLY_ZONE", JSON.readTree(refused.body()).get("code").asString());
+        assertTrue(refused.body().contains("Phường Sài Gòn"), refused.body());
+
+        var moved = call("PUT", "/v1/stations/" + tanDinh.getId(), manager, inside);
+        assertEquals(422, moved.statusCode(), moved.body());
+
+        // Trạm đã nằm sẵn trong vùng cấm vẫn sửa được tên, và được đánh dấu.
+        var renamed = call("PUT", "/v1/stations/" + saiGon.getId(), manager,
+                inside.replace("Trạm A", "Trạm Sài Gòn mới " + UUID.randomUUID()));
+        assertEquals(200, renamed.statusCode(), renamed.body());
+        assertTrue(JSON.readTree(renamed.body()).get("inNoFlyZone").asBoolean());
+        assertEquals("Phường Sài Gòn", JSON.readTree(renamed.body()).get("noFlyWard").asString());
+    }
+
+    @Test void banningAWardReportsOpenOrdersAndStopsDroneDispatch() throws Exception {
+        var operatorUser = user(RoleName.STATION_OPERATOR);
+        staff.saveAndFlush(new StaffStationAssignment(operatorUser, tanDinh, Instant.now()));
+        staff.saveAndFlush(new StaffStationAssignment(operatorUser, saiGon, Instant.now()));
+        String operator = tokens.issue(operatorUser);
+        var customer = user(RoleName.CUSTOMER);
+        drones.save(new Drone("DR-AIR-" + UUID.randomUUID().toString().substring(0, 8), 100, DroneStatus.IDLE, tanDinh.getId()));
+        var charger = new ChargingDevice(xomChieu.getId(), "A-01");
+        charger.heartbeat(Instant.now());
+        devices.saveAndFlush(charger);
+        var around = order(customer, tanDinh, xomChieu); // vẫn bay vòng được, nhưng đã điều phối đường thẳng
+        var grounded = order(customer, saiGon, vinhHoi); // trạm gửi nằm trong phường sắp cấm
+
+        assertEquals(200, call("POST", "/v1/orders/" + around.getId() + "/dispatch-plan", operator, null).statusCode());
+        var before = JSON.readTree(call("GET", "/v1/orders/" + around.getId() + "/tracking", operator, null).body());
+        assertEquals(2, before.get("route").get("waypoints").size(), "đường bay đã lưu lúc điều phối");
+
+        String manager = token(RoleName.LOGISTICS_MANAGER);
+        var preview = JSON.readTree(call("GET", "/v1/airspace/wards/" + SAI_GON + "/impact", manager, null).body());
+        assertEquals(2, preview.size(), preview.toString());
+        assertEquals(0, restrictions.count(), "xem trước không lưu gì");
+
+        var set = call("PUT", "/v1/airspace/wards/" + SAI_GON, manager, "{\"noFly\":true}");
+        assertEquals(200, set.statusCode(), set.body());
+        String affected = JSON.readTree(set.body()).get("affectedOrders").toString();
+        assertTrue(affected.contains(around.getId().toString()), affected);
+        assertTrue(affected.contains(grounded.getId().toString()), affected);
+        assertEquals(OrderStatus.PREPARING, orders.findById(grounded.getId()).orElseThrow().getStatus(), "không tự hủy đơn");
+
+        var inbox = JSON.readTree(call("GET", "/v1/notifications", operator, null).body());
+        assertEquals(1, inbox.get("total").asInt(), inbox.toString());
+        assertEquals("NO_FLY_ZONE", inbox.get("items").get(0).get("type").asString());
+
+        var stale = JSON.readTree(call("GET", "/v1/orders/" + around.getId() + "/tracking", operator, null).body());
+        assertTrue(stale.get("route").isNull(), "đường cũ đi qua vùng cấm thì không vẽ nữa");
+
+        var refused = call("POST", "/v1/orders/" + grounded.getId() + "/dispatch-plan", operator, null);
+        assertEquals(422, refused.statusCode(), refused.body());
+        assertTrue(refused.body().contains("Phường Sài Gòn"), refused.body());
+        var view = JSON.readTree(call("GET", "/v1/orders/" + grounded.getId() + "/dispatch", operator, null).body());
+        assertEquals("NO_FLY_ZONE", view.get("stage").asString());
+        assertTrue(assignments.findAll().stream().noneMatch(a -> a.getOrderId().equals(grounded.getId())), "không giao drone");
+
+        assertEquals(200, call("POST", "/v1/orders/" + around.getId() + "/dispatch-plan", operator, null).statusCode());
+        var after = JSON.readTree(call("GET", "/v1/orders/" + around.getId() + "/tracking", operator, null).body());
+        assertTrue(after.get("route").get("waypoints").size() > 2, "điều phối lại thì lưu đường vòng");
+    }
+
+    @Test void loadingTheDefaultListOnlyAddsMissingWardsAndKeepsManagerChoices() throws Exception {
+        String manager = token(RoleName.LOGISTICS_MANAGER);
+        String admin = token(RoleName.SYSTEM_ADMIN);
+        call("PUT", "/v1/airspace/wards/" + SAI_GON, manager, "{\"noFly\":false,\"note\":\"Quản lý mở lại\"}");
+
+        var preview = JSON.readTree(call("GET", "/v1/airspace/wards/defaults", admin, null).body());
+        int total = preview.get("total").asInt();
+        assertEquals(63, total);
+        assertEquals(preview.get("kept").asInt() + preview.get("toAdd").size(), total);
+        assertEquals(403, call("POST", "/v1/airspace/wards/defaults", manager, null).statusCode());
+
+        var loaded = call("POST", "/v1/airspace/wards/defaults", admin, null);
+        assertEquals(200, loaded.statusCode(), loaded.body());
+        assertEquals(preview.get("toAdd").size(), JSON.readTree(loaded.body()).get("wards").size());
+        var saiGonRow = restrictions.findById(SAI_GON).orElseThrow();
+        assertFalse(saiGonRow.isNoFly(), "phường quản lý đã chỉnh được giữ nguyên");
+        assertEquals("Quản lý mở lại", saiGonRow.getNote());
+
+        var again = JSON.readTree(call("GET", "/v1/airspace/wards/defaults", admin, null).body());
+        assertEquals(0, again.get("toAdd").size(), "nạp lại không thêm gì");
+    }
+
+    private Order order(User customer, Station from, Station to) {
+        var order = new Order(customer.getId(), from.getId(), to.getId(),
+                new RecipientSnapshot("Người nhận", "0900000000", "1 Lê Lợi", 10.77, 106.70), Instant.now());
+        order.changeStatus(OrderStatus.PREPARING);
+        return orders.saveAndFlush(order);
+    }
+
+    private User user(RoleName role) {
+        return users.saveAndFlush(new User(UUID.randomUUID() + "@airspace.test", "unused", "Airspace QA",
+                roles.findByName(role).orElseThrow()));
     }
 
     @Test void boundariesAreLoadedForTheWards() {
@@ -134,7 +261,9 @@ class AirspaceIntegrationTest {
         for (int i = 1; i < w.size(); i++) {
             assertFalse(saiGonWard.crossedBy(w.get(i - 1)[1], w.get(i - 1)[0], w.get(i)[1], w.get(i)[0]), "đoạn " + i);
         }
-        assertTrue(airspace.routeKm(tanDinh.getId(), xomChieu.getId()) > detour.route().straightKm());
+        var plan = airspace.plan(tanDinh.getId(), xomChieu.getId());
+        assertEquals(RoutePlan.Status.DETOUR, plan.status());
+        assertTrue(plan.km() > detour.route().straightKm());
 
         // Trạm nằm trong phường cấm: không cất/hạ cánh được.
         var grounded = airspace.check(saiGon.getId(), vinhHoi.getId());

@@ -146,6 +146,7 @@ export default function OrderQuickViewDialog({ orderId, onClose, onChanged }: {
                 <DroneRouteMap
                   pickup={from ?? data.tracking.pickup}
                   dropoff={to ?? data.tracking.dropoff}
+                  route={from || to ? undefined : data.tracking.route?.waypoints}
                   status={order.status}
                   departureAt={data.dispatch?.plannedDepartureAt}
                   arrivalAt={data.dispatch?.plannedArrivalAt}

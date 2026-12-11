@@ -1,24 +1,16 @@
 package com.smartdrone.infrastructure.persistence.seed;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
-import java.text.Normalizer;
 import java.time.Clock;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Locale;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.annotation.Order;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.smartdrone.application.airspace.DefaultNoFlyList;
 import com.smartdrone.application.airspace.WardBoundaryCatalog;
 import com.smartdrone.domain.entity.WardFlightRestriction;
 import com.smartdrone.infrastructure.persistence.WardFlightRestrictionRepository;
@@ -33,8 +25,6 @@ import com.smartdrone.infrastructure.persistence.WardFlightRestrictionRepository
 @ConditionalOnProperty(name = "app.seed.no-fly", havingValue = "true")
 public class NoFlyWardSeeder implements CommandLineRunner {
     private static final Logger log = LoggerFactory.getLogger(NoFlyWardSeeder.class);
-    static final String RESOURCE = "seed/hcm-no-fly-wards.txt";
-
     private final WardFlightRestrictionRepository restrictions;
     private final WardBoundaryCatalog catalog;
     private final Clock clock;
@@ -45,35 +35,13 @@ public class NoFlyWardSeeder implements CommandLineRunner {
 
     @Override
     @Transactional
-    public void run(String... args) throws IOException {
+    public void run(String... args) {
         if (restrictions.count() > 0) return;
-        var byShortName = new HashMap<String, WardBoundaryCatalog.Ward>();
-        catalog.all().forEach(w -> byShortName.put(key(w.name()), w));
         var now = clock.instant();
-        int added = 0;
-        for (String name : names()) {
-            var ward = byShortName.get(key(name));
-            if (ward == null) {
-                log.warn("Danh sách cấm bay: không tìm thấy phường/xã \"{}\" trong ranh giới", name);
-                continue;
-            }
-            restrictions.save(new WardFlightRestriction(ward.code(), ward.name(), true,
-                    "Danh sách cấm bay ban đầu", null, now));
-            added++;
+        var wards = DefaultNoFlyList.wards(catalog);
+        for (var ward : wards) {
+            restrictions.save(new WardFlightRestriction(ward.code(), ward.name(), true, DefaultNoFlyList.NOTE, null, now));
         }
-        log.info("Đã nạp {} phường/xã/đặc khu cấm bay", added);
-    }
-
-    private static List<String> names() throws IOException {
-        try (var reader = new BufferedReader(new InputStreamReader(
-                new ClassPathResource(RESOURCE).getInputStream(), StandardCharsets.UTF_8))) {
-            return reader.lines().map(String::strip).filter(l -> !l.isEmpty() && !l.startsWith("#")).toList();
-        }
-    }
-
-    /** Khóa so tên: bỏ tiền tố đơn vị, chuẩn hóa Unicode, chữ thường ("Phường Sài Gòn" và "Sài Gòn" trùng nhau). */
-    static String key(String name) {
-        String n = Normalizer.normalize(name.strip(), Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
-        return n.replaceFirst("^(phường|xã|đặc khu) ", "");
+        log.info("Đã nạp {} phường/xã/đặc khu cấm bay", wards.size());
     }
 }

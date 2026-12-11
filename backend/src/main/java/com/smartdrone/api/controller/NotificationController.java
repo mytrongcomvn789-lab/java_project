@@ -22,8 +22,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 
 @RestController
 @RequestMapping("/v1/notifications")
-@PreAuthorize("hasRole('CUSTOMER')")
-@Tag(name = "Notifications", description = "4.9 Hộp thông báo trạng thái đơn của khách hàng")
+@PreAuthorize("hasAnyRole('CUSTOMER','DISPATCHER','STATION_OPERATOR')")
+@Tag(name = "Notifications", description = "4.9 Hộp thông báo: trạng thái đơn của khách, cảnh báo cấm bay của nhân viên")
 @SecurityRequirement(name = "bearerAuth")
 public class NotificationController {
     private final CustomerNotificationService service;

@@ -117,15 +117,21 @@ export default function DroneRouteMap({ pickup, dropoff, status, departureAt, ar
   const ready = has(pickup) && has(dropoff);
   // Đường bay vòng tránh vùng cấm do backend tính (đồ thị tầm nhìn + Dijkstra).
   const [detour, setDetour] = useState<LngLat[] | null>(null);
+  const [blocked, setBlocked] = useState("");
   const ends = ready ? [pickup.latitude!, pickup.longitude!, dropoff.latitude!, dropoff.longitude!] : null;
   const endsKey = JSON.stringify(ends);
   useEffect(() => {
     setDetour(null);
+    setBlocked("");
     if (!ends || (route && route.length >= 2)) return;
     let active = true;
     airspaceService
       .route(ends[0], ends[1], ends[2], ends[3])
-      .then((r) => active && r.allowed && r.waypoints.length >= 2 && setDetour(r.waypoints))
+      .then((r) => {
+        if (!active) return;
+        if (!r.allowed) setBlocked(r.reason ?? "Không có đường bay hợp lệ");
+        else if (r.waypoints.length >= 2) setDetour(r.waypoints);
+      })
       .catch(() => undefined); // lỗi thì giữ đường thẳng
     return () => {
       active = false;
@@ -242,7 +248,9 @@ export default function DroneRouteMap({ pickup, dropoff, status, departureAt, ar
   return (
     <div className={`drm ${className ?? ""}`}>
       <div ref={box} className="drm-canvas" role="region" aria-label={`Bản đồ tuyến bay từ ${pickup.name ?? "trạm gửi"} đến ${dropoff.name ?? "trạm nhận"}`} />
-      <span className="drm-sim">Vị trí drone mô phỏng · chưa có GPS thật</span>
+      {blocked
+        ? <span className="drm-sim drm-blocked" role="alert">Không bay được: {blocked}</span>
+        : <span className="drm-sim">Vị trí drone mô phỏng · chưa có GPS thật</span>}
     </div>
   );
 }

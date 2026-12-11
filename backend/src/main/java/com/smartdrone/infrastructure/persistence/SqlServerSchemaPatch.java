@@ -51,6 +51,12 @@ public class SqlServerSchemaPatch implements ApplicationRunner {
             END
             """;
 
+    private static final String DRONE_ASSIGNMENT_ROUTE = """
+            IF OBJECT_ID(N'drone_assignments', N'U') IS NOT NULL
+               AND COL_LENGTH(N'drone_assignments', N'route_waypoints') IS NULL
+              ALTER TABLE drone_assignments ADD route_waypoints varchar(8000) NULL;
+            """;
+
     private final DataSource dataSource;
 
     public SqlServerSchemaPatch(DataSource dataSource) { this.dataSource = dataSource; }
@@ -61,8 +67,9 @@ public class SqlServerSchemaPatch implements ApplicationRunner {
             if (!c.getMetaData().getDatabaseProductName().toLowerCase().contains("sql server")) return;
             try (Statement st = c.createStatement()) {
                 st.execute(DELIVERY_CONFIRMATION_PHONE);
+                st.execute(DRONE_ASSIGNMENT_ROUTE);
             }
-            log.info("Đã kiểm tra / vá schema delivery_confirmations (xác nhận bằng SĐT người nhận)");
+            log.info("Đã kiểm tra / vá schema delivery_confirmations và drone_assignments");
         }
     }
 }

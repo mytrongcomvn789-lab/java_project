@@ -220,6 +220,7 @@ function ActiveOrder({ orderId, onChanged }: { orderId: string; onChanged: () =>
           <DroneRouteMap
             pickup={tracking.pickup}
             dropoff={tracking.dropoff}
+            route={tracking.route?.waypoints}
             status={order.status}
             departureAt={dispatch?.plannedDepartureAt}
             arrivalAt={dispatch?.plannedArrivalAt}

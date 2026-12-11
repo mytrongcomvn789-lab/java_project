@@ -1,17 +1,22 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import { PencilLine, Plus, Power, Search, X } from "lucide-react";
+import NoFlyBadge from "../../components/ui/NoFlyBadge";
 import { ApiRequestError } from "../../lib/apiClient";
 import { stationService, type Station, type StationInput, type StationStatus } from "../../lib/stationService";
 import { useAuth } from "../auth/AuthContext";
 import "../orders/orders.css";
 
+// Thư viện bản đồ khá nặng: chỉ tải khi mở form.
+const StationLocationPicker = lazy(() => import("./StationLocationPicker"));
+
 const PAGE_SIZE = 25;
 const STATUS_LABEL: Record<StationStatus, string> = { ACTIVE: "Hoạt động", MAINTENANCE: "Bảo trì", INACTIVE: "Ngừng" };
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
 
+type TextField = "name" | "address" | "capacity";
 type FormValues = Record<keyof StationInput, string>;
 type FormErrors = Partial<Record<keyof FormValues, string>>;
-const EMPTY: FormValues = { name: "", address: "", capacity: "" };
+const EMPTY: FormValues = { name: "", address: "", capacity: "", latitude: "", longitude: "" };
 
 function validate(values: FormValues): FormErrors {
   const errors: FormErrors = {};
@@ -22,6 +27,7 @@ function validate(values: FormValues): FormErrors {
   const capacity = Number(values.capacity);
   if (!values.capacity.trim() || !Number.isInteger(capacity) || capacity < 1)
     errors.capacity = "Sức chứa phải là số nguyên dương";
+  if (!values.latitude || !values.longitude) errors.latitude = "Cần chọn vị trí trạm trên bản đồ";
   return errors;
 }
 
@@ -60,6 +66,9 @@ export default function StationsPage() {
       name: station.name,
       address: station.address ?? "",
       capacity: String(station.capacity),
+      // 0,0 = trạm cũ chưa có vị trí: để trống, buộc chọn lại.
+      latitude: station.latitude || station.longitude ? String(station.latitude) : "",
+      longitude: station.latitude || station.longitude ? String(station.longitude) : "",
     } : { ...EMPTY });
     setFieldErrors({});
     setFormError("");
@@ -80,6 +89,8 @@ export default function StationsPage() {
       name: values.name.trim(),
       address: values.address.trim(),
       capacity: Number(values.capacity),
+      latitude: Number(values.latitude),
+      longitude: Number(values.longitude),
     };
     setBusy(true);
     try {
@@ -115,7 +126,7 @@ export default function StationsPage() {
     }
   }
 
-  function field(name: keyof FormValues, label: string, type = "text", extra: Record<string, unknown> = {}) {
+  function field(name: TextField, label: string, type = "text", extra: Record<string, unknown> = {}) {
     const error = fieldErrors[name];
     return <div className="ch-field" key={name}>
       <label htmlFor={`station-${name}`}>{label} *</label>
@@ -176,6 +187,7 @@ export default function StationsPage() {
             <span className="sm-name">
               <strong>{station.name}</strong>
               <small>{station.address ?? "Chưa có địa chỉ"}</small>
+              <NoFlyBadge ward={station.inNoFlyZone ? station.noFlyWard : undefined} />
             </span>
             <span className={`sm-pill ${station.status.toLowerCase()}`}>{STATUS_LABEL[station.status]}</span>
             <span className="st-cap"><strong>{station.capacity}</strong> drone cùng lúc</span>
@@ -210,6 +222,19 @@ export default function StationsPage() {
             {field("capacity", "Sức chứa (drone cùng lúc)", "number", { min: 1, step: 1 })}
           </div>
           {field("address", "Địa chỉ", "text", { maxLength: 300, placeholder: "Số nhà, đường, phường, thành phố" })}
+          <div className="ch-field">
+            <span className="st-picker-label">Vị trí trạm *</span>
+            <Suspense fallback={<p className="ch-muted">Đang tải bản đồ…</p>}>
+              <StationLocationPicker disabled={busy}
+                latitude={values.latitude ? Number(values.latitude) : null}
+                longitude={values.longitude ? Number(values.longitude) : null}
+                onPick={(lat, lng) => {
+                  setValues(current => ({ ...current, latitude: String(lat), longitude: String(lng) }));
+                  setFieldErrors(current => ({ ...current, latitude: undefined, longitude: undefined }));
+                }} />
+            </Suspense>
+            {(fieldErrors.latitude ?? fieldErrors.longitude) && <p className="ch-field-error">{fieldErrors.latitude ?? fieldErrors.longitude}</p>}
+          </div>
           {formError && <p role="alert" className="ch-field-error">{formError}</p>}
           <div className="cu-edit-actions">
             <button type="button" className="ch-btn ghost" disabled={busy} onClick={() => setShowForm(false)}>Hủy</button>

@@ -6,6 +6,8 @@ export interface StationInput {
   name: string;
   address: string;
   capacity: number;
+  latitude: number;
+  longitude: number;
 }
 
 export interface Station {
@@ -16,6 +18,8 @@ export interface Station {
   status: StationStatus;
   latitude?: number; // 0,0 = trạm chưa có vị trí
   longitude?: number;
+  inNoFlyZone?: boolean;
+  noFlyWard?: string | null;
 }
 
 /** Điểm trạm để vẽ lên bản đồ; trạm chưa biết thì tọa độ null. */

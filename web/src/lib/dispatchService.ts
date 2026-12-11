@@ -8,7 +8,8 @@ export type DispatchStage =
   | "IN_FLIGHT"
   | "COMPLETED"
   | "NO_DRONE"
-  | "NO_CHARGER";
+  | "NO_CHARGER"
+  | "NO_FLY_ZONE";
 
 export interface DispatchView {
   orderId: string;
@@ -93,6 +94,7 @@ export const STAGE_LABEL: Record<DispatchStage, string> = {
   COMPLETED: "Drone đã đến trạm",
   NO_DRONE: "Chưa có drone phù hợp",
   NO_CHARGER: "Trạm nhận chưa có chỗ sạc",
+  NO_FLY_ZONE: "Vùng cấm bay",
 };
 
 export const DRONE_STATUS_LABEL: Record<FleetDrone["status"], string> = {

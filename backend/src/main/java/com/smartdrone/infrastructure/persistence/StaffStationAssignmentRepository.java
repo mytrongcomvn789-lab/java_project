@@ -16,4 +16,17 @@ public interface StaffStationAssignmentRepository extends JpaRepository<StaffSta
     Set<UUID> findStationIds(@Param("staffId") UUID staffId, @Param("role") RoleName role);
 
     boolean existsByStaff_IdAndStation_Id(UUID staffId, UUID stationId);
+
+    /** Nhân viên đang hoạt động thuộc các vai trò này được phân công ở một trong các trạm. */
+    interface StaffAtStation {
+        UUID getStaffId();
+        UUID getStationId();
+    }
+
+    @Query("""
+            select a.staff.id as staffId, a.station.id as stationId from StaffStationAssignment a
+            where a.station.id in :stationIds and a.staff.enabled = true and a.staff.role.name in :roles
+            """)
+    java.util.List<StaffAtStation> findStaffAt(@Param("roles") java.util.Collection<RoleName> roles,
+            @Param("stationIds") java.util.Collection<UUID> stationIds);
 }

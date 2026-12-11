@@ -55,7 +55,7 @@ public class OrderReviewService {
         this.pricing = pricing; this.audit = audit;
     }
 
-    /** Vùng cấm bay (giai đoạn 1: chặn tuyến đi qua phường cấm bay). Không có bean thì không kiểm tra. */
+    /** Vùng cấm bay: chặn cặp trạm không bay được (kể cả khi đã tính đường vòng). Không có bean thì không kiểm tra. */
     private com.smartdrone.application.airspace.AirspaceService airspace;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -204,6 +204,6 @@ public class OrderReviewService {
         if (!stationDirectory.isActive(d)) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "Trạm nhận không tồn tại hoặc không hoạt động");
         }
-        if (airspace != null) airspace.requireRouteAllowed(p, d); // tuyến thẳng không được đi qua phường cấm bay
+        if (airspace != null) airspace.requireRouteAllowed(p, d); // phải còn đường bay né vùng cấm chấp nhận được
     }
 }

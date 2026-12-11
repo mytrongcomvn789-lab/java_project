@@ -129,10 +129,6 @@ public class DispatchAdviceService {
             return;
         }
         var route = check.route();
-        if (route == null) {
-            rejected.add(new Rejected(p.name(), d.name(), "Trạm chưa có tọa độ nên không tính được đường bay"));
-            return;
-        }
         // Nhân viên tới lấy tận nhà phải đi từ trạm rồi quay về, nên quãng đường gấp đôi.
         int trips = order.getPickupMethod() == PickupMethod.HOME_PICKUP ? 2 : 1;
         int toPickup = groundMinutes(p.distanceKm(), trips);
