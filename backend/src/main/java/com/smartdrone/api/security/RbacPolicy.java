@@ -111,6 +111,7 @@ public final class RbacPolicy {
             rule(GET, "/v1/orders/{id}/station-suggestions", DISPATCHER),
             rule(GET, "/v1/orders/{id}/dispatch-options", DISPATCHER),
             rule(POST, "/v1/orders/{id}/approve", DISPATCHER),
+            rule(POST, "/v1/orders/{id}/stations", DISPATCHER),
             rule(POST, "/v1/orders/{id}/reject", DISPATCHER),
             rule(POST, "/v1/orders/{id}/fail", DISPATCHER),
             rule(POST, "/v1/orders/{id}/return", DISPATCHER),

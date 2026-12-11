@@ -35,6 +35,13 @@ public class SlotCapacityService {
     /** Khóa hai trạm của đơn rồi kiểm tra còn chỗ trong khung giờ; trạm không hoạt động hoặc hết chỗ thì báo lỗi. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void lockAndCheck(UUID pickupStationId, UUID dropoffStationId, Instant slotStart, Instant slotEnd) {
+        lockAndCheck(pickupStationId, dropoffStationId, slotStart, slotEnd, Set.of());
+    }
+
+    /** Như trên, cho đơn đổi trạm: trạm trong {@code alreadyHeld} đã tính một chỗ của chính đơn này. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockAndCheck(UUID pickupStationId, UUID dropoffStationId, Instant slotStart, Instant slotEnd,
+                             Set<UUID> alreadyHeld) {
         // Trạm gửi trùng trạm nhận thì chỉ chiếm 1 chỗ.
         Set<UUID> ids = new LinkedHashSet<>(List.of(pickupStationId, dropoffStationId));
         List<Station> stations = stationRepository.findAllByIdForUpdate(ids);
@@ -46,7 +53,8 @@ public class SlotCapacityService {
                 throw new ApiException(ErrorCode.STATION_UNAVAILABLE,
                         "Trạm " + station.getName() + " hiện không hoạt động nên không thể lên lịch");
             }
-            long used = attemptRepository.countActiveOverlapping(station.getId(), slotStart, slotEnd);
+            long used = attemptRepository.countActiveOverlapping(station.getId(), slotStart, slotEnd)
+                    - (alreadyHeld.contains(station.getId()) ? 1 : 0);
             if (used >= station.getCapacity()) {
                 throw new ApiException(ErrorCode.SLOT_FULL,
                         "Trạm " + station.getName() + " đã đủ chỗ trong khung giờ này ("
