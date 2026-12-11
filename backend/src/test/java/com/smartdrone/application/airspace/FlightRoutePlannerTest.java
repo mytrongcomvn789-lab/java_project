@@ -71,6 +71,16 @@ class FlightRoutePlannerTest {
     }
 
     @Test
+    void khoangDemBaoNgoaiVungCam() {
+        var zone = square();
+        var rings = FlightRoutePlanner.build(List.of(zone), 150, 40).bufferRings();
+        assertEquals(1, rings.size());
+        assertTrue(rings.getFirst().size() >= 5);
+        assertTrue(rings.getFirst().stream().noneMatch(p -> zone.contains(p[1], p[0])), "biên đệm nằm ngoài vùng cấm");
+        assertTrue(FlightRoutePlanner.build(List.of(), 150, 40).bufferRings().isEmpty());
+    }
+
+    @Test
     void ranhGioiThatCuaPhuongCamBay() {
         assertEquals(63, noFly.size(), "đủ 63 phường/xã/đặc khu cấm bay có ranh giới");
         assertTrue(real.cornerCount() > 0);

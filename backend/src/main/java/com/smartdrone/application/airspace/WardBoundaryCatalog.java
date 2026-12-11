@@ -1,7 +1,10 @@
 package com.smartdrone.application.airspace;
 
+import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -25,6 +28,8 @@ import tools.jackson.databind.ObjectMapper;
 public class WardBoundaryCatalog {
     private static final Logger log = LoggerFactory.getLogger(WardBoundaryCatalog.class);
     static final String RESOURCE = "seed/hcm-ward-boundaries.json";
+    /** Danh sách đủ 168 đơn vị (mã, tên), dùng để đối chiếu. */
+    private static final String UNIT_LIST = "seed/hcm-ward-stations.csv";
 
     /** Một đơn vị hành chính: mã, tên đầy đủ ("Phường Sài Gòn"), các đa giác và khung bao từng đa giác. */
     public record Ward(String code, String name, List<double[][][]> polygons, List<double[]> boxes) {
@@ -34,6 +39,15 @@ public class WardBoundaryCatalog {
                 double[] b = boxes.get(i);
                 if (lng < b[0] || lng > b[2] || lat < b[1] || lat > b[3]) continue;
                 if (PlanarGeometry.contains(polygons.get(i), lng, lat)) return true;
+            }
+            return false;
+        }
+
+        /** Đường bay (các điểm [kinh độ, vĩ độ]) có đoạn nào đi vào đơn vị này không. */
+        public boolean crossedByPath(List<double[]> path) {
+            for (int i = 1; i < path.size(); i++) {
+                double[] a = path.get(i - 1), b = path.get(i);
+                if (crossedBy(a[1], a[0], b[1], b[0])) return true;
             }
             return false;
         }
@@ -52,6 +66,23 @@ public class WardBoundaryCatalog {
 
     public WardBoundaryCatalog() {
         this.byCode = Collections.unmodifiableMap(load(new ObjectMapper()));
+        reportMissing();
+    }
+
+    /** Đơn vị có trong danh mục trạm phường mà thiếu ranh giới thì không thể cấm bay: nêu tên để bổ sung. */
+    private void reportMissing() {
+        var resource = new ClassPathResource(UNIT_LIST);
+        if (byCode.isEmpty() || !resource.exists()) return;
+        try (var reader = new BufferedReader(new InputStreamReader(resource.getInputStream(), StandardCharsets.UTF_8))) {
+            var missing = reader.lines().filter(l -> !l.isBlank() && !l.startsWith("#")).skip(1) // dòng tiêu đề
+                    .map(l -> l.split(",", -1)).filter(f -> f.length > 1 && !byCode.containsKey(f[0].strip()))
+                    .map(f -> f[1].strip() + " (" + f[0].strip() + ")").toList();
+            if (!missing.isEmpty()) {
+                log.warn("{} đơn vị thiếu ranh giới trong {}: {}", missing.size(), RESOURCE, String.join(", ", missing));
+            }
+        } catch (IOException e) {
+            log.warn("Không đọc được {} để đối chiếu ranh giới", UNIT_LIST, e);
+        }
     }
 
     /** Mọi đơn vị có ranh giới, theo thứ tự trong file. */

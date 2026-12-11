@@ -49,6 +49,7 @@ public final class FlightRoutePlanner {
     private final PreparedGeometry raw;       // khối cấm gốc (thu vào 0,5 m) — dùng cho đoạn đầu/cuối khi trạm nằm trong khoảng đệm
     private final PreparedGeometry buffered;  // khối cấm đã nới rộng — để biết một điểm có nằm trong khoảng đệm không
     private final Coordinate[] corners;       // góc lồi của khối cấm (mét)
+    private final Geometry obstacle;          // khối cấm đã nới rộng (mét)
     private final Map<Integer, int[]> edges = new ConcurrentHashMap<>();
 
     private FlightRoutePlanner(Geometry rawUnion, Geometry obstacle, Coordinate[] corners) {
@@ -57,6 +58,7 @@ public final class FlightRoutePlanner {
         this.blocked = PreparedGeometryFactory.prepare(obstacle.isEmpty() ? obstacle : obstacle.buffer(-INSET));
         this.buffered = PreparedGeometryFactory.prepare(obstacle);
         this.corners = corners;
+        this.obstacle = obstacle;
     }
 
     /** Dựng từ các phường đang cấm bay. bufferMeters: khoảng đệm; simplifyMeters: sai số giản lược (nhỏ hơn đệm). */
@@ -75,6 +77,21 @@ public final class FlightRoutePlanner {
         Geometry union = UnaryUnionOp.union(parts);
         Geometry obstacle = TopologyPreservingSimplifier.simplify(union.buffer(bufferMeters, 4), simplifyMeters);
         return new FlightRoutePlanner(union, obstacle, convexCorners(obstacle));
+    }
+
+    /** Biên của khối cấm đã nới rộng (khoảng đệm), mỗi vòng là danh sách [kinh độ, vĩ độ]; để vẽ lên bản đồ. */
+    public List<List<double[]>> bufferRings() {
+        var out = new ArrayList<List<double[]>>();
+        for (int i = 0; i < obstacle.getNumGeometries(); i++) {
+            if (!(obstacle.getGeometryN(i) instanceof Polygon p) || p.isEmpty()) continue;
+            out.add(ringLngLat(p.getExteriorRing().getCoordinates()));
+            for (int h = 0; h < p.getNumInteriorRing(); h++) out.add(ringLngLat(p.getInteriorRingN(h).getCoordinates()));
+        }
+        return out;
+    }
+
+    private static List<double[]> ringLngLat(Coordinate[] ring) {
+        return Arrays.stream(ring).map(FlightRoutePlanner::toLngLat).toList();
     }
 
     /** Số góc lồi (đỉnh đồ thị, chưa gồm điểm đi/đến). */
