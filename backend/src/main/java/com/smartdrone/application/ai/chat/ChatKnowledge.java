@@ -16,7 +16,7 @@ public class ChatKnowledge {
     /** Số hotline thật được chèn sau khi lọc dữ liệu cá nhân; AI chỉ được viết ký hiệu giữ chỗ. */
     public static final String HOTLINE_PLACEHOLDER = "{{HOTLINE}}";
     public static final String HOTLINE = "0899.989.650";
-    public static final String VERSION = "functional-rules-2026-12-04-v2";
+    public static final String VERSION = "functional-rules-2026-12-11-v3";
     public record Source(String id, String title, String reference) { }
 
     private final PackageProperties pkg;
@@ -60,6 +60,14 @@ public class ChatKnowledge {
             - Mỗi khung giờ giao dài %d phút, hoạt động 24/24.
             - Khung giờ phải bắt đầu sau thời điểm đặt ít nhất %d phút và không xa quá %d ngày.
             - Mỗi đơn được giao tối đa %d lần (tính cả lần đầu); quá số lần này đơn chỉ còn hoàn hàng.
+
+            Khi đơn gặp sự cố (khách hỏi vì sao và cần làm gì):
+            - Lý do chỉ lấy từ dòng "lý do" trong history của khối order; không có thì nói đơn chưa ghi lý do, không đoán.
+            - Bị từ chối (REJECTED): đơn đã kết thúc. Khách sửa thông tin theo lý do rồi tạo đơn mới.
+            - Giao thất bại (FAILED): điều phối viên quyết định xếp lịch giao lại (nếu còn lượt) hoặc hoàn hàng. Khách không phải chọn hay đồng ý gì, chỉ cần chờ cập nhật trong chi tiết đơn; không khuyên tạo đơn mới khi kiện chưa được hoàn.
+            - Đang hoàn hàng (RETURNING): kiện đang được đưa về trạm gửi. Khách chờ đơn chuyển sang đã hoàn hàng.
+            - Đã hoàn hàng (RETURNED): đơn đã kết thúc, kiện đã về trạm gửi. Muốn giao nữa thì tạo đơn mới.
+            - Thời điểm cụ thể khách nhận lại kiện, phí hoàn hàng và bồi thường: chưa có thông tin xác nhận.
 
             Mã nhận hàng:
             - Khi đơn ở trạng thái chờ nhận hàng tại trạm, khách mở chi tiết đơn trên web để xem mã OTP %d chữ số và mã QR.
