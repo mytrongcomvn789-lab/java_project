@@ -186,7 +186,7 @@ class AirspaceIntegrationTest {
 
         var preview = JSON.readTree(call("GET", "/v1/airspace/wards/defaults", admin, null).body());
         int total = preview.get("total").asInt();
-        assertEquals(63, total);
+        assertEquals(62, total);
         assertEquals(preview.get("kept").asInt() + preview.get("toAdd").size(), total);
         assertEquals(403, call("POST", "/v1/airspace/wards/defaults", manager, null).statusCode());
 
@@ -214,7 +214,8 @@ class AirspaceIntegrationTest {
     }
 
     @Test void boundariesAreLoadedForTheWards() {
-        assertTrue(catalog.all().size() >= 160, "có ranh giới cho gần đủ 168 phường/xã");
+        assertEquals(137, catalog.all().size(), "168 đơn vị trừ 30 khu Bà Rịa – Vũng Tàu cũ và Xã Hưng Long chưa có ranh giới");
+        assertTrue(catalog.find("HCM168").isEmpty(), "Côn Đảo không còn trong phạm vi");
         var saiGonWard = catalog.find(SAI_GON).orElseThrow();
         assertTrue(saiGonWard.contains(10.779197, 106.699928));
         assertFalse(saiGonWard.contains(10.790563, 106.69446));

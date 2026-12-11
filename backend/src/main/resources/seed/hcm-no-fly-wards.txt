@@ -1,4 +1,4 @@
-# Danh sách phường/xã/đặc khu cấm bay drone ban đầu (63 đơn vị), do chủ dự án cung cấp ngày 09/12/2026.
+# Danh sách phường/xã/đặc khu cấm bay drone ban đầu (62 đơn vị), do chủ dự án cung cấp ngày 09/12/2026 (đã bỏ Côn Đảo).
 # Mỗi dòng một tên, không kèm "Phường"/"Xã"/"Đặc khu". Chỉ nạp khi bảng ward_flight_restrictions còn trống;
 # sau đó quản lý/admin bật tắt trên trang "Vùng cấm bay".
 An Hội Đông
@@ -63,4 +63,3 @@ Xuân Hòa
 Bà Điểm
 Bình Lợi
 Tân Nhựt
-Côn Đảo

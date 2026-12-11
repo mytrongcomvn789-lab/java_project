@@ -6,4 +6,4 @@
 app:
   seed:
     wards: true
-    no-fly: true # 63 phường/xã/đặc khu cấm bay ban đầu (seed/hcm-no-fly-wards.txt), chỉ nạp khi bảng còn trống
+    no-fly: true # 62 phường/xã cấm bay ban đầu (seed/hcm-no-fly-wards.txt), chỉ nạp khi bảng còn trống
