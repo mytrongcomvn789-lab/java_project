@@ -320,7 +320,7 @@ class AiApiIntegrationTest {
         assertEquals(200, response.statusCode(), response.body());
         var result = JSON.readTree(response.body()).path("result");
         assertTrue(result.path("readOnly").asBoolean());
-        assertEquals("functional-rules-2026-12-11-v3", result.path("knowledgeVersion").asString());
+        assertEquals("functional-rules-2026-12-11-v4", result.path("knowledgeVersion").asString());
         assertFalse(provider.lastRequest.systemInstruction().contains("private@example.com"));
         String parts = String.join("\n", provider.lastRequest.contentParts());
         assertFalse(parts.contains("private@example.com"));
