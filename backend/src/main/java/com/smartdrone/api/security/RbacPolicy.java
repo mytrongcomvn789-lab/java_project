@@ -125,9 +125,9 @@ public final class RbacPolicy {
             rule(GET, "/v1/orders/{id}/summary", CUSTOMER, DISPATCHER, LOGISTICS_MANAGER),
             rule(GET, "/v1/orders/{id}/pickup-code", CUSTOMER),
             rule(GET, "/v1/orders/{id}/confirmation", CUSTOMER, DISPATCHER, STATION_OPERATOR, LOGISTICS_MANAGER),
-            rule(GET, "/v1/notifications", CUSTOMER),
-            rule(POST, "/v1/notifications/{id}/read", CUSTOMER),
-            rule(POST, "/v1/notifications/read-all", CUSTOMER),
+            rule(GET, "/v1/notifications", CUSTOMER, DISPATCHER, STATION_OPERATOR),
+            rule(POST, "/v1/notifications/{id}/read", CUSTOMER, DISPATCHER, STATION_OPERATOR),
+            rule(POST, "/v1/notifications/read-all", CUSTOMER, DISPATCHER, STATION_OPERATOR),
             rule(POST, "/v1/assistant/messages", CUSTOMER),
             rule(GET, "/v1/analytics/deliveries", LOGISTICS_MANAGER),
             // 7.1: AI Service (hợp đồng nháp). Chỉ JWT người dùng; service còn kiểm phạm vi đơn/trạm.

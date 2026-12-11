@@ -121,8 +121,10 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
 
         Optional<UUID> notificationOwner = NotificationChannel.parse(accessor.getDestination());
         if (notificationOwner.isPresent()) {
-            // Kênh thông báo: chỉ KHÁCH HÀNG, và chỉ kênh của chính mình (userId trong đích phải trùng userId trong token).
-            if (who.role() != RoleName.CUSTOMER || !notificationOwner.get().equals(who.userId())) {
+            // Kênh thông báo: khách, điều phối viên, nhân viên trạm, và chỉ kênh của chính mình (userId trong đích phải trùng userId trong token).
+            boolean hasInbox = who.role() == RoleName.CUSTOMER || who.role() == RoleName.DISPATCHER
+                    || who.role() == RoleName.STATION_OPERATOR;
+            if (!hasInbox || !notificationOwner.get().equals(who.userId())) {
                 log.info("WS_SUBSCRIBE_DENIED user={} role={} channel=notifications", who.userId(), who.role());
                 throw reject(ErrorCode.FORBIDDEN);
             }
