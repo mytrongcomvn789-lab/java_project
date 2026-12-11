@@ -279,7 +279,7 @@ export default function AirspacePage() {
             ? <p className="ch-muted" role="status">Đang tìm đơn bị ảnh hưởng…</p>
             : affectedError ? <p className="ch-field-error" role="alert">Không tính được đơn bị ảnh hưởng: {affectedError}</p>
             : affected.length === 0 ? <p className="ch-muted">Không có đơn đang xử lý nào bị ảnh hưởng.</p>
-            : <><p><b>{affected.length} đơn bị ảnh hưởng.</b> Đơn không bị hủy; điều phối viên cần đổi trạm.</p><AffectedList orders={affected} /></>)}
+            : <><p><b>{affected.length} đơn bị ảnh hưởng.</b> Đơn không bị hủy; điều phối viên đổi trạm ngay trên đơn (đơn đang chuẩn bị thì phải báo giao thất bại trước).</p><AffectedList orders={affected} /></>)}
           {!pending.noFly && <p className="ch-muted">Các tuyến đang bay vòng qua đây sẽ được tính lại khi điều phối.</p>}
           {pending.defaults && <p className="ch-muted">Chỉ thêm đơn vị chưa từng được chỉnh. Phường đã có trong bảng, kể cả phường quản lý đã mở lại, được giữ nguyên.</p>}
           {!pending.defaults && <label className="cf-field">
