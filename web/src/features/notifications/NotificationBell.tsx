@@ -1,10 +1,24 @@
-import { Bell } from "lucide-react";
+import { Bell, CircleCheck, MapPin, Package, Send, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { realtime, type RealtimeState } from "../../lib/realtime";
 import { useNotifications } from "../../lib/useNotifications";
 import type { NotificationItem } from "../../lib/notificationService";
 import "./notifications.css";
+
+// Biểu tượng theo trạng thái đơn của thông báo; trạng thái khác dùng hình kiện hàng.
+const STATUS_ICON: Record<string, typeof Package> = {
+  IN_TRANSIT: Send,
+  AWAITING_PICKUP: MapPin,
+  DELIVERED: CircleCheck,
+  FAILED: TriangleAlert,
+  REJECTED: TriangleAlert,
+};
+
+const formatTime = (iso: string) =>
+  new Date(iso).toLocaleString("vi-VN", {
+    hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric", hour12: false,
+  });
 
 export default function NotificationBell({ userId }: { userId: string }) {
   const { items, unreadCount, loading, error, reload, markRead, markAllRead } =
@@ -86,22 +100,27 @@ export default function NotificationBell({ userId }: { userId: string }) {
           {!loading && !error && items.length === 0 && (
             <div className="notif-note">Chưa có thông báo nào.</div>
           )}
-          <ul className="notif-list">
-            {items.map((n) => (
-              <li key={n.id}>
-                <button
-                  type="button"
-                  className={`notif-item${n.readAt ? "" : " unread"}`}
-                  onClick={() => openItem(n)}
-                >
-                  <span className="notif-title">{n.title}</span>
-                  <span className="notif-body">{n.body}</span>
-                  <span className="notif-time">
-                    {new Date(n.createdAt).toLocaleString("vi-VN")}
-                  </span>
-                </button>
-              </li>
-            ))}
+          <ul className="notif-list" data-lenis-prevent>
+            {items.map((n) => {
+              const Icon = STATUS_ICON[n.status] ?? Package;
+              return (
+                <li key={n.id}>
+                  <button
+                    type="button"
+                    className={`notif-item${n.readAt ? "" : " unread"}`}
+                    onClick={() => openItem(n)}
+                  >
+                    <span className="notif-icon"><Icon size={18} aria-hidden="true" /></span>
+                    <span className="notif-text">
+                      <span className="notif-title">{n.title}</span>
+                      <span className="notif-body">{n.body}</span>
+                      <span className="notif-time">{formatTime(n.createdAt)}</span>
+                    </span>
+                    <span className="notif-dot" aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}

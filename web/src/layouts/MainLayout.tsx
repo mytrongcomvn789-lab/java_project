@@ -8,6 +8,7 @@ import { NAV_BADGE_PATHS, getMenuForRole, getNavEntries } from "../lib/navigatio
 import { orderService } from "../lib/orderService";
 import { receiptService } from "../lib/receiptService";
 import { ROLES, ROLE_LABELS, ROLE_SHORT_LABELS } from "../lib/roles";
+import { useSmoothScroll } from "../lib/useSmoothScroll";
 
 const initials = (name: string) =>
   name
@@ -51,13 +52,23 @@ export default function MainLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const navRef = useRef<HTMLElement>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
+  useSmoothScroll();
   const [badge, setBadge] = useState<number | null>(null);
 
   // Đổi trang thì đóng mọi menu đang mở và cuộn về đầu trang (kể cả khi bấm từ footer).
   useEffect(() => {
     setMobileOpen(false);
     setOpenGroup(null);
-    window.scrollTo({ top: 0, left: 0 });
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    // Trang mới trượt nhẹ vào. Dùng Web Animations để không gắn lại trang và không để lại transform
+    // (transform còn lại sẽ làm lệch các cửa sổ position: fixed bên trong).
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      pageRef.current?.animate?.(
+        [{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }],
+        { duration: 360, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+      );
+    }
   }, [pathname]);
 
   // Bấm ra ngoài thanh menu thì đóng nhóm đang mở.
@@ -105,7 +116,7 @@ export default function MainLayout() {
 
   const entries = getNavEntries(user.role);
 
-  const scrollTop = () => window.scrollTo({ top: 0, left: 0 });
+  const scrollTop = () => window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
 
   const handleLogout = () => {
     logout();
@@ -227,7 +238,7 @@ export default function MainLayout() {
       </header>
 
       <main className="site-body">
-        <div className="container">
+        <div className="container" ref={pageRef}>
           <Outlet />
         </div>
       </main>
