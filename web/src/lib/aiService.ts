@@ -104,6 +104,8 @@ export interface ChatResult {
   orderId?: string;
   knowledgeVersion: string;
   readOnly: true;
+  /** true nếu câu hỏi không liên quan đến đơn hàng hay dịch vụ giao hàng. */
+  offTopic?: boolean;
   sources: ChatSourceRef[];
 }
 

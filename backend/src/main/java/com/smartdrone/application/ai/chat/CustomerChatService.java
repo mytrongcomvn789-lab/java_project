@@ -60,7 +60,8 @@ public class CustomerChatService {
                 .put("reply", reply)
                 .put("conversationId", ticket.conversationId().toString())
                 .put("knowledgeVersion", ChatKnowledge.VERSION)
-                .put("readOnly", true);
+                .put("readOnly", true)
+                .put("offTopic", !ChatTopic.isRelated(question));
             if (ticket.orderId() != null) result.put("orderId", ticket.orderId().toString());
             else result.putNull("orderId");
             result.set("sources", json.valueToTree(knowledge.sources()));
