@@ -165,8 +165,8 @@ SELECT NEWID(), h.action,
     CASE h.who WHEN 'CUSTOMER' THEN c.id WHEN 'DISPATCHER' THEN @disp ELSE @oper END, h.who,
     CASE WHEN h.v >= 2 THEN a.id END, h.f, DATEADD(minute, o.step_min * h.v, o.created), o.id, h.v,
     CASE h.action WHEN 'REJECT' THEN N'Địa chỉ nhận chưa rõ ràng' WHEN 'CANCEL' THEN N'Khách đổi ý'
-                  WHEN 'FAIL' THEN N'Thời tiết xấu' END,
-    CASE h.action WHEN 'FAIL' THEN 'BAD_WEATHER' END,
+                  WHEN 'FAIL' THEN N'Drone gặp sự cố kỹ thuật' END,
+    CASE h.action WHEN 'FAIL' THEN 'DRONE_FAULT' END,
     'API', h.t, CAST(NEWID() AS varchar(36))
 FROM @h h
 JOIN @o o ON o.k = h.k
