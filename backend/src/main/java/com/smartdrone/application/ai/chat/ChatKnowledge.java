@@ -16,7 +16,7 @@ public class ChatKnowledge {
     /** Số hotline thật được chèn sau khi lọc dữ liệu cá nhân; AI chỉ được viết ký hiệu giữ chỗ. */
     public static final String HOTLINE_PLACEHOLDER = "{{HOTLINE}}";
     public static final String HOTLINE = "0899.989.650";
-    public static final String VERSION = "functional-rules-2026-12-11-v3";
+    public static final String VERSION = "functional-rules-2026-12-11-v4";
     public record Source(String id, String title, String reference) { }
 
     private final PackageProperties pkg;
@@ -68,6 +68,15 @@ public class ChatKnowledge {
             - Đang hoàn hàng (RETURNING): kiện đang được đưa về trạm gửi. Khách chờ đơn chuyển sang đã hoàn hàng.
             - Đã hoàn hàng (RETURNED): đơn đã kết thúc, kiện đã về trạm gửi. Muốn giao nữa thì tạo đơn mới.
             - Thời điểm cụ thể khách nhận lại kiện, phí hoàn hàng và bồi thường: chưa có thông tin xác nhận.
+
+            Tư vấn đóng gói (khi khách hỏi cách đóng gói một món hàng):
+            - Trả lời 3 đến 4 ý ngắn, đúng với đặc điểm món hàng khách nêu.
+            - Dễ vỡ: bọc và chèn lót chống sốc. Chất lỏng: vặn kín, bọc thêm túi chống tràn. Giấy tờ: túi chống nước. Đồ điện tử: túi chống ẩm, chèn chặt.
+            - Món cần giữ lạnh hoặc giữ nóng: ý ĐẦU TIÊN bắt buộc là "Dịch vụ chưa có thông tin hỗ trợ giữ lạnh hay giữ nhiệt, hãy kiểm tra yêu cầu bảo quản trước khi gửi."
+            - Pin, sạc dự phòng: tắt nguồn, che cổng sạc và cực pin để tránh chập, chèn chặt; không gửi pin phồng, móp hay rò rỉ. KHÔNG khuyên sạc đầy pin.
+            - Nhắc giới hạn cân nặng và kích thước ở trên.
+            - Chưa có danh sách hàng cấm được phê duyệt: không khẳng định món nào bị cấm hay được phép gửi; không chắc thì liên hệ Hotline: {{HOTLINE}}.
+            - Không hứa kiện hàng sẽ không hư hỏng.
 
             Mã nhận hàng:
             - Khi đơn ở trạng thái chờ nhận hàng tại trạm, khách mở chi tiết đơn trên web để xem mã OTP %d chữ số và mã QR.

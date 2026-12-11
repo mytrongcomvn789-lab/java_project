@@ -37,6 +37,7 @@ import {
 import { useAuth } from "../auth/AuthContext";
 import "../customer/customer-pages.css";
 import "../home/customer-home.css";
+import PackagingAdvice from "./PackagingAdvice";
 
 export interface OrderFormInitial {
   pkg: PackageFormValues;
@@ -296,6 +297,7 @@ export default function OrderForm({ initial, currentPickup, currentRecipient, su
                 </div>
               </div>
               <p className="ch-note">Drone chở tối đa {MAX_WEIGHT_KG} kg, mỗi cạnh tối đa 50 cm.</p>
+              <PackagingAdvice description={pkg.description} />
 
               <fieldset className="ch-sizes">
                 <legend>Kích thước</legend>
