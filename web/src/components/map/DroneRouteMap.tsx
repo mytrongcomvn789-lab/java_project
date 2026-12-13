@@ -1,4 +1,4 @@
-import maplibregl, { type GeoJSONSource } from "maplibre-gl";
+import maplibregl, { type GeoJSONSource, type MapLayerMouseEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
 import { airspaceService, toFeatureCollection } from "../../lib/airspaceService";
@@ -120,24 +120,40 @@ export default function DroneRouteMap({ pickup, dropoff, status, departureAt, ar
   const [blocked, setBlocked] = useState("");
   const ends = ready ? [pickup.latitude!, pickup.longitude!, dropoff.latitude!, dropoff.longitude!] : null;
   const endsKey = JSON.stringify(ends);
+  // Quản lý có thể bật/tắt vùng cấm khi bản đồ đang mở: hỏi lại mỗi 30 giây và khi người dùng quay lại tab.
+  const [refresh, setRefresh] = useState(0);
+  const showZones = useRef<() => void>(() => {});
+  useEffect(() => {
+    const bump = () => { if (!document.hidden) setRefresh((n) => n + 1); };
+    const timer = window.setInterval(bump, 30_000);
+    window.addEventListener("focus", bump);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", bump);
+    };
+  }, []);
+  useEffect(() => showZones.current(), [refresh]);
+  // Đổi trạm: bỏ ngay đường cũ. Làm mới định kỳ thì giữ đường đang vẽ tới khi có kết quả mới.
   useEffect(() => {
     setDetour(null);
     setBlocked("");
+  }, [endsKey, route]);
+  useEffect(() => {
     if (!ends || (route && route.length >= 2)) return;
     let active = true;
     airspaceService
       .route(ends[0], ends[1], ends[2], ends[3])
       .then((r) => {
         if (!active) return;
-        if (!r.allowed) setBlocked(r.reason ?? "Không có đường bay hợp lệ");
-        else if (r.waypoints.length >= 2) setDetour(r.waypoints);
+        setBlocked(r.allowed ? "" : r.reason ?? "Không có đường bay hợp lệ");
+        setDetour(r.allowed && r.waypoints.length >= 2 ? r.waypoints : null);
       })
       .catch(() => undefined); // lỗi thì giữ đường thẳng
     return () => {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [endsKey, route]);
+  }, [endsKey, route, refresh]);
   const path: LngLat[] | null = ready
     ? route && route.length >= 2
       ? route
@@ -184,14 +200,29 @@ export default function DroneRouteMap({ pickup, dropoff, status, departureAt, ar
 
     let frame = 0;
     let lastLine = 0;
+    let removed = false;
     map.on("load", () => {
       // Vùng cấm bay (phường/xã/đặc khu) tô đỏ nhạt dưới tuyến bay. Tải lỗi thì bỏ qua, bản đồ vẫn chạy.
       map.addSource("no-fly", { type: "geojson", data: toFeatureCollection([]) });
       map.addLayer({ id: "no-fly-fill", type: "fill", source: "no-fly", paint: { "fill-color": "#d92d20", "fill-opacity": 0.1 } });
       map.addLayer({ id: "no-fly-line", type: "line", source: "no-fly", paint: { "line-color": "#d92d20", "line-width": 1, "line-opacity": 0.45 } });
-      airspaceService.noFlyZones()
-        .then((zones) => (map.getSource("no-fly") as GeoJSONSource | undefined)?.setData(toFeatureCollection(zones)))
-        .catch(() => undefined);
+      showZones.current = () => {
+        airspaceService.noFlyZones()
+          .then((zones) => {
+            if (!removed) (map.getSource("no-fly") as GeoJSONSource | undefined)?.setData(toFeatureCollection(zones));
+          })
+          .catch(() => undefined);
+      };
+      showZones.current();
+      // Rê chuột hoặc chạm vào vùng đỏ: cho biết đang cấm phường nào (các phường sát nhau trông như một mảng).
+      const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false });
+      const showName = (e: MapLayerMouseEvent) => {
+        const name = e.features?.[0]?.properties?.name;
+        if (name) tip.setLngLat(e.lngLat).setText(`Cấm bay: ${name}`).addTo(map);
+      };
+      map.on("mousemove", "no-fly-fill", showName);
+      map.on("click", "no-fly-fill", showName);
+      map.on("mouseleave", "no-fly-fill", () => tip.remove());
       map.addSource("route", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: path } } });
       map.addSource("flown", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [] } } });
       map.addLayer({ id: "route-casing", type: "line", source: "route", paint: { "line-color": "#ffffff", "line-width": 7, "line-opacity": 0.9 }, layout: { "line-cap": "round" } });
@@ -229,6 +260,8 @@ export default function DroneRouteMap({ pickup, dropoff, status, departureAt, ar
     });
 
     return () => {
+      removed = true;
+      showZones.current = () => {};
       cancelAnimationFrame(frame);
       markers.forEach((m) => m.remove());
       drone.remove();
