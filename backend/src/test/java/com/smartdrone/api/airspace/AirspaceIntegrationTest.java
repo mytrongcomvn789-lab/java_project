@@ -230,6 +230,8 @@ class AirspaceIntegrationTest {
         assertTrue(view.get("stations").toString().contains("Trạm Sài Gòn QA"), "báo các trạm nằm trong phường");
 
         var zones = call("GET", "/v1/airspace/no-fly-zones", token(RoleName.CUSTOMER), null);
+        // Không cho trình duyệt giữ bản cũ: tắt cấm là bản đồ khách phải thấy ngay.
+        assertEquals("no-cache, private", zones.headers().firstValue("Cache-Control").orElse(""));
         assertEquals(200, zones.statusCode(), zones.body());
         JsonNode list = JSON.readTree(zones.body());
         assertEquals(1, list.size());

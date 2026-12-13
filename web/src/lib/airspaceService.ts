@@ -57,8 +57,11 @@ export interface AirspaceCheck {
   route: FlightRoute | null;
 }
 
-// Vùng cấm bay ít đổi: mỗi phiên tải một lần, dùng chung cho mọi bản đồ. Trang quản lý gọi reset() sau khi sửa.
+// Vùng cấm bay ít đổi: các bản đồ dùng chung một kết quả, nhưng chỉ trong thời gian ngắn vì quản lý có thể sửa
+// ở tab hoặc máy khác (reset() chỉ có tác dụng trong tab của chính họ).
+export const ZONES_TTL_MS = 10_000;
 let zonesOnce: Promise<NoFlyZone[]> | null = null;
+let zonesAt = 0;
 
 /** Gom các phường thành GeoJSON MultiPolygon để vẽ một lớp duy nhất trên MapLibre. */
 export function toFeatureCollection(zones: NoFlyZone[], props?: (z: NoFlyZone) => Record<string, unknown>) {
@@ -77,13 +80,16 @@ const SLOW = { timeout: 120_000 };
 
 export const airspaceService = {
   noFlyZones: (): Promise<NoFlyZone[]> => {
-    zonesOnce ??= apiClient
-      .get<NoFlyZone[]>("/v1/airspace/no-fly-zones")
-      .then((r) => r.data)
-      .catch((e) => {
-        zonesOnce = null; // lỗi mạng: lần sau thử lại
-        throw e;
-      });
+    if (!zonesOnce || Date.now() - zonesAt >= ZONES_TTL_MS) {
+      zonesAt = Date.now();
+      zonesOnce = apiClient
+        .get<NoFlyZone[]>("/v1/airspace/no-fly-zones")
+        .then((r) => r.data)
+        .catch((e) => {
+          zonesOnce = null; // lỗi mạng: lần sau thử lại
+          throw e;
+        });
+    }
     return zonesOnce;
   },
   reset: () => {

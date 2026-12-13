@@ -48,8 +48,11 @@ public class AirspaceController {
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Vùng cấm bay đang áp dụng")
     public ResponseEntity<List<NoFlyZoneView>> noFlyZones() {
-        return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofMinutes(5)).cachePrivate())
-                .body(service.noFlyZones());
+        // Quản lý bật/tắt là bản đồ phải thấy ngay: trình duyệt luôn hỏi lại, ETag theo danh sách mã phường
+        // để khi không đổi thì trả 304, khỏi tải lại toàn bộ ranh giới.
+        var zones = service.noFlyZones();
+        String tag = Integer.toHexString(zones.stream().map(NoFlyZoneView::code).toList().hashCode());
+        return ResponseEntity.ok().cacheControl(CacheControl.noCache().cachePrivate()).eTag(tag).body(zones);
     }
 
     /** GET /v1/airspace/boundaries: ranh giới mọi phường/xã (trang quản lý). */
@@ -140,7 +143,8 @@ public class AirspaceController {
     @Operation(summary = "Đường bay né vùng cấm giữa hai tọa độ")
     public ResponseEntity<RouteView> route(@RequestParam double fromLat, @RequestParam double fromLng,
                                            @RequestParam double toLat, @RequestParam double toLng) {
-        return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofMinutes(5)).cachePrivate())
+        // Đường bay đổi theo vùng cấm nên cũng không được dùng lại bản cũ.
+        return ResponseEntity.ok().cacheControl(CacheControl.noCache().cachePrivate())
                 .body(service.routeView(fromLat, fromLng, toLat, toLng));
     }
 
