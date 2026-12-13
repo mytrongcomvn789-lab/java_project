@@ -20,13 +20,13 @@ Khoảng cách là **đường chim bay giữa trạm gửi và trạm nhận** 
 
 | Đoạn đường | Đơn giá mặc định |
 | --- | ---: |
-| 5 km đầu | 4.000 đ/km |
-| Trên 5 đến 15 km | 3.000 đ/km |
-| Trên 15 km | 2.000 đ/km |
+| 5 km đầu | 1.000 đ/km |
+| Trên 5 đến 15 km | 750 đ/km |
+| Trên 15 km | 500 đ/km |
 
-`distanceFee = ceil((min(km,5)×4000 + min(max(km−5,0),10)×3000 + max(km−15,0)×2000) / 1000) × 1000`.
+`distanceFee = ceil((min(km,5)×1000 + min(max(km−5,0),10)×750 + max(km−15,0)×500) / 1000) × 1000`.
 
-`totalFee = baseFee + categoryFee + distanceFee`. Ví dụ kiện nhỏ đi 12 km: 15.000 + 5×4.000 + 7×3.000 = **56.000 đ**. Tổng cước tăng theo khoảng cách; chỉ đơn giá của những km tiếp theo giảm. Trường `perKmFee` trong bảng giá và bản chụp đơn là đơn giá **5 km đầu**; hai bậc tiếp theo luôn bằng 75% và 50% của mức này.
+`totalFee = baseFee + categoryFee + distanceFee`. Ví dụ kiện nhỏ đi 12 km: 15.000 + ceil((5×1.000 + 7×750) làm tròn lên nghìn) = 15.000 + 11.000 = **26.000 đ**. Tổng cước tăng theo khoảng cách; chỉ đơn giá của những km tiếp theo giảm. Trường `perKmFee` trong bảng giá và bản chụp đơn là đơn giá **5 km đầu**; hai bậc tiếp theo luôn bằng 75% và 50% của mức này.
 
 ## API và quyền
 

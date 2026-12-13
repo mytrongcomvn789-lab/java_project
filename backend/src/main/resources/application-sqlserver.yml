@@ -6,7 +6,7 @@ spring:
     url: jdbc:sqlserver://localhost:1433;databaseName=smartdrone;encrypt=true;trustServerCertificate=true
     driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
     username: sa
-    password: "Smart@Drone2026"
+    password: ${DB_PASSWORD:${MSSQL_SA_PASSWORD:}}
   jpa:
     hibernate:
       ddl-auto: update

@@ -50,7 +50,7 @@ IF @puStatus <> 'ACTIVE' OR @drStatus <> 'ACTIVE'
     THROW 50003, N'Trạm gửi hoặc trạm nhận đang không Hoạt động (bảo trì/ngừng/vùng cấm). Đổi tuyến ở đầu script.', 1;
 
 -- Bảng giá hiện hành (giống PricingService); thiếu bảng thì dùng giá mặc định của dữ liệu mẫu.
-DECLARE @base bigint = 15000, @medium bigint = 10000, @bulky bigint = 20000, @perKm bigint = 4000, @rev bigint = 1;
+DECLARE @base bigint = 15000, @medium bigint = 10000, @bulky bigint = 20000, @perKm bigint = 1000, @rev bigint = 1;
 IF OBJECT_ID('pricing_policy') IS NOT NULL AND EXISTS (SELECT 1 FROM pricing_policy)
     SELECT TOP 1 @base = base_fee, @medium = medium_fee, @bulky = bulky_fee, @perKm = per_km_fee, @rev = revision
     FROM pricing_policy;

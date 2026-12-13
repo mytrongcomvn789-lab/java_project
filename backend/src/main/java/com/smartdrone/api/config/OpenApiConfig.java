@@ -42,7 +42,7 @@ public class OpenApiConfig {
                                 code, message, traceId). Dựa vào "code" để xử lý theo chương trình, \
                                 "message"/"detail" chỉ để hiển thị.
 
-                                Xác thực: web/mobile dùng Bearer JWT (scheme bearerAuth). Hệ thống ngoài \
+                                Xác thực: web/mobile dùng token đăng nhập (scheme bearerAuth). Hệ thống ngoài \
                                 dùng API key qua header X-Api-Key (scheme apiKeyAuth), chỉ gọi được \
                                 nhóm "integration-v1" và chỉ các endpoint khớp scope đã được cấp.""")
                         .version("v1"))
@@ -50,7 +50,7 @@ public class OpenApiConfig {
                         .addSecuritySchemes("bearerAuth", new SecurityScheme()
                                 .type(SecurityScheme.Type.HTTP)
                                 .scheme("bearer")
-                                .bearerFormat("JWT"))
+                                .bearerFormat("token"))
                         .addSecuritySchemes("apiKeyAuth", new SecurityScheme()
                                 .type(SecurityScheme.Type.APIKEY)
                                 .in(SecurityScheme.In.HEADER)

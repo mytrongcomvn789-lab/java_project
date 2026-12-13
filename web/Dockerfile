@@ -7,6 +7,8 @@ WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
+ARG VITE_MOBILE_PORT=5174
+ENV VITE_MOBILE_PORT=$VITE_MOBILE_PORT
 ENV VITE_API_URL=/api
 RUN npm run build
 
