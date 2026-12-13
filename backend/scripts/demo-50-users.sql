@@ -36,7 +36,7 @@ ORDER BY d.d2, s.name;
 DECLARE @ns int = (SELECT COUNT(*) FROM @st);
 IF @ns < 2 THROW 50003, N'Cần ít nhất 2 trạm đang hoạt động.', 1;
 
-DECLARE @base bigint = 15000, @medium bigint = 10000, @perKm bigint = 4000, @rev bigint = 1;
+DECLARE @base bigint = 15000, @medium bigint = 10000, @perKm bigint = 1000, @rev bigint = 1;
 IF OBJECT_ID('pricing_policy') IS NOT NULL
     SELECT @base = base_fee, @medium = medium_fee, @perKm = per_km_fee, @rev = revision FROM pricing_policy;
 
@@ -166,7 +166,7 @@ SELECT NEWID(), h.action,
     CASE WHEN h.v >= 2 THEN a.id END, h.f, DATEADD(minute, o.step_min * h.v, o.created), o.id, h.v,
     CASE h.action WHEN 'REJECT' THEN N'Địa chỉ nhận chưa rõ ràng' WHEN 'CANCEL' THEN N'Khách đổi ý'
                   WHEN 'FAIL' THEN N'Thời tiết xấu' END,
-    CASE h.action WHEN 'FAIL' THEN 'BAD_WEATHER' END,
+    CASE h.action WHEN 'FAIL' THEN 'WEATHER' END,
     'API', h.t, CAST(NEWID() AS varchar(36))
 FROM @h h
 JOIN @o o ON o.k = h.k

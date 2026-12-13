@@ -68,7 +68,7 @@ public class AccessController {
     /** PATCH /v1/users/{id}/access: đổi vai trò hoặc khóa/mở một tài khoản (bản quản trị truy cập đời cũ). */
     @PatchMapping("/users/{id}/access")
     @Operation(summary = "Admin cấp/đổi vai trò hoặc khóa/mở khóa tài khoản khác",
-            description = "Thu hồi refresh token khi quyền thay đổi. JWT cũ sai role hoặc tài khoản bị khóa bị từ chối ngay ở request sau.")
+            description = "Thu hồi refresh token khi quyền thay đổi. Phiên đăng nhập cũ sai role hoặc tài khoản bị khóa bị từ chối ngay ở request sau.")
     public ResponseEntity<UserAccessView> update(@PathVariable UUID id,
             @RequestBody UpdateUserAccessRequest request, JwtAuthenticationToken authentication) {
         return noStore(service.update(UUID.fromString(authentication.getName()), id, request));

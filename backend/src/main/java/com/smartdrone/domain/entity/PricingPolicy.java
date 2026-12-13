@@ -14,7 +14,7 @@ public class PricingPolicy {
     @Column(nullable = false) private long baseFee = 15000;
     @Column(nullable = false) private long mediumFee = 10000;
     @Column(nullable = false) private long bulkyFee = 25000;
-    @Column(nullable = false) private long perKmFee = 4000;
+    @Column(nullable = false) private long perKmFee = 1000;
 
     protected PricingPolicy() { }
     /** Bảng giá mặc định dùng cho demo khi chưa có cấu hình. */

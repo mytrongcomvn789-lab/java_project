@@ -25,7 +25,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
  */
 @RestController
 @RequestMapping("/v1/integration")
-@Tag(name = "Integration", description = "5.4: endpoint cho hệ thống ngoài, xác thực bằng API key (không dùng JWT)")
+@Tag(name = "Integration", description = "5.4: endpoint cho hệ thống ngoài, xác thực bằng API key (không cần đăng nhập tài khoản)")
 @SecurityRequirement(name = "apiKeyAuth")
 public class IntegrationController {
     private final IntegrationQueryService service;

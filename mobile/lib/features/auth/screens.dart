@@ -198,8 +198,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 Flexible(
                     child: Text(
                         _role == _LoginRole.customer
-                            ? 'Dành cho khách hàng. Phiên đăng nhập được bảo vệ bằng JWT.'
-                            : 'Dành cho nhân viên vận hành trạm. Phiên được bảo vệ bằng JWT.',
+                            ? 'Dành cho khách hàng. Phiên đăng nhập của bạn được bảo mật.'
+                            : 'Dành cho nhân viên vận hành trạm. Phiên đăng nhập của bạn được bảo mật.',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                             color: AppColors.textMuted, fontSize: 12, height: 1.4))),

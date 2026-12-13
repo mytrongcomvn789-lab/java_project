@@ -1,4 +1,4 @@
-import { ChevronDown, LogOut, Menu, Phone, X } from "lucide-react";
+import { ChevronDown, LogOut, Menu, Phone, Smartphone, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import NotificationBell from "../features/notifications/NotificationBell";
@@ -267,6 +267,17 @@ export default function MainLayout() {
           <div className="footer-col">
             <h4>Hỗ trợ khách hàng</h4>
             <div className="footer-social">
+              <a
+                href={`${window.location.protocol}//${window.location.hostname}:${import.meta.env.VITE_MOBILE_PORT ?? "5174"}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Mở app mobile (Flutter) trong tab mới"
+              >
+                <span className="footer-social-icon">
+                  <Smartphone size={22} strokeWidth={1.8} aria-hidden="true" />
+                </span>
+                <span>Mở app mobile</span>
+              </a>
               <a href="tel:0899989650" title="Gọi hỗ trợ">
                 <span className="footer-social-icon">
                   <Phone size={22} strokeWidth={1.8} aria-hidden="true" />
