@@ -18,6 +18,7 @@ import '../orders/order_detail_controller.dart' show stationsProvider;
 import '../orders/order_screens.dart'
     show OrderListCard, StatusChip, formatTime;
 import 'dispatcher_controllers.dart';
+import '../ops/ops_screens.dart';
 import 'dispatcher_api.dart';
 import 'dispatcher_widgets.dart';
 
@@ -129,9 +130,15 @@ class _DispatcherScaffold extends ConsumerWidget {
               NavItem(Icons.warehouse_outlined, 'Trạm',
                   key: Key('nav-stations')),
               NavItem(Icons.person_outline, 'Hồ sơ', key: Key('nav-profile')),
+              NavItem(Icons.radar_outlined, 'Giám sát', key: Key('nav-monitoring')),
+              NavItem(Icons.flight_outlined, 'Drone', key: Key('nav-drones')),
             ],
             onTap: (i) {
               switch (i) {
+                case 3:
+                  context.push('/dispatcher/monitoring');
+                case 4:
+                  context.push('/dispatcher/fleet');
                 case 1:
                   showModalBottomSheet<void>(
                       context: context,
@@ -465,6 +472,32 @@ class DispatcherOrderScreen extends ConsumerWidget {
                     ? context.pop()
                     : context.go('/dispatcher')),
             actions: [
+              if (order?.status == 'PENDING')
+                IconButton(
+                    key: const Key('dispatch-options'),
+                    tooltip: 'Phương án điều phối và ý kiến AI',
+                    onPressed: () => showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        builder: (_) => FractionallySizedBox(
+                            heightFactor: 0.85,
+                            child: DispatchOptionsSheet(orderId: orderId))),
+                    icon: const Icon(Icons.auto_awesome)),
+              if (const {'APPROVED', 'SCHEDULED', 'FAILED'}.contains(order?.status))
+                IconButton(
+                    key: const Key('change-stations'),
+                    tooltip: 'Đổi trạm cho đơn',
+                    onPressed: () async {
+                      final changed = await showDialog<bool>(
+                          context: context,
+                          builder: (_) => ChangeStationsDialog(
+                              orderId: orderId,
+                              version: order!.version,
+                              pickupStationId: order.pickupStationId,
+                              dropoffStationId: order.dropoffStationId));
+                      if (changed == true) controller.reload();
+                    },
+                    icon: const Icon(Icons.swap_horiz)),
               IconButton(
                   tooltip: 'Tải lại',
                   onPressed: controller.reload,

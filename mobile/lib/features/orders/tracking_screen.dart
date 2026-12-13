@@ -1,8 +1,8 @@
-import 'dart:math' as math;
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
 import '../../core/network/api_failure.dart';
 import '../../core/realtime/realtime_client.dart';
 import '../../core/realtime/realtime_provider.dart';
@@ -382,8 +382,9 @@ class DiagText extends ConsumerWidget {
           style: const TextStyle(fontSize: 11, color: Colors.grey)));
 }
 
-/// Bản đồ vẽ bằng code: hai trạm theo toạ độ thật, đường bay và vị trí drone SUY RA từ trạng thái.
-/// Khi đang bay, điểm giữa tuyến chỉ là minh hoạ và được ghi rõ "Vị trí mô phỏng" (chưa có GPS).
+/// Bản đồ OpenStreetMap (cùng nguồn với web): hai trạm theo toạ độ thật, đường bay, vùng cấm và vị trí
+/// drone SUY RA từ trạng thái. Khi đang bay, điểm giữa tuyến chỉ là minh hoạ và được ghi rõ
+/// "Vị trí mô phỏng" (chưa có GPS).
 class RouteMap extends StatelessWidget {
   const RouteMap(
       {super.key,
@@ -410,45 +411,6 @@ class RouteMap extends StatelessWidget {
         'AT_DROPOFF' => 1,
         _ => null,
       };
-
-  /// Hàm chiếu toạ độ vào khung [size] sao cho mọi điểm trong [points] nằm gọn bên trong (giữ tỉ lệ
-  /// ngang theo vĩ độ để tuyến không bị méo).
-  static Offset Function(GeoPoint) projector(List<GeoPoint> points, Size size) {
-    const padX = 44.0, padY = 54.0;
-    final lngs = points.map((p) => p.lng), lats = points.map((p) => p.lat);
-    final minLng = lngs.reduce(math.min), maxLng = lngs.reduce(math.max);
-    final minLat = lats.reduce(math.min), maxLat = lats.reduce(math.max);
-    final k = math
-        .cos((minLat + maxLat) / 2 * math.pi / 180)
-        .abs()
-        .clamp(0.2, 1.0);
-    final w = size.width - 2 * padX, h = size.height - 2 * padY;
-    final dx = (maxLng - minLng) * k, dy = maxLat - minLat;
-    // Các điểm trùng nhau hoặc thẳng hàng: dùng cả bề rộng, đặt vào giữa theo chiều còn lại.
-    final scale = (dx < 1e-9 && dy < 1e-9)
-        ? 0.0
-        : math.min(dx < 1e-9 ? double.infinity : w / dx,
-            dy < 1e-9 ? double.infinity : h / dy);
-    return (p) => Offset(
-        padX + w / 2 + (p.lng - (minLng + maxLng) / 2) * k * scale,
-        padY + h / 2 - (p.lat - (minLat + maxLat) / 2) * scale);
-  }
-
-  /// Vị trí hai trạm khi bay thẳng.
-  static (Offset, Offset) project(StationPoint a, StationPoint b, Size size) {
-    final ga = (lng: a.longitude!, lat: a.latitude!);
-    final gb = (lng: b.longitude!, lat: b.latitude!);
-    final at = projector([ga, gb], size);
-    final pa = at(ga), pb = at(gb);
-    // Nếu hai trạm gần nhau tới mức chồng lên nhau, tách ra theo chiều ngang để vẫn đọc được.
-    if ((pa - pb).distance < 48) {
-      return (
-        Offset(size.width / 2 - 70, size.height / 2),
-        Offset(size.width / 2 + 70, size.height / 2)
-      );
-    }
-    return (pa, pb);
-  }
 
   /// Điểm ở tỉ lệ [t] (0..1) tính theo độ dài đường gấp khúc.
   static Offset along(List<Offset> path, double t) {
@@ -478,9 +440,9 @@ class RouteMap extends StatelessWidget {
         child: ClipRRect(
             borderRadius: BorderRadius.circular(AppRadii.card),
             child: Container(
-                height: 230,
+                height: 260,
                 color: AppColors.dark,
-                child: !ready ? _empty() : LayoutBuilder(builder: (context, c) => _map(c, a, b)))));
+                child: !ready ? _empty() : _map(a, b))));
   }
 
   Widget _empty() => const Center(
@@ -491,58 +453,96 @@ class RouteMap extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.white70))));
 
-  Widget _map(BoxConstraints c, StationPoint a, StationPoint b) {
-    final size = Size(c.maxWidth, c.maxHeight);
+  static LatLng _latLng(GeoPoint p) => LatLng(p.lat, p.lng);
+
+  Widget _map(StationPoint a, StationPoint b) {
     final r = route;
     final detour = r != null && r.allowed && r.detour && r.waypoints.length > 2;
-    final ga = (lng: a.longitude!, lat: a.latitude!);
-    final gb = (lng: b.longitude!, lat: b.latitude!);
-    final at = projector(detour ? [ga, gb, ...r.waypoints] : [ga, gb], size);
-    // Hai trạm chồng nhau thì vị trí bị tách giả, không vẽ được vùng cấm đúng chỗ.
-    final overlap = !detour && (at(ga) - at(gb)).distance < 48;
-    final (pa, pb) = detour ? (at(ga), at(gb)) : project(a, b, size);
-    final path = [
-      pa,
-      if (detour)
-        for (var i = 1; i < r.waypoints.length - 1; i++) at(r.waypoints[i]),
-      pb
+    final path = <GeoPoint>[
+      (lng: a.longitude!, lat: a.latitude!),
+      if (detour) ...r.waypoints.sublist(1, r.waypoints.length - 1),
+      (lng: b.longitude!, lat: b.latitude!),
     ];
-    final rings = overlap
-        ? const <List<Offset>>[]
-        : [
-            for (final ring in zones) [for (final p in ring) at(p)]
-          ];
+    final points = [for (final p in path) _latLng(p)];
     final t = progressOf(phase);
-    final drone = t == null ? null : along(path, t);
+    final at = t == null
+        ? null
+        : along([for (final p in path) Offset(p.lng, p.lat)], t);
     final note = r != null && !r.allowed
         ? (r.reason ?? 'Không có đường bay né vùng cấm.')
         : detour
             ? 'Đường bay vòng tránh vùng cấm'
             : null;
     return Stack(children: [
-      Positioned.fill(child: CustomPaint(painter: _RoutePainter(path, rings))),
+      Positioned.fill(
+          child: FlutterMap(
+              // initialCameraFit chỉ áp dụng lúc dựng: đường bay đổi thì dựng lại để căn khung.
+              key: ValueKey(path.join()),
+              options: MapOptions(
+                  initialCameraFit: CameraFit.coordinates(
+                      coordinates: points,
+                      padding: const EdgeInsets.fromLTRB(56, 56, 56, 64),
+                      maxZoom: 15),
+                  minZoom: 8,
+                  // Không kéo bằng một ngón: bản đồ nằm trong danh sách cuộn.
+                  interactionOptions: const InteractionOptions(
+                      flags: InteractiveFlag.pinchZoom |
+                          InteractiveFlag.pinchMove |
+                          InteractiveFlag.doubleTapZoom)),
+              children: [
+            TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.example.smartdrone_mobile'),
+            // ponytail: mỗi vòng biên vẽ thành một đa giác, vòng lỗ (hiếm) cũng bị tô. Cần đúng lỗ thì
+            // giữ cấu trúc đa giác từ API và dùng holePointsList.
+            PolygonLayer(polygons: [
+              for (final ring in zones)
+                Polygon(
+                    points: [for (final p in ring) _latLng(p)],
+                    color: const Color(0x2ed92d20),
+                    borderColor: const Color(0x99d92d20),
+                    borderStrokeWidth: 1)
+            ]),
+            PolylineLayer(polylines: [
+              Polyline(
+                  points: points,
+                  strokeWidth: 4,
+                  color: AppColors.dark,
+                  borderStrokeWidth: 2,
+                  borderColor: Colors.white,
+                  pattern: StrokePattern.dashed(segments: const [8, 6]))
+            ]),
+            MarkerLayer(markers: [
+              _station(points.first, a.name),
+              _station(points.last, b.name),
+              if (at != null)
+                Marker(
+                    point: LatLng(at.dy, at.dx),
+                    width: 32,
+                    height: 32,
+                    child: Container(
+                        key: const Key('map-drone'),
+                        decoration: const BoxDecoration(
+                            color: AppColors.amber, shape: BoxShape.circle),
+                        child: const Icon(Icons.flight, size: 18, color: AppColors.dark))),
+            ]),
+          ])),
+      // OSM yêu cầu ghi nguồn.
+      const Positioned(
+          right: 14,
+          bottom: 0,
+          child: ColoredBox(
+              color: Color(0xccffffff),
+              child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 4),
+                  child: Text('© OpenStreetMap',
+                      style: TextStyle(fontSize: 9, color: Colors.black87))))),
       if (note != null)
         Positioned(
             left: 12,
             right: 12,
-            bottom: 10,
-            child: Center(
-                child: _MapNote(
-                    key: const Key('map-route-note'), text: note))),
-      _label(pa, a.name, above: false),
-      _label(pb, b.name, above: false),
-      _dot(pa),
-      _dot(pb),
-      if (drone != null)
-        Positioned(
-            left: drone.dx - 16,
-            top: drone.dy - 16,
-            child: Container(
-                key: const Key('map-drone'),
-                width: 32,
-                height: 32,
-                decoration: const BoxDecoration(color: AppColors.amber, shape: BoxShape.circle),
-                child: const Icon(Icons.flight, size: 18, color: AppColors.dark))),
+            bottom: 24,
+            child: Center(child: _MapNote(key: const Key('map-route-note'), text: note))),
       if (phase == 'IN_FLIGHT' && simulated)
         const Positioned(
             left: 12,
@@ -551,26 +551,26 @@ class RouteMap extends StatelessWidget {
     ]);
   }
 
-  Widget _dot(Offset p) => Positioned(
-      left: p.dx - 7,
-      top: p.dy - 7,
-      child: Container(
-          width: 14,
-          height: 14,
-          decoration: BoxDecoration(
-              color: AppColors.tealBright,
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 2))));
-
-  Widget _label(Offset p, String text, {required bool above}) => Positioned(
-      left: (p.dx - 55).clamp(4.0, double.infinity),
-      top: p.dy + 12,
-      width: 110,
-      child: Text(text,
-          textAlign: TextAlign.center,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)));
+  /// Chấm trạm nằm đúng toạ độ, tên trạm ngay bên dưới.
+  Marker _station(LatLng point, String name) => Marker(
+      point: point,
+      width: 120,
+      height: 84,
+      child: Stack(children: [
+        Center(
+            child: Container(
+                width: 14,
+                height: 14,
+                decoration: BoxDecoration(
+                    color: AppColors.tealBright,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2)))),
+        Positioned(
+            left: 0,
+            right: 0,
+            top: 56,
+            child: Center(child: _MapNote(text: name))),
+      ]));
 }
 
 class _MapNote extends StatelessWidget {
@@ -578,54 +578,13 @@ class _MapNote extends StatelessWidget {
   final String text;
   @override
   Widget build(BuildContext context) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.14),
+          color: AppColors.dark.withValues(alpha: 0.85),
           borderRadius: BorderRadius.circular(AppRadii.pill)),
-      child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 11)));
-}
-
-class _RoutePainter extends CustomPainter {
-  _RoutePainter(this.path, this.zones);
-  final List<Offset> path;
-  final List<List<Offset>> zones;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final grid = Paint()
-      ..color = Colors.white.withValues(alpha: 0.06)
-      ..strokeWidth = 1;
-    for (var x = 0.0; x < size.width; x += 32) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
-    }
-    for (var y = 0.0; y < size.height; y += 32) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
-    }
-    // Vùng cấm bay: đỏ nhạt, vòng lỗ được trừ ra nhờ evenOdd.
-    if (zones.isNotEmpty) {
-      final area = Path()..fillType = PathFillType.evenOdd;
-      for (final ring in zones) {
-        area.addPolygon(ring, true);
-      }
-      canvas.drawPath(area,
-          Paint()..color = const Color(0xffff5a5f).withValues(alpha: 0.28));
-    }
-    // Đường bay nét đứt.
-    final line = Paint()
-      ..color = AppColors.amber
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round;
-    for (var i = 1; i < path.length; i++) {
-      final a = path[i - 1], total = (path[i] - a).distance;
-      if (total == 0) continue;
-      final dir = (path[i] - a) / total;
-      for (var d = 0.0; d < total; d += 14) {
-        canvas.drawLine(a + dir * d, a + dir * math.min(d + 8, total), line);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_RoutePainter old) =>
-      !listEquals(old.path, path) || old.zones.length != zones.length;
+      child: Text(text,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.white, fontSize: 11)));
 }

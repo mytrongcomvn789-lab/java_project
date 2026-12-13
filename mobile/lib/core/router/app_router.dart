@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/addresses/address_screens.dart';
+import '../../features/admin/admin_screens.dart';
+import '../../features/ops/ops_screens.dart';
 import '../../features/auth/session.dart';
 import '../../features/assistant/assistant_screen.dart';
 import '../../features/auth/screens.dart';
@@ -108,8 +110,19 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: 'orders/:id',
                 builder: (_, state) =>
                     DispatcherOrderScreen(orderId: state.pathParameters['id']!)),
+            GoRoute(path: 'monitoring', builder: (_, __) => const MonitoringScreen()),
+            GoRoute(path: 'fleet', builder: (_, __) => const FleetScreen()),
           ]),
-      GoRoute(path: '/manager', builder: (_, __) => const ManagerHomeScreen()),
+      GoRoute(
+          path: '/manager',
+          builder: (_, __) => const ManagerHomeScreen(),
+          routes: [
+            GoRoute(path: 'orders', builder: (_, __) => const OrdersOverviewScreen()),
+            GoRoute(path: 'stations', builder: (_, __) => const StationAdminScreen()),
+            GoRoute(path: 'monitoring', builder: (_, __) => const MonitoringScreen()),
+            GoRoute(path: 'fleet', builder: (_, __) => const FleetScreen()),
+          ]),
+      GoRoute(path: '/admin', builder: (_, __) => const AdminHomeScreen()),
       GoRoute(
           path: '/profile',
           builder: (_, __) => const ProfileScreen(),

@@ -8,7 +8,7 @@ import 'manager_api.dart';
 /// Id của quản lý hậu cần đang đăng nhập, hoặc null. Đăng xuất hoặc đổi tài khoản thì mọi số liệu của
 /// người trước bị bỏ (các provider bên dưới đều theo dõi id này).
 final managerUserProvider = Provider<String?>((ref) => ref.watch(sessionProvider.select((s) =>
-    s.phase == SessionPhase.signedIn && s.user?.role == 'LOGISTICS_MANAGER' ? s.user!.id : null)));
+    s.phase == SessionPhase.signedIn && (s.user?.role == 'LOGISTICS_MANAGER' || s.user?.role == 'SYSTEM_ADMIN') ? s.user!.id : null)));
 
 /// Kỳ thống kê tính bằng ngày (7 hoặc 30), tính tới hôm nay theo giờ Việt Nam.
 const statsPeriods = [7, 30];

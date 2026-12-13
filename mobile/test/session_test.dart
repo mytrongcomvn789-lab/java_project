@@ -244,7 +244,7 @@ void main() {
         store: MemoryTokens(),
         api: FakeAdapter((_) => jsonResponse({})),
         auth: FakeAdapter(
-            (_) => jsonResponse(tokenResponse(role: 'SYSTEM_ADMIN'))));
+            (_) => jsonResponse(tokenResponse(role: 'UNKNOWN_ROLE'))));
     addTearDown(session.dispose);
     await session.login('a@test.com', 'secret');
     expect(sessionRedirect(session, '/customer'), '/unsupported');
