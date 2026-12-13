@@ -4,11 +4,14 @@
 
 | Vai trò | Chức năng |
 |---|---|
-| **Khách hàng** (`CUSTOMER`) | Trang chủ, tạo/xem/hủy đơn, theo dõi đơn thời gian thực (bản đồ, ETA, mã nhận hàng), thông báo, trợ lý AI, sổ địa chỉ, hồ sơ |
-| **Nhân viên trạm** (`STATION_OPERATOR`) | Nhận kiện, chụp ảnh và xác nhận giao bằng OTP/QR, nhận hàng hoàn, hàng đợi offline tự đồng bộ |
+| **Khách hàng** (`CUSTOMER`) | Trang chủ, tạo/xem/hủy đơn, theo dõi đơn thời gian thực (bản đồ OpenStreetMap, ETA, mã nhận hàng), thông báo, trợ lý AI, sổ địa chỉ, hồ sơ |
+| **Nhân viên trạm** (`STATION_OPERATOR`) | Nhận kiện, chụp ảnh và xác nhận giao bằng OTP/QR, nhận hàng hoàn, thiết bị sạc, đội drone, hàng đợi offline tự đồng bộ |
+| **Điều phối viên** (`DISPATCHER`) | Duyệt, từ chối, lên lịch, xử lý thất bại, phương án điều phối và ý kiến AI, đổi trạm, giám sát trạm, điều phối drone |
+| **Quản lý hậu cần** (`LOGISTICS_MANAGER`) | Số liệu, phân tích AI, đơn hàng (chỉ xem), quản lý và giám sát trạm, điều phối drone, vùng cấm bay, nhật ký |
+| **Quản trị viên** (`SYSTEM_ADMIN`) | Tài khoản, vai trò và quyền, cấu hình, vùng cấm bay, nhật ký |
 
-Điều phối viên (`DISPATCHER`) cũng dùng được trên mobile. Vai trò khác (quản lý, quản trị) vào màn "Vai trò chưa được hỗ trợ" và dùng ứng dụng web.
 Quyền luôn do backend quyết định; ẩn nút trên giao diện không phải biện pháp bảo vệ.
+Xuất Excel/PDF, hiệu suất trạm và bản đồ ranh giới vùng cấm vẫn dùng bản web.
 
 ## Chạy ứng dụng
 

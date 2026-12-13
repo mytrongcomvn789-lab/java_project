@@ -153,6 +153,7 @@ void main() {
               ]
             ]),
         const []));
+    await tester.pump(); // bản đồ căn khung sau khung hình đầu
     expect(find.text('Đường bay vòng tránh vùng cấm'), findsOneWidget);
     expect(find.byKey(const Key('map-drone')), findsOneWidget);
     expect(tester.takeException(), isNull);

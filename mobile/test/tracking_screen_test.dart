@@ -145,29 +145,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  group('RouteMap.project', () {
-    const size = Size(360, 230);
-    test('hai trạm khác nhau: nằm trong khung và theo đúng hướng', () {
-      final (a, b) = RouteMap.project(
-          const StationPoint('A', latitude: 10.0, longitude: 106.0),
-          const StationPoint('B', latitude: 10.05, longitude: 106.1),
-          size);
-      for (final p in [a, b]) {
-        expect(p.dx, inInclusiveRange(0, size.width));
-        expect(p.dy, inInclusiveRange(0, size.height));
-      }
-      expect(b.dx, greaterThan(a.dx)); // B ở phía đông
-      expect(b.dy, lessThan(a.dy)); // B ở phía bắc (y màn hình hướng xuống)
-    });
-
-    test('hai trạm trùng toạ độ vẫn tách ra để đọc được', () {
-      final (a, b) = RouteMap.project(
-          const StationPoint('A', latitude: 10.0, longitude: 106.0),
-          const StationPoint('B', latitude: 10.0, longitude: 106.0),
-          size);
-      expect((a - b).distance, greaterThan(48));
-    });
-
+  group('RouteMap', () {
     test('tiến độ minh hoạ theo giai đoạn', () {
       expect(RouteMap.progressOf('AT_PICKUP'), 0);
       expect(RouteMap.progressOf('IN_FLIGHT'), 0.5);

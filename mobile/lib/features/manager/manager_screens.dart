@@ -102,6 +102,17 @@ class _ManagerHomeScreenState extends ConsumerState<ManagerHomeScreen> {
                               style: const TextStyle(
                                   color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
                         ])),
+                        PopupMenuButton<String>(
+                            key: const Key('manager-more'),
+                            tooltip: 'Vận hành',
+                            icon: const Icon(Icons.apps, color: Colors.white),
+                            onSelected: (path) => context.push(path),
+                            itemBuilder: (_) => const [
+                                  PopupMenuItem(value: '/manager/orders', child: Text('Đơn hàng')),
+                                  PopupMenuItem(value: '/manager/stations', child: Text('Quản lý trạm')),
+                                  PopupMenuItem(value: '/manager/monitoring', child: Text('Giám sát trạm')),
+                                  PopupMenuItem(value: '/manager/fleet', child: Text('Điều phối drone')),
+                                ]),
                         IconButton(
                             key: const Key('logout'),
                             tooltip: 'Đăng xuất',
@@ -113,7 +124,7 @@ class _ManagerHomeScreenState extends ConsumerState<ManagerHomeScreen> {
             const _OverviewTab(),
             const _StationsTab(),
             _tab == 2 ? const AirspaceTab() : const SizedBox.shrink(),
-            const _AuditTab(),
+            const AuditTab(),
           ])),
         ]),
         bottomNavigationBar: AppBottomNav(
@@ -554,13 +565,13 @@ class _StationCard extends StatelessWidget {
 const _auditFilters = [('', 'Tất cả'), ('LOGIN_FAILED', 'Đăng nhập lỗi'), ('AI_REQUEST', 'Yêu cầu AI')];
 final _auditFilterProvider = StateProvider.autoDispose<String>((ref) => '');
 
-class _AuditTab extends ConsumerStatefulWidget {
-  const _AuditTab();
+class AuditTab extends ConsumerStatefulWidget {
+  const AuditTab({super.key});
   @override
-  ConsumerState<_AuditTab> createState() => _AuditTabState();
+  ConsumerState<AuditTab> createState() => _AuditTabState();
 }
 
-class _AuditTabState extends ConsumerState<_AuditTab> {
+class _AuditTabState extends ConsumerState<AuditTab> {
   final _scroll = ScrollController();
 
   @override

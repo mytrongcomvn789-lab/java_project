@@ -5,6 +5,7 @@ import '../../core/network/api_failure.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/app_widgets.dart';
 import '../../core/ui/async_state_view.dart';
+import '../auth/session.dart';
 import 'charging_api.dart';
 import 'charging_controllers.dart';
 import 'operator_controllers.dart';
@@ -582,7 +583,10 @@ class _DispatchTile extends ConsumerWidget {
     final busy = ref.watch(chargingActionsProvider).contains('assign-${row.orderId}');
     // Chỉ đề nghị phân công khi đơn chưa có drone và chưa bay; server vẫn là nơi quyết định.
     // Server chỉ cho phân công khi đơn đã nhận kiện (PREPARING); đơn mới "Đã lên lịch" chỉ có bản xem trước.
-    final canAssign = !p.assigned &&
+    final role = ref.watch(sessionProvider.select((s) => s.user?.role));
+    final canAssign = role != 'DISPATCHER' &&
+        role != 'LOGISTICS_MANAGER' &&
+        !p.assigned &&
         row.orderStatus == 'PREPARING' &&
         const {'PLANNED', 'NO_DRONE', 'NO_CHARGER'}.contains(p.stage);
     return Padding(

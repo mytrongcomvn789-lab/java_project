@@ -14,6 +14,8 @@ dependencies:
   web_socket_channel: ^3.0.3
   image_picker: ^1.2.4
   mobile_scanner: ^7.5.0
+  flutter_map: ^8.4.0
+  latlong2: ^0.10.1
 
 dev_dependencies:
   flutter_test:
